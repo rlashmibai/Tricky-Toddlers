@@ -76,11 +76,10 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [mobileLangOpen, setMobileLangOpen] = useState(false);
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
-  const [expandedMobileGroup, setExpandedMobileGroup] = useState<string | null>('trackers');
   const [setupNotice, setSetupNotice] = useState(false);
   const [modePromptModal, setModePromptModal] = useState<{
     open: boolean;
@@ -97,8 +96,8 @@ export const Navbar: React.FC = () => {
   useEffect(() => {
     setAboutDropdownOpen(false);
     setLangDropdownOpen(false);
-    setMobileMenuOpen(false);
     setMobileNavOpen(false);
+    setMobileAccountOpen(false);
     setMobileLangOpen(false);
   }, [location.pathname, location.search]);
 
@@ -118,6 +117,9 @@ export const Navbar: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setModePromptModal({ open: false });
+        setMobileNavOpen(false);
+        setMobileAccountOpen(false);
+        setMobileLangOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -264,52 +266,6 @@ export const Navbar: React.FC = () => {
     }
   ];
 
-  // Grouped structure for Mobile (< 768px) to reduce visual clutter
-  const mobileMenuGroups = [
-    {
-      id: 'ai-direct',
-      label: 'AI Assistant',
-      icon: Sparkles,
-      iconColor: 'text-amber-400',
-      directItem: menuItems.find(m => m.id === 'ai')!,
-    },
-    {
-      id: 'trackers',
-      label: 'Trackers & Health',
-      icon: Stethoscope,
-      iconColor: 'text-teal-400',
-      items: menuItems.filter(m => ['milestones', 'routine', 'vaccine', 'pediatric'].includes(m.id)),
-    },
-    {
-      id: 'nutrition',
-      label: 'Nutrition & Food AI',
-      icon: Utensils,
-      iconColor: 'text-emerald-400',
-      items: menuItems.filter(m => ['food', 'foodlens'].includes(m.id)),
-    },
-    {
-      id: 'learn',
-      label: 'Learn & Watch',
-      icon: Palette,
-      iconColor: 'text-pink-400',
-      items: menuItems.filter(m => ['learning', 'tales', 'videos'].includes(m.id)),
-    },
-    {
-      id: 'community-shop',
-      label: 'Community & Shop',
-      icon: Users,
-      iconColor: 'text-indigo-400',
-      items: menuItems.filter(m => ['community', 'chat', 'store'].includes(m.id)),
-    },
-    {
-      id: 'nutriband-direct',
-      label: 'NutriBand',
-      icon: Activity,
-      iconColor: 'text-cyan-400',
-      directItem: menuItems.find(m => m.id === 'nutriband')!,
-    },
-  ];
-
   const isItemActive = (item: MenuItem) => {
     if (item.path) {
       return currentPath === item.path || currentPath.startsWith(item.path);
@@ -443,188 +399,97 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <nav className="glass-nav border-b border-white/10 bg-[#070b14]/95 backdrop-blur-xl sticky top-0 z-[100] shadow-2xl">
-        {/* Mobile-Only Spacious 1-Row Sticky Header (< 768px) */}
-        <div className="md:hidden">
-          <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+        {/* Mobile Portrait & Landscape Slim 1-Row Top Bar: Logo, Guest/Profile, Language */}
+        <div className="nav-mobile-only">
+          <div className="px-3.5 py-2 landscape-compact-header flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={handleBrandClick}
-              className="flex items-center gap-2 group shrink-0 cursor-pointer text-left focus:outline-none min-h-[40px]"
+              className="flex items-center gap-2 group min-w-0 cursor-pointer text-left focus:outline-none min-h-[40px]"
               title="Go to Tricky Toddlers Home"
             >
               <div className="w-8 h-8 bg-gradient-to-tr from-indigo-600 to-purple-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0">
                 <Baby className="text-white w-4 h-4" />
               </div>
-              <span className="notranslate font-sans font-black text-base tracking-tight text-white whitespace-nowrap" translate="no">
+              <span className="notranslate font-sans font-black text-[15px] tracking-tight text-white whitespace-nowrap truncate" translate="no">
                 Tricky Toddlers
               </span>
             </button>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Mobile Language Dropdown */}
-              <div className="relative">
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!isSessionActive ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    playSound('click');
-                    setMobileNavOpen(false);
-                    setMobileLangOpen(!mobileLangOpen);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-white/90 cursor-pointer"
-                  aria-label="Select Language"
+                  onClick={() => handleQuickGuestClick()}
+                  className="flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black shadow-sm shadow-emerald-500/20 cursor-pointer whitespace-nowrap"
                 >
-                  <Languages className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                  <span className="notranslate max-w-[64px] truncate" translate="no">
-                    {SUPPORTED_LANGUAGES.find((l) => l.code === language)?.localName || 'English'}
-                  </span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-white/50 transition-transform ${mobileLangOpen ? 'rotate-180' : ''}`} />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span className="notranslate" translate="no">Try Free</span>
                 </button>
+              ) : (
+                <Link
+                  to="/profile"
+                  onClick={() => playSound('click')}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] rounded-xl border text-xs font-bold whitespace-nowrap ${
+                    needsProfileSetup
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                      : 'bg-white/8 text-white/90 border-white/15'
+                  }`}
+                >
+                  <User className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                  <span className="notranslate max-w-[78px] truncate" translate="no">
+                    {isGuestDemo ? 'Guest' : (profile?.parentName || profile?.firstName || 'Profile')}
+                  </span>
+                </Link>
+              )}
 
-                <AnimatePresence>
-                  {mobileLangOpen && (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setMobileLangOpen(false)} />
-                      <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                        className="absolute right-0 mt-2 w-52 rounded-2xl bg-[#090d1a] border border-white/15 p-2 shadow-2xl z-50 backdrop-blur-2xl max-h-72 overflow-y-auto"
-                      >
-                        <div className="px-2.5 py-1.5 text-[10px] font-bold text-white/40 uppercase tracking-widest mb-1 border-b border-white/10">
-                          Indian Languages
-                        </div>
-                        {SUPPORTED_LANGUAGES.map((lang) => (
-                          <button
-                            type="button"
-                            key={lang.code}
-                            onClick={() => {
-                              playSound('glass');
-                              setLanguage(lang.code);
-                              setMobileLangOpen(false);
-                              triggerToast(`Language switched to ${lang.name} (${lang.localName}).`, 'info', 'Language Updated');
-                            }}
-                            className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold transition-all flex justify-between items-center ${
-                              language === lang.code
-                                ? 'bg-indigo-500 text-white shadow-md'
-                                : 'text-white/75 hover:text-white hover:bg-white/5'
-                            }`}
-                          >
-                            <span>{lang.localName}</span>
-                            <span className="text-[10px] opacity-50 font-mono">{lang.name}</span>
-                          </button>
-                        ))}
-                      </motion.div>
-                    </>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Mobile Main Navigation Drawer Toggle */}
+              {/* Mobile Language Sheet Trigger */}
               <button
                 type="button"
                 onClick={() => {
                   playSound('click');
-                  setMobileLangOpen(false);
-                  setMobileMenuOpen(false);
-                  setMobileNavOpen(!mobileNavOpen);
+                  setMobileNavOpen(false);
+                  setMobileAccountOpen(false);
+                  setMobileLangOpen(true);
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                  mobileNavOpen
-                    ? 'bg-indigo-600 text-white border-indigo-400/60 shadow-md shadow-indigo-500/20'
-                    : 'bg-white/10 hover:bg-white/15 text-white border-white/20'
-                }`}
-                aria-label="Toggle Navigation Menu"
+                className="flex items-center gap-1 px-2 py-1.5 min-h-[38px] rounded-xl bg-white/8 hover:bg-white/12 border border-white/15 text-xs font-bold text-white/90 cursor-pointer whitespace-nowrap"
+                aria-label="Select Language"
               >
-                {mobileNavOpen ? <X className="w-4 h-4 shrink-0" /> : <Menu className="w-4 h-4 shrink-0" />}
-                <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
+                <Languages className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="notranslate hidden min-[420px]:inline max-w-[54px] truncate" translate="no">
+                  {SUPPORTED_LANGUAGES.find((l) => l.code === language)?.localName || 'English'}
+                </span>
+                <span className="notranslate min-[420px]:hidden uppercase text-[11px]" translate="no">
+                  {language}
+                </span>
+                <ChevronDown className="w-3 h-3 text-white/50 shrink-0" />
+              </button>
+
+              {/* Top-bar Menu Icon Trigger (always visible immediately without scrolling) */}
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setMobileAccountOpen(false);
+                  setMobileLangOpen(false);
+                  setMobileNavOpen((prev) => !prev);
+                }}
+                aria-label="Open Parenting Menu"
+                title="Menu"
+                className={`w-[38px] h-[38px] rounded-xl border flex items-center justify-center cursor-pointer shrink-0 transition-all ${
+                  mobileNavOpen
+                    ? 'bg-indigo-500 text-white border-indigo-300 shadow-md'
+                    : 'bg-white/8 hover:bg-white/15 text-white border-white/15'
+                }`}
+              >
+                {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
               </button>
             </div>
           </div>
-
-          {/* Spacious Mobile Dropdown Navigation Drawer */}
-          <AnimatePresence>
-            {mobileNavOpen && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="border-t border-white/10 bg-[#080d1b] overflow-hidden"
-              >
-                <div className="p-4 space-y-4 max-h-[75vh] overflow-y-auto">
-                  <div>
-                    <div className="text-[10px] font-black uppercase tracking-widest text-white/40 text-center mb-2.5">
-                      Quick Navigation
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileNavOpen(false);
-                          handleBrandClick();
-                        }}
-                        className="flex items-center justify-center gap-2 px-3 py-3 min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-bold cursor-pointer"
-                      >
-                        <Home className="w-4 h-4 text-indigo-400 shrink-0" />
-                        <span>{t('home') || 'Home'}</span>
-                      </button>
-
-                      <Link
-                        to="/plans"
-                        onClick={() => {
-                          playSound('glass');
-                          setMobileNavOpen(false);
-                        }}
-                        className="flex items-center justify-center gap-2 px-3 py-3 min-h-[44px] rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold"
-                      >
-                        <Crown className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>{t('plans') || 'Plans'}</span>
-                      </Link>
-
-                      <Link
-                        to="/about?tab=story"
-                        onClick={() => {
-                          playSound('glass');
-                          setMobileNavOpen(false);
-                        }}
-                        className="flex items-center justify-center gap-2 px-3 py-3 min-h-[44px] rounded-xl bg-pink-500/10 hover:bg-pink-500/20 border border-pink-400/25 text-pink-200 text-xs font-bold"
-                      >
-                        <Heart className="w-4 h-4 text-pink-400 shrink-0" />
-                        <span>{t('myStory') || 'My Story'}</span>
-                      </Link>
-
-                      <Link
-                        to="/faq"
-                        onClick={() => {
-                          playSound('glass');
-                          setMobileNavOpen(false);
-                        }}
-                        className="flex items-center justify-center gap-2 px-3 py-3 min-h-[44px] rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/25 text-indigo-200 text-xs font-bold"
-                      >
-                        <HelpCircle className="w-4 h-4 text-indigo-400 shrink-0" />
-                        <span>FAQs</span>
-                      </Link>
-
-                      <Link
-                        to="/contact"
-                        onClick={() => {
-                          playSound('glass');
-                          setMobileNavOpen(false);
-                        }}
-                        className="col-span-2 flex items-center justify-center gap-2 px-3 py-3 min-h-[44px] rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-emerald-200 text-xs font-bold"
-                      >
-                        <MessageSquareHeart className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>{t('contactFeedback') || 'Contact & Feedback'}</span>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
 
-        {/* Tablet & Laptop Header (100% Untouched >= 768px) */}
-        <div className="hidden md:block max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-2.5">
+        {/* Tablet & Laptop Header (>= 768px wide & > 540px tall) */}
+        <div className="nav-desktop-only max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-2.5">
           <div className="flex flex-wrap justify-between items-center gap-2">
             
             {/* Left: Brand - Takes to Home Page */}
@@ -962,8 +827,8 @@ export const Navbar: React.FC = () => {
         (Desktop >= 768px untouched; Mobile < 768px consolidated into grouped dropdowns)
     ========================================================== */}
       <>
-        {/* Desktop Menu (100% Untouched) */}
-        <div className="hidden md:block relative z-30 border-b border-white/10 bg-[#060a16]/95 backdrop-blur-2xl px-2 sm:px-4 lg:px-6 py-2.5 sm:py-3 shadow-md">
+        {/* Desktop Menu (>= 768px wide & > 540px tall — 100% Untouched) */}
+        <div className="nav-desktop-only relative z-30 border-b border-white/10 bg-[#060a16]/95 backdrop-blur-2xl px-2 sm:px-4 lg:px-6 py-2.5 sm:py-3 shadow-md">
           <div className="w-full max-w-[1720px] mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-1.5 xl:gap-2">
             {menuItems.map((item) => {
               const active = isItemActive(item);
@@ -992,248 +857,495 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
 
-      {/* Mobile-Only Centered Action Strip (Non-Sticky for spacious scrolling, hidden on auth pages to avoid duplicate buttons) */}
-      {(isSessionActive || !['/login', '/register', '/forgot-password'].includes(location.pathname)) && (
-      <div className="md:hidden border-b border-white/10 bg-[#060a16]/90 px-4 py-3">
-        {isSessionActive ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link
-              to="/dietary-preferences"
-              onClick={() => playSound('glass')}
-              className={`flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border text-xs font-bold ${
-                location.pathname === '/dietary-preferences' || location.pathname.includes('baby-health')
-                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-                  : 'bg-emerald-500/10 text-emerald-300 border-emerald-400/30'
-              }`}
-            >
-              <Utensils className="w-3.5 h-3.5 shrink-0" />
-              <span>Dietary</span>
-            </Link>
-            <Link
-              to="/profile"
-              onClick={() => playSound('click')}
-              className={`flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border text-xs font-bold ${
-                location.pathname === '/profile'
-                  ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40'
-                  : needsProfileSetup
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 animate-pulse'
-                  : 'bg-white/5 text-white/85 border-white/15'
-              }`}
-            >
-              <User className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-              <span>Profile</span>
-            </Link>
-            {(user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal') && (
-              <Link
-                to="/admin"
-                onClick={() => playSound('glass')}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border border-cyan-400/35 bg-cyan-500/15 text-cyan-200 text-xs font-black"
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span>Admin</span>
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl border border-red-500/25 bg-red-500/10 text-red-300 text-xs font-bold cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('logout') || 'Sign Out'}</span>
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleQuickGuestClick()}
-              className="w-full max-w-xs flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black shadow-md shadow-emerald-500/20 cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-slate-950 shrink-0" />
-              <span className="notranslate" translate="no">Free Guest Access</span>
-            </button>
-            <div className="flex items-center justify-center gap-2.5 w-full max-w-xs">
-              <Link
-                to="/register"
-                onClick={() => playSound('glass')}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white text-xs font-black shadow-md shadow-indigo-500/20"
-              >
-                <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                <span className="notranslate" translate="no">Create Account</span>
-              </Link>
-              <Link
-                to="/login"
-                onClick={() => playSound('click')}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl bg-white/10 border border-white/20 text-white text-xs font-bold"
-              >
-                <LogIn className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-                <span className="notranslate" translate="no">Sign In</span>
-              </Link>
-            </div>
-          </div>
-        )}
-      </div>
-      )}
+        {/* =========================================================
+            FLOATING MOBILE BOTTOM BAR (CENTER ALIGNED): HOME · MENU · ACCOUNT (ICONS ONLY)
+            Mobile Portrait & Landscape Only — Crisp App Icons Like Native Mobile Apps
+        ========================================================== */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <div className="nav-mobile-only fixed inset-x-0 bottom-safe-dock z-[95] pointer-events-none flex justify-center px-3">
+              <div className="pointer-events-auto rounded-2xl bg-[#091022]/95 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.85)] p-1.5 inline-grid grid-cols-3 items-center gap-2">
+                {/* 1. Home Icon */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setMobileAccountOpen(false);
+                    setMobileLangOpen(false);
+                    handleBrandClick();
+                  }}
+                  aria-label={t('home') || 'Home'}
+                  title={t('home') || 'Home'}
+                  className={`flex items-center justify-center w-14 h-11 rounded-xl transition-all cursor-pointer ${
+                    !mobileNavOpen && !mobileAccountOpen && (currentPath === '/' || currentPath === '/tricky-toddlers') && (!currentTab || currentTab === 'home')
+                      ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
+                      : 'text-slate-200 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Home className="w-5 h-5" />
+                </button>
 
-        {/* Mobile Navigation Bar & Grouped Category Dropdowns (< 768px Only) */}
-        <div className="md:hidden relative z-30 border-b border-white/10 bg-[#060a16]/95 backdrop-blur-2xl shadow-md">
-          <div className="flex justify-between items-center px-4 py-3 gap-2">
-             <button
-               type="button"
-               onClick={() => {
-                 playSound('click');
-                 setMobileNavOpen(false);
-                 setMobileMenuOpen(!mobileMenuOpen);
-               }}
-               className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer min-h-[42px]"
-             >
-               <span className="notranslate text-white font-black text-xs tracking-tight shrink-0" translate="no">{t('mainMenu') || 'Features'}</span>
-               {(() => {
-                 const activeItem = menuItems.find(item => isItemActive(item));
-                 if (activeItem) {
-                   const ActiveIcon = activeItem.icon;
-                   return (
-                     <span className="inline-flex items-center gap-1.5 text-[11px] text-indigo-200 bg-indigo-500/25 border border-indigo-400/40 px-2.5 py-1 rounded-xl font-bold truncate max-w-[170px]">
-                       <ActiveIcon className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-                       <span className="notranslate truncate" translate="no">{activeItem.label}</span>
-                     </span>
-                   );
-                 }
-                 return (
-                   <span className="notranslate text-[11px] text-indigo-300 font-semibold shrink-0" translate="no">16 Tools · 6 Categories</span>
-                 );
-               })()}
-             </button>
-             <button
-                type="button"
-                onClick={() => {
-                  playSound('click');
-                  setMobileNavOpen(false);
-                  setMobileMenuOpen(!mobileMenuOpen);
-                }}
-                className={`px-3.5 py-2 min-h-[42px] rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                  mobileMenuOpen 
-                    ? 'bg-indigo-600 text-white border-indigo-400/50 shadow-md shadow-indigo-500/20' 
-                    : 'bg-white/10 hover:bg-white/15 border-white/20 text-white'
-                }`}
-                aria-label="Toggle feature categories"
-             >
-                <span className="notranslate text-xs font-bold text-white/95" translate="no">{mobileMenuOpen ? (t('close') || 'Close') : 'Categories'}</span>
-                <ChevronDown className={`w-4 h-4 text-white transition-transform duration-200 ${mobileMenuOpen ? 'rotate-180' : ''}`} />
-             </button>
-          </div>
-          
-          <AnimatePresence>
-            {mobileMenuOpen && (
-              <motion.div 
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="p-4 border-t border-white/10 bg-[#0a0f1d] space-y-2.5 overflow-hidden"
-              >
-                {/* 6 Consolidated Mobile Category Groups / Direct Links */}
-                <div className="space-y-2.5">
-                  {mobileMenuGroups.map((group) => {
-                    const GroupIcon = group.icon;
-                    if (group.directItem) {
-                      const active = isItemActive(group.directItem);
-                      return (
-                        <button
-                          key={group.id}
-                          type="button"
-                          onClick={() => {
-                            handleMenuClick(group.directItem!);
-                            setMobileMenuOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between px-4 py-3 min-h-[44px] rounded-xl text-xs font-extrabold transition-all border cursor-pointer ${
-                            active
-                              ? 'bg-gradient-to-r from-indigo-600/35 to-purple-600/35 text-white border-indigo-400/60 shadow-md'
-                              : 'bg-white/5 text-white/90 hover:bg-white/10 border-white/10'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <GroupIcon className={`w-4 h-4 shrink-0 ${group.iconColor}`} />
-                            <span className="notranslate" translate="no">{group.directItem.label}</span>
-                          </span>
-                          {group.directItem.badge && (
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${group.directItem.badgeClass}`}>
-                              {group.directItem.badge}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    }
+                {/* 2. Menu Icon (Parenting Tabs Only) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click');
+                    setMobileAccountOpen(false);
+                    setMobileLangOpen(false);
+                    setMobileNavOpen((prev) => !prev);
+                  }}
+                  aria-label="Menu"
+                  title="Parenting Menu"
+                  className={`flex items-center justify-center w-14 h-11 rounded-xl transition-all cursor-pointer ${
+                    mobileNavOpen || (!mobileAccountOpen && menuItems.some((m) => isItemActive(m)))
+                      ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
+                      : 'bg-white/8 text-white hover:bg-white/15'
+                  }`}
+                >
+                  {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                </button>
 
-                    const hasActiveChild = group.items?.some(item => isItemActive(item));
-                    const isExpanded = expandedMobileGroup === group.id;
+                {/* 3. Account Icon (Profile, Dietary, Plans, FAQs, Story, Contact, Sign Out) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click');
+                    setMobileNavOpen(false);
+                    setMobileLangOpen(false);
+                    setMobileAccountOpen((prev) => !prev);
+                  }}
+                  aria-label="Account"
+                  title="Account & More"
+                  className={`flex items-center justify-center w-14 h-11 rounded-xl transition-all cursor-pointer relative ${
+                    mobileAccountOpen || ['/profile', '/dietary-preferences', '/plans', '/about', '/faq', '/faqs', '/contact', '/login', '/register', '/admin'].includes(currentPath)
+                      ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
+                      : 'bg-white/8 text-white hover:bg-white/15'
+                  }`}
+                >
+                  {mobileAccountOpen ? <X className="w-5 h-5" /> : <User className="w-5 h-5" />}
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
 
-                    return (
-                      <div key={group.id} className="rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playSound('click');
-                            setExpandedMobileGroup(isExpanded ? null : group.id);
-                          }}
-                          className={`w-full flex items-center justify-between px-4 py-3 min-h-[44px] text-xs font-extrabold transition-all cursor-pointer ${
-                            hasActiveChild
-                              ? 'bg-indigo-500/20 text-indigo-200'
-                              : 'text-white/90 hover:bg-white/5'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <GroupIcon className={`w-4 h-4 shrink-0 ${group.iconColor}`} />
-                            <span className="notranslate" translate="no">{group.label}</span>
-                            <span className="text-[10px] text-white/40 font-semibold">({group.items?.length})</span>
-                          </span>
-                          <ChevronDown className={`w-4 h-4 text-white/50 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-indigo-300' : ''}`} />
-                        </button>
-
-                        <AnimatePresence initial={false}>
-                          {isExpanded && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: 'auto', opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              className="border-t border-white/10 bg-[#060a15] p-2.5 grid grid-cols-2 gap-2"
-                            >
-                              {group.items?.map((item) => {
-                                const active = isItemActive(item);
-                                const ItemIcon = item.icon;
-                                return (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => {
-                                      handleMenuClick(item);
-                                      setMobileMenuOpen(false);
-                                    }}
-                                    className={`flex items-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all border cursor-pointer text-left ${
-                                      active
-                                        ? 'bg-indigo-600/30 text-white border-indigo-400/60 shadow-sm'
-                                        : 'bg-white/5 text-white/80 hover:text-white border-white/5 hover:bg-white/10'
-                                    }`}
-                                  >
-                                    <ItemIcon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : item.iconColor}`} />
-                                    <span className="notranslate truncate flex-1" translate="no">{item.label}</span>
-                                  </button>
-                                );
-                              })}
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
+        {/* =========================================================
+            CENTERED FLOATING MENU SHEET (ONLY 14 PARENTING TABS — NO ICONS)
+            Mobile Portrait & Landscape Only
+        ========================================================== */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <AnimatePresence>
+              {mobileNavOpen && (
+                <div
+                  onClick={() => setMobileNavOpen(false)}
+                  className="nav-mobile-only fixed inset-0 z-[150] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
+                >
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.96, y: 16 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, y: 16 }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-xl max-h-[84dvh] flex flex-col rounded-3xl bg-[#091022] border border-white/15 shadow-2xl overflow-hidden mx-auto"
+                  >
+                    <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                      <div className="w-[64px] shrink-0" />
+                      <div className="min-w-0 text-center flex-1">
+                        <h3 className="text-base sm:text-lg font-black text-white leading-tight">Parenting Menu</h3>
+                        <p className="text-xs text-slate-400">Choose any parenting tab</p>
                       </div>
-                    );
-                  })}
+                      <button
+                        type="button"
+                        onClick={() => setMobileNavOpen(false)}
+                        className="min-h-[40px] min-w-[64px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center justify-center cursor-pointer shrink-0"
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 pb-safe">
+                      <div className="grid grid-cols-2 landscape-grid-3 gap-2.5">
+                        {menuItems.map((item) => {
+                          const active = isItemActive(item);
+                          return (
+                            <button
+                              key={`menu-tab-${item.id}`}
+                              type="button"
+                              onClick={() => {
+                                handleMenuClick(item);
+                                setMobileNavOpen(false);
+                              }}
+                              className={`flex flex-col items-center justify-center gap-1 px-3 py-3.5 min-h-[54px] rounded-2xl border text-center transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-gradient-to-br from-indigo-600/45 to-purple-600/40 border-indigo-400/75 text-white shadow-md'
+                                  : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-white/95'
+                              }`}
+                            >
+                              <span className="notranslate text-[13px] font-bold leading-snug text-white" translate="no">
+                                {item.label}
+                              </span>
+                              {active ? (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                                  Active
+                                </span>
+                              ) : item.badge ? (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                                  {item.badge}
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </motion.div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
+
+        {/* =========================================================
+            CENTERED FLOATING ACCOUNT SHEET (ALL OTHER BUTTONS IN PRIORITY ORDER — NO ICONS)
+            Mobile Portrait & Landscape Only
+        ========================================================== */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <AnimatePresence>
+              {mobileAccountOpen && (
+                <div
+                  onClick={() => setMobileAccountOpen(false)}
+                  className="nav-mobile-only fixed inset-0 z-[150] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
+                >
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.96, y: 16 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, y: 16 }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-lg max-h-[84dvh] flex flex-col rounded-3xl bg-[#091022] border border-white/15 shadow-2xl overflow-hidden mx-auto"
+                  >
+                    <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                      <div className="w-[64px] shrink-0" />
+                      <div className="min-w-0 text-center flex-1">
+                        <h3 className="text-base sm:text-lg font-black text-white leading-tight">Account &amp; More</h3>
+                        <p className="text-xs text-slate-400">
+                          {isSessionActive
+                            ? isGuestDemo
+                              ? 'Guest Session Active'
+                              : 'Personal Account Active'
+                            : 'Sign in or explore site pages'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setMobileAccountOpen(false)}
+                        className="min-h-[40px] min-w-[64px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center justify-center cursor-pointer shrink-0"
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 pb-safe">
+                      {isSessionActive ? (
+                        <div className="grid grid-cols-1 landscape-grid-2 gap-2.5">
+                          {/* 1. Profile Settings */}
+                          <Link
+                            to="/profile"
+                            onClick={() => {
+                              playSound('click');
+                              setMobileAccountOpen(false);
+                            }}
+                            className={`flex flex-col items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-center transition-all ${
+                              currentPath === '/profile'
+                                ? 'bg-indigo-500/25 border-indigo-400/70 text-white'
+                                : needsProfileSetup
+                                ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+                            }`}
+                          >
+                            <span className="text-sm font-bold">{t('profileSettings') || 'Profile Settings'}</span>
+                            {needsProfileSetup && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mt-0.5">
+                                Setup Required
+                              </span>
+                            )}
+                          </Link>
+
+                          {/* 2. Dietary Preferences */}
+                          <Link
+                            to="/dietary-preferences"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className={`flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-sm font-bold text-center transition-all ${
+                              currentPath === '/dietary-preferences'
+                                ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+                            }`}
+                          >
+                            {t('dietaryPreferences') || 'Dietary Preferences'}
+                          </Link>
+
+                          {/* 3. Plans & Membership */}
+                          <Link
+                            to="/plans"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className={`flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-sm font-bold text-center transition-all ${
+                              currentPath === '/plans'
+                                ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+                            }`}
+                          >
+                            {t('plans') || 'Plans'}
+                          </Link>
+
+                          {/* 4. FAQs */}
+                          <Link
+                            to="/faq"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className={`flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-sm font-bold text-center transition-all ${
+                              currentPath === '/faq' || currentPath === '/faqs'
+                                ? 'bg-indigo-500/25 border-indigo-400/60 text-white'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+                            }`}
+                          >
+                            FAQs
+                          </Link>
+
+                          {/* 5. My Story */}
+                          <Link
+                            to="/about?tab=story"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className={`flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-sm font-bold text-center transition-all ${
+                              currentPath === '/about'
+                                ? 'bg-pink-500/20 border-pink-400/50 text-pink-100'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+                            }`}
+                          >
+                            {t('myStory') || 'My Story'}
+                          </Link>
+
+                          {/* 6. Contact & Feedback */}
+                          <Link
+                            to="/contact"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className={`flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-sm font-bold text-center transition-all ${
+                              currentPath === '/contact'
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                                : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+                            }`}
+                          >
+                            {t('contactFeedback') || 'Contact & Feedback'}
+                          </Link>
+
+                          {/* 7. Admin Analytics (Admin Only) */}
+                          {(user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal') && (
+                            <Link
+                              to="/admin"
+                              onClick={() => {
+                                playSound('glass');
+                                setMobileAccountOpen(false);
+                              }}
+                              className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-bold text-center transition-all"
+                            >
+                              Admin Analytics
+                            </Link>
+                          )}
+
+                          {/* 8. Sign Out */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileAccountOpen(false);
+                              handleLogout();
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-red-300 text-sm font-bold text-center transition-all cursor-pointer"
+                          >
+                            {t('logout') || 'Sign Out'}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 landscape-grid-2 gap-2.5">
+                          {/* 1. Free Guest Access */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileAccountOpen(false);
+                              handleQuickGuestClick();
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-sm font-black text-center shadow-md cursor-pointer"
+                          >
+                            <span className="notranslate" translate="no">Free Guest Access</span>
+                          </button>
+
+                          {/* 2. Sign In */}
+                          <Link
+                            to="/login"
+                            onClick={() => {
+                              playSound('click');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black text-center transition-all"
+                          >
+                            Sign In
+                          </Link>
+
+                          {/* 3. Create Account */}
+                          <Link
+                            to="/register"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/20 text-white text-sm font-bold text-center transition-all"
+                          >
+                            Create Account
+                          </Link>
+
+                          {/* 4. Plans */}
+                          <Link
+                            to="/plans"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold text-center transition-all"
+                          >
+                            {t('plans') || 'Plans'}
+                          </Link>
+
+                          {/* 5. FAQs */}
+                          <Link
+                            to="/faq"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold text-center transition-all"
+                          >
+                            FAQs
+                          </Link>
+
+                          {/* 6. My Story */}
+                          <Link
+                            to="/about?tab=story"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold text-center transition-all"
+                          >
+                            {t('myStory') || 'My Story'}
+                          </Link>
+
+                          {/* 7. Contact & Feedback */}
+                          <Link
+                            to="/contact"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold text-center transition-all"
+                          >
+                            {t('contactFeedback') || 'Contact & Feedback'}
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
+
+        {/* =========================================================
+            FLOATING LANGUAGE PICKER SHEET (Portrait & Landscape)
+        ========================================================== */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <AnimatePresence>
+              {mobileLangOpen && (
+                <div
+                  onClick={() => setMobileLangOpen(false)}
+                  className="nav-mobile-only fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+                >
+                  <motion.div
+                    initial={{ opacity: 0, y: 28 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 28 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-xl max-h-[84dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#091022] border-t sm:border border-white/15 shadow-2xl overflow-hidden"
+                  >
+                    <div className="pt-2.5 pb-1 flex justify-center sm:hidden shrink-0">
+                      <div className="w-10 h-1 rounded-full bg-white/25" />
+                    </div>
+
+                    <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                      <div>
+                        <h3 className="text-base sm:text-lg font-black text-white leading-tight">Select Language</h3>
+                        <p className="text-xs text-slate-400">12 Indian regional languages supported</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setMobileLangOpen(false)}
+                        className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>Close</span>
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 pb-safe">
+                      <div className="grid grid-cols-2 landscape-grid-3 gap-2.5">
+                        {SUPPORTED_LANGUAGES.map((lang) => (
+                          <button
+                            type="button"
+                            key={lang.code}
+                            onClick={() => {
+                              playSound('glass');
+                              setLanguage(lang.code);
+                              setMobileLangOpen(false);
+                              triggerToast(`Language switched to ${lang.name} (${lang.localName}).`, 'info', 'Language Updated');
+                            }}
+                            className={`text-left px-3.5 py-3 min-h-[52px] rounded-2xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                              language === lang.code
+                                ? 'bg-indigo-500 text-white border-indigo-300 shadow-md'
+                                : 'bg-white/[0.04] border-white/10 text-white/85 hover:bg-white/10'
+                            }`}
+                          >
+                            <span className="text-sm font-bold">{lang.localName}</span>
+                            <span className="text-xs opacity-65 font-mono">{lang.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
 
         {/* =========================================================
             LANDING PAGE FEATURE CLICK PROMPT MODAL
-            Prompts visitors to pick Guest Demo vs Personal Account
+            Cleanly readable & scrollable in Portrait AND Landscape
         ========================================================== */}
         {typeof document !== 'undefined' &&
           createPortal(
@@ -1244,178 +1356,182 @@ export const Navbar: React.FC = () => {
                     playSound('click');
                     setModePromptModal({ open: false });
                   }}
-                  className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md overflow-y-auto md:overflow-hidden"
+                  className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md"
                 >
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                    initial={{ opacity: 0, scale: 0.97, y: 16 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                    exit={{ opacity: 0, scale: 0.97, y: 16 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
                     onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-[1080px] rounded-3xl border border-white/15 bg-gradient-to-br from-[#0e172c] via-[#0b1326] to-[#080e1d] p-4 sm:p-6 shadow-[0_30px_90px_rgba(0,0,0,0.85)] text-left relative overflow-hidden my-auto"
+                    className="w-full max-w-[980px] max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-white/15 bg-gradient-to-br from-[#0e172c] via-[#0b1326] to-[#080e1d] shadow-[0_30px_90px_rgba(0,0,0,0.85)] text-left relative overflow-hidden"
                   >
                     {/* Subtle Ambient Glows */}
                     <div className="absolute -top-24 -left-24 w-72 h-72 bg-emerald-500/10 blur-3xl rounded-full pointer-events-none" />
                     <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-indigo-500/10 blur-3xl rounded-full pointer-events-none" />
 
-                    {/* Top-Right Close Button */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playSound('click');
-                        setModePromptModal({ open: false });
-                      }}
-                      aria-label="Close popup"
-                      title="Close"
-                      className="absolute top-4 right-4 sm:top-5 sm:right-6 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/20 border border-white/15 hover:border-rose-400/50 text-slate-200 hover:text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Close</span>
-                    </button>
-
-                    {/* Compact Elegant Modal Header */}
-                    <div className="relative z-10 flex flex-col gap-1.5 pr-24 pb-3 border-b border-white/10">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-[11px] font-black uppercase tracking-wider">
+                    {/* Pinned Modal Header (Never clips or overlaps Close button) */}
+                    <div className="relative z-10 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-300">
                           <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                           <span>Choose How to Explore</span>
                         </div>
-                      </div>
-                      <div className="flex flex-col md:flex-row md:items-baseline md:justify-between gap-1.5">
-                        <h3 className="text-xl sm:text-2xl lg:text-[26px] font-black text-white tracking-tight leading-tight">
+                        <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-tight text-balance">
                           Open {modePromptModal.featureLabel || 'Feature'}
                         </h3>
-                        <p className="text-xs sm:text-sm text-slate-300">
+                        <p className="text-xs sm:text-sm text-slate-300 leading-snug">
                           Every tool in <span className="notranslate font-bold text-white" translate="no">Tricky Toddlers</span> personalizes advice to a child&rsquo;s profile.
                         </p>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playSound('click');
+                          setModePromptModal({ open: false });
+                        }}
+                        aria-label="Close popup"
+                        title="Close"
+                        className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-rose-500/20 border border-white/15 hover:border-rose-400/50 text-slate-200 hover:text-white text-xs font-bold transition-all cursor-pointer shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>Close</span>
+                      </button>
                     </div>
 
-                    {/* Side-by-Side 2-Column Options Container */}
-                    <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4 pt-3.5 sm:pt-4 items-stretch">
-                      {/* Option 1: Free Guest Access */}
-                      <div
-                        onClick={() =>
-                          handleQuickGuestClick(
-                            modePromptModal.targetTab,
-                            modePromptModal.targetSubTab,
-                            modePromptModal.targetPath
-                          )
-                        }
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
+                    {/* Scrollable Body (Stacks in Portrait, Side-by-Side in Landscape & Tablet/Desktop) */}
+                    <div className="relative z-10 flex-1 overflow-y-auto p-4 sm:p-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 landscape-grid-2 gap-3.5 sm:gap-4 items-stretch">
+                        {/* Option 1: Free Guest Access */}
+                        <div
+                          onClick={() =>
                             handleQuickGuestClick(
                               modePromptModal.targetTab,
                               modePromptModal.targetSubTab,
                               modePromptModal.targetPath
-                            );
+                            )
                           }
-                        }}
-                        className="flex flex-col justify-between p-4 sm:p-5 rounded-2xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-950/75 via-teal-950/55 to-slate-900/90 hover:border-emerald-300 text-left transition-all cursor-pointer group shadow-xl"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleQuickGuestClick(
+                                modePromptModal.targetTab,
+                                modePromptModal.targetSubTab,
+                                modePromptModal.targetPath
+                              );
+                            }
+                          }}
+                          className="flex flex-col justify-between p-4 sm:p-5 rounded-2xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-950/75 via-teal-950/55 to-slate-900/90 hover:border-emerald-300 text-left transition-all cursor-pointer group shadow-xl"
+                        >
+                          <div className="space-y-3">
+                            {/* Unboxed metadata row above title so title & subtitle always span full width */}
+                            <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-300">
+                              <span>No Login Required</span>
+                              <span className="text-emerald-200/75 font-semibold">Instant Demo</span>
+                            </div>
+
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
                                 <Sparkles className="w-5 h-5 text-emerald-300" />
                               </div>
-                              <div>
-                                <span className="text-base sm:text-lg lg:text-xl font-black text-emerald-200 group-hover:text-white transition-colors block leading-snug">
+                              <div className="min-w-0 flex-1">
+                                <span className="text-base sm:text-lg font-black text-emerald-100 group-hover:text-white transition-colors block leading-snug">
                                   1. Free Guest Access
                                 </span>
-                                <span className="text-xs sm:text-sm font-semibold text-emerald-300/85">
-                                  All Features Unlocked Free • No Login Required
+                                <span className="text-xs sm:text-sm font-semibold text-emerald-300/90 block leading-snug">
+                                  All features unlocked free
                                 </span>
                               </div>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-400 text-slate-950 whitespace-nowrap shrink-0 shadow-sm">
-                              No Login Required
-                            </span>
+
+                            <p className="text-[13px] sm:text-sm text-slate-200 leading-relaxed">
+                              Explore all features immediately with our pre-loaded demo family (<strong className="text-white">Parent</strong>) and switch anytime between:
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
+                                <Baby className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                                <span>Child 1 (2y 6m · Toddler)</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-500/15 border border-teal-400/30 text-teal-200">
+                                <Baby className="w-3.5 h-3.5 text-teal-300 shrink-0" />
+                                <span>Child 2 (3m · Infant)</span>
+                              </span>
+                            </div>
                           </div>
 
-                          <p className="text-sm sm:text-[15px] text-slate-200 leading-relaxed">
-                            <strong className="text-emerald-300">Free access (no login required)</strong> if you want to explore all the features immediately with our pre-loaded demo family (<strong className="text-white">Parent</strong>) and switch anytime between:
-                          </p>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs sm:text-sm font-bold text-emerald-200">
-                              <Baby className="w-4 h-4 text-emerald-300 shrink-0" />
-                              <span>Child 1 (2y 6m · Toddler)</span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500/15 border border-teal-400/30 text-xs sm:text-sm font-bold text-teal-200">
-                              <Baby className="w-4 h-4 text-teal-300 shrink-0" />
-                              <span>Child 2 (3m · Infant)</span>
+                          <div className="pt-4 mt-1">
+                            <span className="w-full min-h-[46px] py-2.5 px-4 rounded-xl bg-emerald-400 group-hover:bg-emerald-300 text-slate-950 font-black text-sm flex items-center justify-center gap-2 transition-all shadow-md">
+                              <span>Continue with Free Guest Access</span>
+                              <ArrowRight className="w-4 h-4 shrink-0" />
                             </span>
                           </div>
                         </div>
 
-                        <div className="pt-3.5 mt-1">
-                          <span className="w-full py-2.5 sm:py-3 px-4 rounded-xl bg-emerald-400 group-hover:bg-emerald-300 text-slate-950 font-black text-sm sm:text-[15px] flex items-center justify-center gap-2 transition-all shadow-md">
-                            <span>Continue with Free Guest Access</span>
-                            <ArrowRight className="w-4 h-4" />
-                          </span>
-                        </div>
-                      </div>
+                        {/* Option 2: Sign In / Create Personal Account */}
+                        <div className="flex flex-col justify-between p-4 sm:p-5 rounded-2xl border border-indigo-400/35 bg-gradient-to-br from-indigo-950/50 via-slate-900/80 to-[#0c1224] shadow-xl">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2 text-xs font-bold text-indigo-300">
+                              <span>Personal Profile</span>
+                              <span className="text-indigo-200/75 font-semibold">Cloud Synced</span>
+                            </div>
 
-                      {/* Option 2: Sign In / Create Personal Account */}
-                      <div className="flex flex-col justify-between p-4 sm:p-5 rounded-2xl border border-indigo-400/35 bg-gradient-to-br from-indigo-950/50 via-slate-900/80 to-[#0c1224] shadow-xl">
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center shrink-0">
                                 <User className="w-5 h-5 text-indigo-300" />
                               </div>
-                              <div>
-                                <span className="text-base sm:text-lg lg:text-xl font-black text-indigo-100 block leading-snug">
-                                  2. Your Own Personal Account
+                              <div className="min-w-0 flex-1">
+                                <span className="text-base sm:text-lg font-black text-indigo-100 block leading-snug">
+                                  2. Your Personal Account
                                 </span>
-                                <span className="text-xs sm:text-sm font-semibold text-indigo-300/80">
-                                  Saved Family Profile &amp; History
+                                <span className="text-xs sm:text-sm font-semibold text-indigo-300/85 block leading-snug">
+                                  Saved family profile &amp; history
                                 </span>
                               </div>
                             </div>
+
+                            <p className="text-[13px] sm:text-sm text-slate-300 leading-relaxed">
+                              Sign in or create an account to save your own <strong className="text-white">Parent Name</strong>, <strong className="text-white">Child Name</strong>, <strong className="text-white">Date of Birth</strong>, <strong className="text-white">State/City</strong>, and <strong className="text-white">Dietary Preferences</strong> across all tabs.
+                            </p>
                           </div>
 
-                          <p className="text-sm sm:text-[15px] text-slate-300 leading-relaxed">
-                            Sign in or create an account to enter your own <strong className="text-white">Parent Name</strong>, <strong className="text-white">Child Name</strong>, <strong className="text-white">Date of Birth</strong>, <strong className="text-white">State/City</strong>, and <strong className="text-white">Dietary Preferences</strong> across all tabs.
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3.5 mt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playSound('click');
-                              setModePromptModal({ open: false });
-                              navigate('/login');
-                            }}
-                            className="py-2.5 sm:py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm sm:text-[15px] text-center transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5"
-                          >
-                            <LogIn className="w-4 h-4 shrink-0" />
-                            <span>Sign In</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playSound('glass');
-                              setModePromptModal({ open: false });
-                              navigate('/register');
-                            }}
-                            className="py-2.5 sm:py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/25 text-white font-bold text-sm sm:text-[15px] text-center transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                          >
-                            <UserPlus className="w-4 h-4 shrink-0" />
-                            <span>Create Account</span>
-                          </button>
+                          <div className="grid grid-cols-2 gap-2.5 pt-4 mt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('click');
+                                setModePromptModal({ open: false });
+                                navigate('/login');
+                              }}
+                              className="min-h-[46px] py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm text-center transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap"
+                            >
+                              <LogIn className="w-4 h-4 shrink-0" />
+                              <span>Sign In</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('glass');
+                                setModePromptModal({ open: false });
+                                navigate('/register');
+                              }}
+                              className="min-h-[46px] py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/25 text-white font-bold text-sm text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                            >
+                              <UserPlus className="w-4 h-4 shrink-0" />
+                              <span>Create Account</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Compact Footer */}
-                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-3 mt-3.5 border-t border-white/10">
-                      <span className="text-xs text-slate-400">
+                    {/* Pinned Compact Footer */}
+                    <div className="relative z-10 px-4 py-3 sm:px-6 border-t border-white/10 flex items-center justify-between gap-2 shrink-0 pb-safe">
+                      <span className="hidden sm:inline text-xs text-slate-400">
                         Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono text-[10px]">Esc</kbd> or click outside to close
                       </span>
                       <button
@@ -1425,7 +1541,7 @@ export const Navbar: React.FC = () => {
                           playSound('click');
                           setModePromptModal({ open: false });
                         }}
-                        className="relative z-30 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white text-xs font-bold transition-all cursor-pointer"
+                        className="w-full sm:w-auto min-h-[42px] relative z-30 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white text-xs font-bold transition-all cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Close &amp; Stay on Landing Page</span>

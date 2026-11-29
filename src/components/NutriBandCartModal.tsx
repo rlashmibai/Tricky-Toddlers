@@ -196,7 +196,7 @@ export const NutriBandCartModal: React.FC<NutriBandCartModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-3xl bg-gradient-to-b from-[#0e1b2f] via-[#0b1424] to-[#070d18] border border-cyan-500/30 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          className="relative w-full max-w-3xl bg-gradient-to-b from-[#0e1b2f] via-[#0b1424] to-[#070d18] border border-cyan-500/30 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
         >
           {/* Header (Clean, without Demo Mode) */}
           <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between bg-cyan-950/30">

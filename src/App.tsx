@@ -376,7 +376,7 @@ const AppContent: React.FC = () => {
         </AnimatePresence>
       </main>
 
-      <footer className="relative z-20 py-6 sm:py-7 border-t border-white/15 bg-black/80 backdrop-blur-md mt-auto px-4 sm:px-8 shrink-0">
+      <footer className="relative z-20 pt-6 sm:py-7 mobile-dock-footer-pad border-t border-white/15 bg-black/80 backdrop-blur-md mt-auto px-4 sm:px-8 shrink-0">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-white/80 text-sm sm:text-base font-semibold tracking-wide text-center md:text-left">
             © 2026 Ashwath Amudhan Studio, All rights reserved.
@@ -456,7 +456,7 @@ const ScrollToTopButton: React.FC = () => {
       }}
       aria-label="Scroll to top"
       title="Scroll to top"
-      className={`fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg shadow-black/40 border border-slate-200 hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer group ${
+      className={`fixed mobile-scroll-top-pos z-50 w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg shadow-black/40 border border-slate-200 hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer group ${
         isVisible
           ? 'opacity-100 translate-y-0 pointer-events-auto'
           : 'opacity-0 translate-y-3 pointer-events-none'

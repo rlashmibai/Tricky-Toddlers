@@ -421,17 +421,17 @@ export const HomePage: React.FC<HomePageProps> = ({
   ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-14 pt-3 pb-8 md:py-3">
+    <div className="w-full max-w-7xl mx-auto space-y-8 sm:space-y-12 pt-2 pb-6 md:py-3">
       
       {/* =========================================================
           HERO BANNER: PARENTING TODDLERS JUST GOT EASIER
       ========================================================== */}
-      <section id="home-top" className="w-full relative overflow-hidden rounded-3xl sm:rounded-[2.25rem] border border-white/15 bg-gradient-to-b from-[#0f172a]/95 via-[#0d1527]/90 to-[#070b14]/95 p-6 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-xl">
+      <section id="home-top" className="w-full relative overflow-hidden rounded-3xl sm:rounded-[2.25rem] border border-white/15 bg-gradient-to-b from-[#0f172a]/95 via-[#0d1527]/90 to-[#070b14]/95 p-4 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-xl">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/15 blur-[120px] rounded-full pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-cyan-500/15 blur-[120px] rounded-full pointer-events-none" />
 
-        <div className="relative z-10 w-full text-center space-y-5 md:space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs sm:text-sm font-bold tracking-wide shadow-inner text-balance">
+        <div className="relative z-10 w-full text-center space-y-4 sm:space-y-5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs sm:text-sm font-bold tracking-wide shadow-inner text-balance">
             <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>The One Stop Solution to All Your Parenting Needs</span>
           </div>
@@ -443,12 +443,38 @@ export const HomePage: React.FC<HomePageProps> = ({
             </span>
           </h1>
 
-          <p className="text-xs sm:text-sm md:text-base text-slate-300 w-full max-w-4xl mx-auto px-2 font-normal leading-relaxed text-balance">
-            The all-in-one parenting co-pilot that decodes nutrition, crafts personalized AI recipes, provides certified parenting guidance, and puts trusted pediatric doctors just a tap away  -  all integrated in one ecosystem.
+          <p className="text-sm sm:text-base text-slate-300 w-full max-w-4xl mx-auto px-1 sm:px-2 font-normal leading-relaxed text-balance">
+            The all-in-one parenting co-pilot that decodes nutrition, crafts personalized AI recipes, provides certified parenting guidance, and puts trusted pediatric doctors just a tap away - all integrated in one ecosystem.
           </p>
 
+          {!isSessionActive && (
+            <div className="nav-mobile-only pt-1">
+              <div className="grid grid-cols-2 gap-2.5 max-w-md mx-auto">
+                <button
+                  type="button"
+                  onClick={handleEnterAsGuest}
+                  className="min-h-[46px] px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span className="notranslate" translate="no">Free Guest Access</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('glass');
+                    navigate('/register');
+                  }}
+                  className="min-h-[46px] px-3 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-500/20 cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4 shrink-0" />
+                  <span className="notranslate" translate="no">Create Account</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Customer Journey In-Page Navigation Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-2 md:pt-1 w-full">
+          <div className="grid grid-cols-2 landscape-grid-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-2 sm:gap-2.5 pt-1 w-full">
             <a
               href="#vision"
               onClick={() => playSound('glass')}
@@ -505,7 +531,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {/* Quick 5 Stats Bar */}
-          <div className="pt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-2.5 w-full text-center md:text-left">
+          <div className="pt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 landscape-grid-3 gap-2.5 w-full text-center md:text-left">
             <a
               href="#features-directory"
               onClick={() => playSound('pop')}
@@ -705,8 +731,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </p>
         </div>
 
-        {/* Feature Grid: Clean, Compact, 16 Integrated Features in 4 columns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-4 w-full">
+        {/* Feature Grid: Clean, Compact, 16 Integrated Features */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 landscape-grid-2 gap-3.5 sm:gap-4 w-full">
           {allFeatures.map((feat) => {
             const Icon = feat.icon;
             const isPremiumBadge = feat.badge === 'PREMIUM';
@@ -765,15 +791,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <h3 className="font-bold text-base text-white group-hover:text-cyan-300 transition-colors flex items-center justify-between">
                       <span>{feat.name}</span>
                       <ChevronRight className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                     </h3>
-                    <div className="text-[11px] font-semibold text-slate-400 tracking-wide">
+                    <div className="text-xs font-semibold text-slate-400 tracking-wide">
                       {feat.tag}
                     </div>
-                    <p className="text-xs text-slate-300 leading-relaxed pt-1">
+                    <p className="text-[13px] sm:text-sm text-slate-300 leading-relaxed pt-0.5">
                       {feat.desc}
                     </p>
                   </div>
@@ -841,7 +867,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {/* Supported Indian Languages Badges Grid (Click any language to switch immediately) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 md:gap-2.5 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 landscape-grid-4 gap-2.5 pt-1">
             {indianLanguagesList.map((l) => (
               <button
                 type="button"
@@ -857,7 +883,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }`}
               >
                 <div className="notranslate text-sm sm:text-base font-bold text-white" translate="no">{l.local}</div>
-                <div className="notranslate text-[10px] text-cyan-300 uppercase tracking-wider font-semibold font-mono mt-0.5" translate="no">{l.name}</div>
+                <div className="notranslate text-xs text-cyan-300 uppercase tracking-wider font-semibold font-mono mt-0.5" translate="no">{l.name}</div>
               </button>
             ))}
           </div>
@@ -879,13 +905,13 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
 
         {/* Responsible AI Principles Grid (All 9 Pillars) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 landscape-grid-2 gap-4 sm:gap-6 w-full">
           {responsibleAIPrinciples.map((prin) => {
             const Icon = prin.icon;
             return (
               <div 
                 key={prin.title}
-                className={`p-6 sm:p-8 rounded-3xl border ${prin.borderColor} bg-gradient-to-br ${prin.color} backdrop-blur-md flex flex-col justify-between text-left shadow-xl hover:border-white/40 transition-all group`}
+                className={`p-5 sm:p-7 rounded-3xl border ${prin.borderColor} bg-gradient-to-br ${prin.color} backdrop-blur-md flex flex-col justify-between text-left shadow-xl hover:border-white/40 transition-all group`}
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
@@ -1107,7 +1133,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2, ease: 'easeInOut' }}
                     >
-                      <div className="px-4 sm:px-6 pb-4 sm:pb-5 pt-1 border-t border-white/10 text-xs sm:text-sm text-slate-300 leading-relaxed pl-13 sm:pl-16">
+                      <div className="px-4 sm:px-6 pb-4 sm:pb-5 pt-2 border-t border-white/10 text-[13px] sm:text-sm text-slate-300 leading-relaxed sm:pl-16">
                         {faq.answer}
                       </div>
                     </motion.div>

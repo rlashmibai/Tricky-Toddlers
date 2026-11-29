@@ -1624,7 +1624,7 @@ export const VaccineTracker: React.FC = () => {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-[#0b1322] border border-white/20 rounded-3xl p-4 sm:p-8 max-w-4xl w-full shadow-2xl space-y-6 my-auto max-h-[92vh] flex flex-col text-left"
+              className="bg-[#0b1322] border border-white/20 rounded-3xl p-4 sm:p-8 max-w-4xl w-full shadow-2xl space-y-6 my-auto max-h-[92dvh] flex flex-col text-left"
             >
               {/* Modal Top Bar */}
               <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4 shrink-0">

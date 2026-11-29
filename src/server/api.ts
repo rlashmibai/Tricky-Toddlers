@@ -1213,7 +1213,6 @@ export function createApiRouter(): express.Router {
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
       mapsConfigured: Boolean(process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY),
       rateLimiting: "active",
-      dpdpCompliance: "DPDP-Act-2023-Active",
       timestamp: new Date().toISOString()
     });
   });
@@ -3515,7 +3514,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
       return res.json({
         approved: false,
         category: "PII",
-        reason: "For your family's safety under the DPDP Act 2023, sharing personal phone numbers, email addresses, or government IDs in public community threads is blocked.",
+        reason: "For your family's safety and privacy, sharing personal phone numbers, email addresses, or government IDs in public community threads is blocked.",
       });
     }
 
@@ -3594,63 +3593,6 @@ Return strictly JSON:
       approved: true,
       category: "SAFE",
       reason: "Verified safe by Tricky Toddlers Responsible AI Moderation.",
-    });
-  });
-
-  // DPDP Act, 2023 (Digital Personal Data Protection Act, India) Compliance Endpoints
-  router.post("/dpdp/consent-audit", (req, res) => {
-    const { parentName, parentEmail, consentGranted, purposes } = req.body;
-    const receiptId = `DPDP-IND-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    res.json({
-      receiptId,
-      statute: "Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023, Government of India)",
-      section: "Section 6 (Notice & Consent) & Section 9 (Processing of Personal Data of Children - Verifiable Parental Consent)",
-      dataPrincipal: parentName || "Parent / Legal Guardian",
-      contact: parentEmail || "Registered Account",
-      verifiableParentalConsent: Boolean(consentGranted),
-      approvedPurposes: Array.isArray(purposes)
-        ? purposes
-        : ["Child Growth & Milestone Tracking", "Age-Matched Indian Nutrition & Allergy Filtering", "Pediatric AI Guidance"],
-      timestamp: new Date().toISOString(),
-      status: consentGranted ? "VERIFIED_ACTIVE" : "CONSENT_WITHDRAWN",
-    });
-  });
-
-  router.post("/dpdp/erasure-certificate", (req, res) => {
-    const { parentName, parentEmail } = req.body;
-    const certificateId = `DPDP-ERASURE-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-    res.json({
-      certificateId,
-      statute: "Digital Personal Data Protection Act, 2023 (Section 12 - Right of Correction and Erasure)",
-      dataFiduciary: "Tricky Toddlers Pediatric Platform (India)",
-      dataPrincipal: parentName || "Parent / Legal Guardian",
-      accountIdentifier: parentEmail || "Authenticated Session",
-      erasedDataCategories: [
-        "Child Profile & Biometric/Growth Records (Section 9 Minor Data)",
-        "Dietary Preferences, Allergy Profiles & Daily Dish Logs",
-        "AI Assistant & Pediatrician Consultation Transcripts",
-        "AI NutriChef Saved Recipe History & FoodLens Scans"
-      ],
-      retentionNote: "Zero personal or minor health data retained post-erasure.",
-      issuedAt: new Date().toISOString(),
-    });
-  });
-
-  router.post("/dpdp/grievance", (req, res) => {
-    const { parentName, parentEmail, issueType, details } = req.body;
-    const ticketId = `GRV-DPDP-${Date.now().toString().slice(-6)}`;
-    res.json({
-      ticketId,
-      statute: "Digital Personal Data Protection Act, 2023 (Section 13 - Right of Grievance Redressal)",
-      grievanceOfficer: "Adv. Meenakshi Sundaram (Data Protection & Grievance Officer - India)",
-      grievanceEmail: "dpo-grievance@trickytoddlers.in",
-      slaResponseHours: 72,
-      submittedBy: parentName || "Parent",
-      email: parentEmail || "",
-      issueType: issueType || "Data Privacy / Consent Inquiry",
-      summary: String(details || "").slice(0, 300),
-      createdAt: new Date().toISOString(),
-      status: "REGISTERED_WITH_DPO",
     });
   });
 

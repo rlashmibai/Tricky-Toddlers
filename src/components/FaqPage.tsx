@@ -132,7 +132,7 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
     id: 'plans-settings',
     label: 'Plans, Privacy & Profile Settings',
     shortLabel: 'Plans & Settings',
-    description: 'Free vs. Premium plan, Free Guest Access, dual-child profiles, 12 languages, data export & DPDP privacy.',
+    description: 'Free vs. Premium plan, Free Guest Access, dual-child profiles, 12 languages & data privacy.',
     icon: Crown,
     badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-400/35',
     borderColor: 'border-purple-500/30',
@@ -385,7 +385,7 @@ export const ALL_FAQ_ITEMS: FaqQuestionItem[] = [
     category: 'plans-settings',
     question: 'Who owns my child’s data, and how can I export or manage privacy settings?',
     answer:
-      'You retain full control of your family’s data. Inside Profile Settings, you can export your records as a JSON file, print/save a Pediatrician Health Summary PDF, set data retention preferences, and manage DPDP Act 2023 Verifiable Parental Consent & Grievance tickets. Note: This site is currently a Pilot Version (not yet completely deployed to the market), and self-service Delete controls are displayed in UI preview only without erasing account records.'
+      'You retain full control of your family’s data. Inside Profile Settings, you can export your records as a JSON file, print/save a Pediatrician Health Summary PDF, and set data retention preferences. Note: This site is currently a Pilot Version (not yet completely deployed to the market), and self-service Delete controls are displayed in UI preview only without erasing account records.'
   },
   {
     id: 'ps-6',
