@@ -76,7 +76,7 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             </p>
 
             <p>
-              For almost <strong className="text-white font-semibold">30 minutes</strong>, they talked about everything.
+              For almost <strong className="text-white font-semibold">45 minutes</strong>, they talked about everything.
             </p>
 
             <p className="text-indigo-200 font-medium">

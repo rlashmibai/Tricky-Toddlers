@@ -143,7 +143,7 @@ export const CheckoutPage: React.FC = () => {
                       {planName}
                     </h2>
                     <p className="text-slate-300 text-xs mt-1">
-                      Full access to FoodLens Pro AI scanner & NutriBand biometric sync.
+                      Full access to AI FoodLens Pro scanner & NutriBand biometric sync.
                     </p>
                   </div>
 
@@ -181,9 +181,9 @@ export const CheckoutPage: React.FC = () => {
                     </span>
                     <ul className="space-y-2.5 text-xs text-slate-200">
                       {[
-                        { text: 'FoodLens Pro: Unlimited plate scans & 2-sec hazard AI', icon: Camera },
-                        { text: 'FoodLens Pro: Allergen risk & choking prevention', icon: Sparkles },
-                        { text: 'FoodLens Pro: Additives & E-numbers identification', icon: Camera },
+                        { text: 'AI FoodLens Pro: Unlimited plate scans & 2-sec hazard AI', icon: Camera },
+                        { text: 'AI FoodLens Pro: Allergen risk & choking prevention', icon: Sparkles },
+                        { text: 'AI FoodLens Pro: Additives & E-numbers identification', icon: Camera },
                         { text: 'NutriBand: Bluetooth sync & live vitals telemetry', icon: Activity },
                         { text: 'NutriBand: Smart fever detection & rollover alarm', icon: Activity },
                         { text: 'NutriBand: Clinical PDF export for pediatric visits', icon: ShieldCheck },
@@ -492,7 +492,7 @@ export const CheckoutPage: React.FC = () => {
                 className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:scale-[1.02] transition-transform cursor-pointer flex items-center justify-center gap-2"
               >
                 <Camera className="w-4 h-4" />
-                <span>Try FoodLens Pro Scanner</span>
+                <span>Try AI FoodLens Pro Scanner</span>
               </button>
 
               <button

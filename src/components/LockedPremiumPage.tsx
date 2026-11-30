@@ -49,7 +49,7 @@ export const LockedPremiumPage: React.FC<LockedPremiumPageProps> = ({
 
   const featureDetails = {
     foodlens: {
-      name: 'FoodLens Pro',
+      name: 'AI FoodLens Pro',
       subtitle: 'AI Camera Plate Scanner & Allergen Detector',
       badge: 'PREMIUM VISION AI',
       icon: Camera,

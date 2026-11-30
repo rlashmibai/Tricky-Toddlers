@@ -25,7 +25,6 @@ import {
   Zap, 
   Crown, 
   Layers,
-  ChevronRight,
   ChevronDown,
   HelpCircle,
   ShieldAlert,
@@ -57,6 +56,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const { language, setLanguage, t } = useLanguage();
   const { isSessionActive, setSessionActive, loginAsGuest } = useAuth();
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [featurePreviewGroup, setFeaturePreviewGroup] = useState<'all' | 'ai' | 'trackers' | 'wearables' | 'food-store' | 'doctors' | 'kids-parents'>('all');
   const [premiumActivated] = useState<boolean>(() => {
     return localStorage.getItem('tricky_toddlers_premium_unlocked') === 'true' || localStorage.getItem('user_plan') === 'comprehensive' || localStorage.getItem('user_plan') === 'essential';
   });
@@ -88,210 +88,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     playSound('glass');
     navigate('/profile?tab=plans');
   };
-
-  // Concise list of all core features matching the exact order of the top menu bar
-  const allFeatures = [
-    {
-      id: 'ai',
-      name: 'AI Assistant',
-      category: 'care',
-      tag: 'Personalised Guidance',
-      desc: 'Evidence-based advice for tantrums, sleep and behavior.',
-      icon: Sparkles,
-      color: 'from-amber-400 to-yellow-500',
-      textColor: 'text-amber-300',
-      bgColor: 'bg-amber-400/10 border-amber-400/25',
-      badge: 'Core AI'
-    },
-    {
-      id: 'milestones',
-      name: 'Milestone Tracker',
-      category: 'learning',
-      tag: 'Indian IAP, ICMR-NIN & FSSAI Standards',
-      desc: 'Monitor developmental leaps, motor skills and speech growth.',
-      icon: Baby,
-      color: 'from-blue-400 to-indigo-500',
-      textColor: 'text-blue-300',
-      bgColor: 'bg-blue-400/10 border-blue-400/25',
-      badge: 'Growth Log'
-    },
-    {
-      id: 'routine',
-      name: 'Routine Checker',
-      category: 'care',
-      tag: 'Daily Schedules & Sleep',
-      desc: 'Plan nap routines, bedtime habits and healthy day-to-day schedules.',
-      icon: Clock,
-      color: 'from-yellow-400 to-amber-500',
-      textColor: 'text-yellow-300',
-      bgColor: 'bg-yellow-400/10 border-yellow-400/25',
-      badge: 'Habit Builder'
-    },
-    {
-      id: 'vaccine',
-      name: 'Vaccine Tracker',
-      category: 'care',
-      tag: 'Universal Immunization',
-      desc: 'Indian IAP & UIP schedules, dose milestone alerts, and verified records.',
-      icon: Syringe,
-      color: 'from-teal-400 to-cyan-500',
-      textColor: 'text-teal-300',
-      bgColor: 'bg-teal-400/10 border-teal-400/25',
-      badge: 'Immunization'
-    },
-    {
-      id: 'food',
-      name: 'AI NutriChef',
-      category: 'care',
-      tag: 'Kitchen Assistant',
-      desc: '300+ age-matched Indian & global recipes & custom ingredient cooker for all ages.',
-      icon: Utensils,
-      color: 'from-green-400 to-emerald-500',
-      textColor: 'text-green-300',
-      bgColor: 'bg-green-400/10 border-green-400/25',
-      badge: 'AI KITCHEN'
-    },
-    {
-      id: 'videos',
-      name: 'Toddler TV',
-      category: 'learning',
-      tag: 'Safe Screen-Time',
-      desc: 'Curated educational videos, rhymes and calm bedtime stories.',
-      icon: Tv,
-      color: 'from-purple-400 to-indigo-500',
-      textColor: 'text-purple-300',
-      bgColor: 'bg-purple-400/10 border-purple-400/25',
-      badge: 'Curated TV'
-    },
-    {
-      id: 'pediatric-consults',
-      targetTab: 'pediatric',
-      subTab: 'consults',
-      name: 'Pediatric Care',
-      category: 'care',
-      tag: 'Qualified pediatrician network',
-      desc: 'Book 1:1 telehealth appointments and clinic visits with qualified pediatricians in our partner network.',
-      icon: Stethoscope,
-      color: 'from-blue-500 to-indigo-600',
-      textColor: 'text-blue-300',
-      bgColor: 'bg-blue-500/10 border-blue-500/30',
-      badge: 'Clinical'
-    },
-    {
-      id: 'pediatric-live',
-      targetTab: 'pediatric',
-      subTab: 'live',
-      name: 'Live Sessions',
-      category: 'care',
-      tag: 'Weekly interactive Q&A',
-      desc: 'Interactive weekly webinars and live Q&A sessions with pediatric specialists.',
-      icon: Tv,
-      color: 'from-indigo-500 to-purple-600',
-      textColor: 'text-indigo-300',
-      bgColor: 'bg-indigo-500/10 border-indigo-500/30',
-      badge: 'Webinars'
-    },
-    {
-      id: 'pediatric-chat',
-      targetTab: 'pediatric',
-      subTab: 'chat',
-      name: 'Doctor Chat',
-      category: 'care',
-      tag: 'On-demand support via chat',
-      desc: 'Direct on-demand clinical chat support for everyday child health advice.',
-      icon: MessageSquare,
-      color: 'from-sky-500 to-blue-600',
-      textColor: 'text-sky-300',
-      bgColor: 'bg-sky-500/10 border-sky-500/30',
-      badge: '24/7 Chat'
-    },
-    {
-      id: 'pediatric-reports',
-      targetTab: 'pediatric',
-      subTab: 'reports',
-      name: 'Growth Reports',
-      category: 'care',
-      tag: 'Monthly development PDF',
-      desc: 'Monthly developmental progress summaries, Indian IAP, ICMR-NIN & FSSAI percentiles and exportable PDFs.',
-      icon: FileText,
-      color: 'from-teal-500 to-cyan-600',
-      textColor: 'text-teal-300',
-      bgColor: 'bg-teal-500/10 border-teal-500/30',
-      badge: 'IAP, ICMR & FSSAI'
-    },
-    {
-      id: 'learning',
-      name: 'Toddler Academy',
-      category: 'learning',
-      tag: 'Montessori Games',
-      desc: 'Interactive sensory games, spelling, colors and cognitive quests.',
-      icon: Palette,
-      color: 'from-pink-400 to-rose-500',
-      textColor: 'text-pink-300',
-      bgColor: 'bg-pink-400/10 border-pink-400/25',
-      badge: 'Academy'
-    },
-    {
-      id: 'store',
-      name: 'Baby Store',
-      category: 'care',
-      tag: 'Curated Essentials',
-      desc: 'BPA-free feeding sets, NutriBand kits and organic essentials.',
-      icon: ShoppingBag,
-      color: 'from-emerald-400 to-teal-400',
-      textColor: 'text-emerald-300',
-      bgColor: 'bg-emerald-400/10 border-emerald-400/25',
-      badge: 'Gear Store'
-    },
-    {
-      id: 'community',
-      name: 'Community Help',
-      category: 'community',
-      tag: 'Parent Forums',
-      desc: 'Browse crowdsourced advice, pediatrician notes and stories.',
-      icon: Users,
-      color: 'from-teal-400 to-cyan-500',
-      textColor: 'text-teal-300',
-      bgColor: 'bg-teal-400/10 border-teal-400/25',
-      badge: 'Forums'
-    },
-    {
-      id: 'chat',
-      name: 'Parent Connect',
-      category: 'community',
-      tag: 'Real-Time Chat',
-      desc: 'Connect with fellow parents facing similar toddler milestones.',
-      icon: MessageCircle,
-      color: 'from-indigo-400 to-violet-500',
-      textColor: 'text-indigo-300',
-      bgColor: 'bg-indigo-400/10 border-indigo-400/25',
-      badge: 'Live Chat'
-    },
-    {
-      id: 'foodlens',
-      name: 'FoodLens Pro',
-      category: 'care',
-      tag: 'Vision Nutrition',
-      desc: 'Instant camera plate scan checking food textures and allergens.',
-      icon: Camera,
-      color: 'from-emerald-400 to-teal-500',
-      textColor: 'text-emerald-300',
-      bgColor: 'bg-emerald-400/10 border-emerald-400/25',
-      badge: 'PREMIUM'
-    },
-    {
-      id: 'nutriband',
-      name: 'NutriBand™ Monitor',
-      category: 'care',
-      tag: 'Hardware Telemetry',
-      desc: 'Cordless diaper clip and wristband tracking sleep and temperature.',
-      icon: Activity,
-      color: 'from-cyan-400 to-teal-400',
-      textColor: 'text-cyan-300',
-      bgColor: 'bg-cyan-400/10 border-cyan-400/25',
-      badge: 'PREMIUM'
-    }
-  ];
 
   // Comprehensive Responsible AI Architecture: 9 Pillars
   const responsibleAIPrinciples = [
@@ -715,104 +511,109 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* =========================================================
-          3. ALL FEATURES DIRECTORY
+          3. ALL FEATURES AT A GLANCE (COMPACT CATEGORY GRID)
       ========================================================== */}
-      <section id="features-directory" className="w-full space-y-6 rounded-3xl sm:rounded-[2.25rem] border border-white/15 bg-gradient-to-b from-[#0c1322] via-[#090e1a] to-[#050810] p-6 sm:p-8 lg:p-10 shadow-2xl text-left scroll-mt-20">
-        <div className="border-b border-white/10 pb-5 text-center md:text-left">
-          <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-cyan-400 mb-1.5">
-            <Layers className="w-3.5 h-3.5" />
-            <span>16-in-1 Feature Directory</span>
+      <section id="features-directory" className="w-full space-y-5 rounded-3xl sm:rounded-[2.25rem] border border-indigo-400/20 bg-gradient-to-b from-[#0c1324] via-[#090e1c] to-[#060912] p-5 sm:p-8 lg:p-10 shadow-2xl text-left scroll-mt-20">
+        <div className="border-b border-white/10 pb-4 text-center md:text-left">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-cyan-400">
+              <Layers className="w-3.5 h-3.5" />
+              <span>16-in-1 Feature Directory</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight mt-1 text-balance">
+              All Features at a Glance
+            </h2>
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight text-balance">
-            All Features at a Glance
-          </h2>
-          <p className="text-slate-300 text-xs sm:text-sm mt-1.5 leading-relaxed text-balance">
-            Click anywhere on any feature card below to open and use it immediately.
-          </p>
         </div>
 
-        {/* Feature Grid: Clean, Compact, 16 Integrated Features */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 landscape-grid-2 gap-3.5 sm:gap-4 w-full">
-          {allFeatures.map((feat) => {
-            const Icon = feat.icon;
-            const isPremiumBadge = feat.badge === 'PREMIUM';
+        {/* Clean Segmented Filter Buttons */}
+        <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+          {[
+            { id: 'all' as const, label: 'All 16' },
+            { id: 'ai' as const, label: 'AI Powered' },
+            { id: 'trackers' as const, label: 'Health Trackers' },
+            { id: 'wearables' as const, label: 'Wearables' },
+            { id: 'food-store' as const, label: 'Food & Store' },
+            { id: 'doctors' as const, label: 'Doctors' },
+            { id: 'kids-parents' as const, label: 'Kids & Parents' },
+          ].map((tab) => {
+            const active = featurePreviewGroup === tab.id;
             return (
-              <motion.button
-                key={feat.id}
+              <button
+                key={tab.id}
                 type="button"
-                whileHover={{ scale: 1.02, y: -2 }}
-                whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  playSound('glass');
-                  const targetTab = (feat as any).targetTab || feat.id;
-                  const targetSubTab = (feat as any).subTab;
-                  if (!isSessionActive) {
-                    window.dispatchEvent(
-                      new CustomEvent('tt-open-mode-prompt', {
-                        detail: {
-                          tab: targetTab,
-                          subTab: targetSubTab,
-                          label: feat.name,
-                        },
-                      })
-                    );
-                    return;
-                  }
-                  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                  document.documentElement.scrollTop = 0;
-                  document.body.scrollTop = 0;
-                  if (feat.id === 'store' && onOpenStore) {
-                    onOpenStore('catalog');
-                  } else {
-                    onNavigate(targetTab, targetSubTab);
-                  }
-                  requestAnimationFrame(() => {
-                    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                    document.documentElement.scrollTop = 0;
-                    document.body.scrollTop = 0;
-                  });
+                  playSound('click');
+                  setFeaturePreviewGroup(tab.id);
                 }}
-                className={`group relative p-5 rounded-2xl border transition-all cursor-pointer text-left backdrop-blur-md ${feat.bgColor} hover:border-white/40 shadow-lg flex flex-col justify-between w-full focus:outline-none focus:ring-2 focus:ring-cyan-400/50`}
+                className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+                  active
+                    ? 'bg-indigo-500 text-white border-indigo-300 shadow-md shadow-indigo-500/25'
+                    : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 hover:text-white border-white/10'
+                }`}
               >
-                <div className="w-full">
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${feat.color} flex items-center justify-center text-slate-950 shadow-md group-hover:scale-110 transition-transform`}>
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    {isPremiumBadge ? (
-                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-400 text-black shadow-sm flex items-center gap-1 font-sans tracking-wider">
-                        <Sparkles className="w-2.5 h-2.5 fill-black shrink-0" />
-                        PREMIUM
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15">
-                        {feat.badge}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h3 className="font-bold text-base text-white group-hover:text-cyan-300 transition-colors flex items-center justify-between">
-                      <span>{feat.name}</span>
-                      <ChevronRight className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
-                    </h3>
-                    <div className="text-xs font-semibold text-slate-400 tracking-wide">
-                      {feat.tag}
-                    </div>
-                    <p className="text-[13px] sm:text-sm text-slate-300 leading-relaxed pt-0.5">
-                      {feat.desc}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs font-bold text-slate-300 group-hover:text-white transition-colors w-full">
-                  <span className="font-semibold tracking-wide">Open {feat.name}</span>
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-cyan-300 group-hover:translate-x-1 transition-all" />
-                </div>
-              </motion.button>
+                {tab.label}
+              </button>
             );
           })}
         </div>
+
+        {/* Compact Feature Tiles: Just Icon + Feature Name + 2-word hint */}
+        {(() => {
+          const compactItems: Array<{
+            id: string;
+            name: string;
+            hint: string;
+            group: 'ai' | 'trackers' | 'wearables' | 'food-store' | 'doctors' | 'kids-parents';
+            icon: React.ComponentType<{ className?: string }>;
+            iconColor: string;
+          }> = [
+            { id: 'ai', name: 'AI Assistant', hint: '24/7 advice', group: 'ai', icon: Sparkles, iconColor: 'text-amber-300' },
+            { id: 'food', name: 'AI NutriChef', hint: '300+ recipes', group: 'ai', icon: Utensils, iconColor: 'text-emerald-300' },
+            { id: 'milestones', name: 'Milestone Tracker', hint: 'Growth leaps', group: 'trackers', icon: Baby, iconColor: 'text-blue-300' },
+            { id: 'routine', name: 'Routine Checker', hint: 'Sleep & habits', group: 'trackers', icon: Clock, iconColor: 'text-yellow-300' },
+            { id: 'vaccine', name: 'Vaccine Tracker', hint: 'IAP schedule', group: 'trackers', icon: Syringe, iconColor: 'text-teal-300' },
+            { id: 'nutriband', name: 'NutriBand™ Monitor', hint: 'Smart wearable', group: 'wearables', icon: Activity, iconColor: 'text-cyan-300' },
+            { id: 'foodlens', name: 'AI FoodLens Pro', hint: 'Plate AI scan', group: 'food-store', icon: Camera, iconColor: 'text-green-300' },
+            { id: 'store', name: 'Baby Store', hint: 'Safe essentials', group: 'food-store', icon: ShoppingBag, iconColor: 'text-teal-300' },
+            { id: 'pediatric', name: 'Pediatric Care', hint: 'Doctor booking', group: 'doctors', icon: Stethoscope, iconColor: 'text-sky-300' },
+            { id: 'live', name: 'Live Sessions', hint: 'Expert Q&A', group: 'doctors', icon: Tv, iconColor: 'text-indigo-300' },
+            { id: 'doctor-chat', name: 'Doctor Chat', hint: '24/7 support', group: 'doctors', icon: MessageSquare, iconColor: 'text-blue-300' },
+            { id: 'reports', name: 'Growth Reports', hint: 'Monthly PDF', group: 'doctors', icon: FileText, iconColor: 'text-cyan-300' },
+            { id: 'learning', name: 'Toddler Academy', hint: 'Early games', group: 'kids-parents', icon: Palette, iconColor: 'text-pink-300' },
+            { id: 'videos', name: 'Toddler TV', hint: 'Ad-free videos', group: 'kids-parents', icon: Tv, iconColor: 'text-purple-300' },
+            { id: 'community', name: 'Community Help', hint: 'Parent forum', group: 'kids-parents', icon: Users, iconColor: 'text-teal-300' },
+            { id: 'chat', name: 'Parent Connect', hint: '1:1 parent chat', group: 'kids-parents', icon: MessageCircle, iconColor: 'text-indigo-300' },
+          ];
+          const visibleItems =
+            featurePreviewGroup === 'all'
+              ? compactItems
+              : compactItems.filter((item) => item.group === featurePreviewGroup);
+
+          return (
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 landscape-grid-4 gap-2.5 sm:gap-3">
+              {visibleItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-2.5 sm:gap-3 px-3 py-3 rounded-xl bg-white/[0.03] border border-white/10"
+                  >
+                    <Icon className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${item.iconColor}`} />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-white truncate">
+                        {item.name}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {item.hint}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </section>
 
       {/* =========================================================
