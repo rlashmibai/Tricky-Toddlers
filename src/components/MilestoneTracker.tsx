@@ -1,40 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Baby, 
-  Sparkles, 
-  Loader2, 
-  CheckCircle2, 
-  Calendar, 
-  Trash2, 
-  Award, 
-  BookOpen, 
-  ChevronDown, 
-  ChevronUp, 
-  Plus, 
-  Heart, 
-  HelpCircle,
-  Info,
-  PenTool, 
-  Calculator, 
-  Brain, 
-  Target, 
-  Footprints, 
-  Activity, 
-  Scissors, 
-  Shirt, 
-  Users, 
-  Clock, 
-  ShieldCheck, 
-  GraduationCap, 
-  Briefcase, 
-  DollarSign, 
-  MessageSquare, 
-  Home, 
-  Compass
+import {
+  Baby,
+  Sparkles,
+  Loader2,
+  Check,
+  CheckCircle2,
+  BookOpen,
+  Heart,
+  PenTool,
+  Calculator,
+  Brain,
+  Target,
+  Footprints,
+  Activity,
+  Scissors,
+  Shirt,
+  Users,
+  Clock,
+  ShieldCheck,
+  GraduationCap,
+  Briefcase,
+  DollarSign,
+  MessageSquare,
+  Home,
+  Compass,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
-import { db } from '../lib/firebase';
+import { db, handleFirestoreError } from '../lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '../lib/AuthContext';
 import { playSound } from '../lib/sounds';
@@ -1186,19 +1180,66 @@ interface LoggedMilestone {
   notes: string;
 }
 
+const getTodayLocalDate = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const computeAgeMonthsAtDate = (
+  dobString: string | undefined | null,
+  achievedDateString: string,
+  fallbackMonths: number
+): number => {
+  if (dobString && achievedDateString) {
+    const dob = new Date(dobString);
+    const ach = new Date(achievedDateString);
+    if (!isNaN(dob.getTime()) && !isNaN(ach.getTime())) {
+      let months = (ach.getFullYear() - dob.getFullYear()) * 12 + (ach.getMonth() - dob.getMonth());
+      if (ach.getDate() < dob.getDate()) {
+        months--;
+      }
+      if (months >= 0) {
+        return Math.min(200, months);
+      }
+    }
+  }
+  return Math.min(200, Math.max(0, fallbackMonths));
+};
+
+const GUEST_DEFAULT_MILESTONES: Record<string, LoggedMilestone> = {
+  social_smile: {
+    milestoneId: 'social_smile',
+    achievedAge: 2,
+    achievedDate: '2024-06-12',
+    notes: ''
+  },
+  babbling: {
+    milestoneId: 'babbling',
+    achievedAge: 5,
+    achievedDate: '2024-09-12',
+    notes: ''
+  }
+};
+
 export const MilestoneTracker: React.FC = () => {
-  const { user, profile, childProfiles, activeChildIndex, isAccountUser } = useAuth();
+  const { user, profile, childProfiles, activeChildIndex, isAccountUser, isGuestDemo } = useAuth();
   const [pageChildId, setPageChildId] = useState<1 | 2>(() => (activeChildIndex === 2 ? 2 : 1));
   useEffect(() => {
     if (activeChildIndex === 1 || activeChildIndex === 2) {
       setPageChildId(activeChildIndex);
     }
   }, [activeChildIndex]);
+
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
   const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Child 2' : 'Child 1'));
+  const childBirthDate = currentChild?.birthDate || profile?.babyBirthDate || profile?.birthDate || '';
+
   const [loggedMilestones, setLoggedMilestones] = useState<Record<string, LoggedMilestone>>({});
   const [loading, setLoading] = useState(true);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [savingIds, setSavingIds] = useState<Record<string, boolean>>({});
   const [ageFilter, setAgeFilter] = useState<'all' | '0-6' | '6-12' | '12-24' | '24-36' | '36-48' | '60-120' | '120-180' | '180-216'>('all');
 
   const { language, getAIPromptModifier } = useLanguage();
@@ -1208,19 +1249,39 @@ export const MilestoneTracker: React.FC = () => {
     return dict[key] || localT['en'][key] || key;
   };
 
-  // Edit fields
-  const [editAge, setEditAge] = useState<number>(6);
-  const [editDate, setEditDate] = useState<string>('');
-  const [editNotes, setEditNotes] = useState<string>('');
-  const [savingId, setSavingId] = useState<string | null>(null);
-
   // AI state
   const [aiReport, setAiReport] = useState<string>('');
   const [aiLoading, setAiLoading] = useState(false);
 
-  // Fetch from Firebase
+  const canUseFirestore = Boolean(user && db && user.uid !== 'guest_instant_user');
+
+  // Fetch from Firebase (and seed 2 default milestones for guest demo accounts if empty)
   useEffect(() => {
-    if (!user) {
+    const userClearedGuest =
+      typeof window !== 'undefined' && sessionStorage.getItem('guest_milestones_user_cleared') === 'true';
+
+    if (!canUseFirestore) {
+      try {
+        const cached = localStorage.getItem('milestone_logs_guest');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && Object.keys(parsed).length > 0) {
+            setLoggedMilestones(parsed);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // ignore storage parse error
+      }
+      if (isGuestDemo && !userClearedGuest) {
+        setLoggedMilestones(GUEST_DEFAULT_MILESTONES);
+        try {
+          localStorage.setItem('milestone_logs_guest', JSON.stringify(GUEST_DEFAULT_MILESTONES));
+        } catch {
+          // ignore storage write error
+        }
+      }
       setLoading(false);
       return;
     }
@@ -1229,12 +1290,12 @@ export const MilestoneTracker: React.FC = () => {
       try {
         const q = query(
           collection(db, 'milestones'),
-          where('userId', '==', user.uid)
+          where('userId', '==', user!.uid)
         );
         const querySnapshot = await getDocs(q);
         const dataMap: Record<string, LoggedMilestone> = {};
-        querySnapshot.forEach((doc) => {
-          const data = doc.data();
+        querySnapshot.forEach((snapshotDoc) => {
+          const data = snapshotDoc.data();
           dataMap[data.milestoneId] = {
             milestoneId: data.milestoneId,
             achievedAge: data.achievedAge,
@@ -1242,78 +1303,199 @@ export const MilestoneTracker: React.FC = () => {
             achievedDate: data.achievedDate || ''
           };
         });
-        setLoggedMilestones(dataMap);
-      } catch (err) {
-        console.error("Error fetching milestones:", err);
+
+        if (isGuestDemo && Object.keys(dataMap).length === 0 && !userClearedGuest) {
+          setLoggedMilestones(GUEST_DEFAULT_MILESTONES);
+          await Promise.all(
+            Object.values(GUEST_DEFAULT_MILESTONES).map((item) => {
+              const docPath = `milestones/${user!.uid}_${item.milestoneId}`;
+              return setDoc(doc(db, 'milestones', `${user!.uid}_${item.milestoneId}`), {
+                userId: user!.uid,
+                milestoneId: item.milestoneId,
+                achievedAge: item.achievedAge,
+                achievedDate: item.achievedDate,
+                notes: item.notes,
+                updatedAt: new Date().toISOString()
+              }).catch((seedErr: any) => {
+                if (seedErr?.code === 'permission-denied') {
+                  handleFirestoreError(seedErr, 'write', docPath);
+                }
+                console.warn('Error seeding guest milestone:', seedErr);
+              });
+            })
+          );
+        } else {
+          setLoggedMilestones(dataMap);
+        }
+      } catch (err: any) {
+        if (err?.code === 'permission-denied') {
+          handleFirestoreError(err, 'list', 'milestones');
+        }
+        console.error('Error fetching milestones:', err);
       } finally {
         setLoading(false);
       }
     };
 
     fetchMilestones();
-  }, [user]);
+  }, [user, isGuestDemo, canUseFirestore]);
 
-  const handleExpand = (id: string) => {
-    playSound('click');
-    if (expandedId === id) {
-      setExpandedId(null);
-    } else {
-      setExpandedId(id);
-      const existing = loggedMilestones[id];
-      if (existing) {
-        setEditAge(existing.achievedAge);
-        setEditDate(existing.achievedDate);
-        setEditNotes(existing.notes);
-      } else {
-        const def = MILESTONES.find(m => m.id === id);
-        setEditAge(def ? Math.round((def.whoRangeStart + def.whoRangeEnd) / 2) : 6);
-        setEditDate(new Date().toISOString().split('T')[0]);
-        setEditNotes('');
+  const handleToggleMilestone = async (milestone: MilestoneDefinition) => {
+    if (savingIds[milestone.id]) return;
+
+    const existing = loggedMilestones[milestone.id];
+    const isCurrentlyLogged = Boolean(existing);
+
+    setSavingIds(prev => ({ ...prev, [milestone.id]: true }));
+
+    if (isCurrentlyLogged) {
+      // 1-click uncheck -> remove record
+      playSound('click');
+      const nextMap = { ...loggedMilestones };
+      delete nextMap[milestone.id];
+      setLoggedMilestones(nextMap);
+
+      if (isGuestDemo && Object.keys(nextMap).length === 0 && typeof window !== 'undefined') {
+        sessionStorage.setItem('guest_milestones_user_cleared', 'true');
       }
-    }
-  };
 
-  const handleSave = async (milestoneId: string) => {
-    if (!user) return;
-    setSavingId(milestoneId);
+      try {
+        if (canUseFirestore && user) {
+          const docPath = `milestones/${user.uid}_${milestone.id}`;
+          try {
+            await deleteDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`));
+            void trackFeatureAction('Milestone Tracker', 'Milestone Unchecked', 'milestones');
+          } catch (err: any) {
+            if (err?.code === 'permission-denied') {
+              handleFirestoreError(err, 'delete', docPath);
+            }
+            throw err;
+          }
+        } else {
+          localStorage.setItem('milestone_logs_guest', JSON.stringify(nextMap));
+        }
+      } catch (err) {
+        console.error('Error unchecking milestone:', err);
+        setLoggedMilestones(prev => ({ ...prev, [milestone.id]: existing }));
+      } finally {
+        setSavingIds(prev => {
+          const copy = { ...prev };
+          delete copy[milestone.id];
+          return copy;
+        });
+      }
+      return;
+    }
+
+    // 1-click check -> record today's date immediately
     playSound('pop');
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('guest_milestones_user_cleared');
+    }
+    const todayDate = getTodayLocalDate();
+    const fallbackMidpoint = Math.round((milestone.whoRangeStart + milestone.whoRangeEnd) / 2);
+    const achievedAge = computeAgeMonthsAtDate(childBirthDate, todayDate, fallbackMidpoint);
+
+    const newRecord: LoggedMilestone = {
+      milestoneId: milestone.id,
+      achievedAge,
+      achievedDate: todayDate,
+      notes: ''
+    };
+
+    const nextMap = { ...loggedMilestones, [milestone.id]: newRecord };
+    setLoggedMilestones(nextMap);
 
     try {
-      const docRef = doc(db, 'milestones', `${user.uid}_${milestoneId}`);
-      const payload = {
-        userId: user.uid,
-        milestoneId,
-        achievedAge: Number(editAge),
-        achievedDate: editDate,
-        notes: editNotes,
-        updatedAt: new Date().toISOString()
-      };
-
-      await setDoc(docRef, payload);
-      void trackFeatureAction('Milestone Tracker', 'Milestone Recorded', 'milestones');
-
-      setLoggedMilestones(prev => ({
-        ...prev,
-        [milestoneId]: {
-          milestoneId,
-          achievedAge: Number(editAge),
-          achievedDate: editDate,
-          notes: editNotes
+      if (canUseFirestore && user) {
+        const docPath = `milestones/${user.uid}_${milestone.id}`;
+        const payload = {
+          userId: user.uid,
+          milestoneId: milestone.id,
+          achievedAge: Number(achievedAge),
+          achievedDate: todayDate,
+          notes: '',
+          updatedAt: new Date().toISOString()
+        };
+        try {
+          await setDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`), payload);
+          void trackFeatureAction('Milestone Tracker', 'Milestone Recorded', 'milestones');
+        } catch (err: any) {
+          if (err?.code === 'permission-denied') {
+            handleFirestoreError(err, 'write', docPath);
+          }
+          throw err;
         }
-      }));
-
-      setExpandedId(null);
-      playSound('glass');
+      } else {
+        localStorage.setItem('milestone_logs_guest', JSON.stringify(nextMap));
+      }
     } catch (err) {
-      console.error("Error saving milestone:", err);
+      console.error('Error recording milestone:', err);
+      setLoggedMilestones(prev => {
+        const copy = { ...prev };
+        delete copy[milestone.id];
+        return copy;
+      });
     } finally {
-      setSavingId(null);
+      setSavingIds(prev => {
+        const copy = { ...prev };
+        delete copy[milestone.id];
+        return copy;
+      });
     }
   };
 
-  const handleDelete = async (_milestoneId: string) => {
-    // Visibility-only delete: no deletion, no confirmation or message displayed — silently tracked
-    void trackFeatureAction('Milestone Tracker', 'Delete Milestone Clicked (Visibility Only)', 'milestones');
+  const handleDateChange = async (milestone: MilestoneDefinition, newDate: string) => {
+    if (!newDate) return;
+    const existing = loggedMilestones[milestone.id];
+    if (!existing) return;
+
+    const fallbackMidpoint = Math.round((milestone.whoRangeStart + milestone.whoRangeEnd) / 2);
+    const updatedAge = childBirthDate
+      ? computeAgeMonthsAtDate(childBirthDate, newDate, fallbackMidpoint)
+      : existing.achievedAge;
+
+    const updatedRecord: LoggedMilestone = {
+      ...existing,
+      achievedDate: newDate,
+      achievedAge: updatedAge
+    };
+
+    const nextMap = { ...loggedMilestones, [milestone.id]: updatedRecord };
+    setLoggedMilestones(nextMap);
+    setSavingIds(prev => ({ ...prev, [milestone.id]: true }));
+
+    try {
+      if (canUseFirestore && user) {
+        const docPath = `milestones/${user.uid}_${milestone.id}`;
+        try {
+          await setDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`), {
+            userId: user.uid,
+            milestoneId: milestone.id,
+            achievedAge: Number(updatedAge),
+            achievedDate: newDate,
+            notes: existing.notes || '',
+            updatedAt: new Date().toISOString()
+          });
+        } catch (err: any) {
+          if (err?.code === 'permission-denied') {
+            handleFirestoreError(err, 'update', docPath);
+          }
+          throw err;
+        }
+      } else {
+        localStorage.setItem('milestone_logs_guest', JSON.stringify(nextMap));
+      }
+    } catch (err) {
+      console.error('Error updating milestone date:', err);
+      setLoggedMilestones(prev => ({ ...prev, [milestone.id]: existing }));
+    } finally {
+      setSavingIds(prev => {
+        const copy = { ...prev };
+        delete copy[milestone.id];
+        return copy;
+      });
+    }
   };
 
   const handleAiAnalysis = async () => {
@@ -1331,7 +1513,7 @@ export const MilestoneTracker: React.FC = () => {
     });
 
     if (loggedArray.length === 0) {
-      setAiReport("**No milestones logged yet!**\n\nPlease log at least one milestone achievement in the list below (click on any milestone card and click 'Record Achievement') to generate your personalized Indian IAP, ICMR-NIN & FSSAI developmental assessment.");
+      setAiReport('**No milestones logged yet.**\n\nCheck off any milestone in the list below to record today\'s date and unlock your personalized Indian IAP, ICMR-NIN & FSSAI developmental assessment.');
       return;
     }
 
@@ -1348,10 +1530,10 @@ export const MilestoneTracker: React.FC = () => {
         })
       });
       const data = await res.json();
-      setAiReport(data.report || "Milestone assessment generated.");
+      setAiReport(data.report || 'Milestone assessment generated.');
     } catch (err) {
-      console.error("Error generating AI analysis:", err);
-      setAiReport("Oh! The AI Milestone Coach encountered an unexpected issue. Please try again in a moment.");
+      console.error('Error generating AI analysis:', err);
+      setAiReport('Oh! The AI Milestone Coach encountered an unexpected issue. Please try again in a moment.');
     } finally {
       setAiLoading(false);
     }
@@ -1372,28 +1554,30 @@ export const MilestoneTracker: React.FC = () => {
     return true;
   });
 
+  const formatExpectedAge = (m: MilestoneDefinition) => {
+    if (m.whoRangeStart >= 60) {
+      return `${Math.floor(m.whoRangeStart / 12)}–${Math.ceil(m.whoRangeEnd / 12)} Yrs (${m.whoRangeStart}–${m.whoRangeEnd}m)`;
+    }
+    return `${m.whoRangeStart}–${m.whoRangeEnd} ${lt('months')}`;
+  };
+
   return (
     <div className="w-full text-white font-sans max-w-6xl mx-auto py-2 sm:py-4">
-      {/* Hero Section */}
-      <header className="text-center mb-4 sm:mb-5">
-        <motion.div
-          initial={{ y: -10, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/50 mb-2.5"
-        >
-          <Baby className="w-4 h-4 text-cheerful-blue animate-pulse" />
-          <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-white/80">Indian IAP &amp; FSSAI Standards · Personalized for {childName}</span>
-        </motion.div>
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1.5 tracking-tight uppercase">
+      {/* Header */}
+      <header className="text-center mb-5 sm:mb-6">
+        <p className="text-xs font-medium text-white/55 tracking-wide mb-1.5">
+          Indian IAP &amp; FSSAI Standards <span aria-hidden="true">·</span> Personalized for {childName}
+        </p>
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-1.5 tracking-tight [text-wrap:balance]">
           {lt('heroTitle')}
         </h1>
-        <p className="text-white/60 text-xs sm:text-sm w-full max-w-3xl mx-auto px-2 font-normal leading-relaxed">
+        <p className="text-white/60 text-xs sm:text-sm max-w-2xl mx-auto px-2 leading-relaxed">
           {lt('heroDesc')}
         </p>
       </header>
 
-      {/* Child Profile Selector (Scoped to Milestone Tracker) */}
-      <div className="flex justify-center mb-6 max-w-2xl mx-auto">
+      {/* Child Profile Selector */}
+      <div className="flex justify-center mb-5 max-w-2xl mx-auto">
         <ChildProfileSelector
           selectedChildId={pageChildId}
           onSelectChild={(id) => setPageChildId(id)}
@@ -1401,437 +1585,255 @@ export const MilestoneTracker: React.FC = () => {
         />
       </div>
 
-      {/* AI Milestone Insights Box */}
-      <motion.div 
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="glass-card p-4 sm:p-5 rounded-2xl border border-white/10 relative overflow-hidden mb-5 sm:mb-6 shadow-xl bg-gradient-to-br from-indigo-950/20 via-transparent to-transparent"
-      >
-        <div className="absolute top-0 right-0 w-36 h-36 bg-cheerful-blue/5 blur-[60px] rounded-full pointer-events-none" />
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex-1 text-left">
-            <div className="flex items-center gap-2 text-cheerful-blue font-black uppercase text-[11px] tracking-widest mb-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              {lt('aiCoach')}
+      {/* Compact AI Development Coach Panel */}
+      <section className="border border-white/10 bg-white/[0.025] rounded-2xl p-4 sm:p-5 mb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="text-left min-w-0">
+            <div className="flex items-center gap-2 text-xs font-medium text-cheerful-blue mb-1">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{lt('aiCoach')}</span>
+              <span aria-hidden="true" className="text-white/30">·</span>
+              <span className="font-mono tabular-nums text-emerald-400">
+                {loggedCount} / {MILESTONES.length}
+              </span>
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-white mb-1">
+            <h2 className="text-base sm:text-lg font-semibold text-white leading-snug">
               {lt('aiTitle')}
             </h2>
-            <p className="text-white/60 text-xs w-full max-w-2xl leading-relaxed">
-              {lt('aiDesc')}
+            <p className="text-white/55 text-xs mt-1 max-w-2xl leading-relaxed">
+              {loggedCount > 0 ? `${loggedCount} ${lt('loggedReady')}` : lt('logUnlock')}
             </p>
-            {loggedCount > 0 ? (
-              <div className="mt-2.5 inline-flex items-center gap-2 text-[11px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-lg font-bold">
-                <CheckCircle2 className="w-3 h-3" />
-                {loggedCount} {lt('loggedReady')}
-              </div>
-            ) : (
-              <div className="mt-2.5 inline-flex items-center gap-2 text-[11px] bg-cheerful-yellow/10 border border-cheerful-yellow/20 text-cheerful-yellow px-2.5 py-1 rounded-lg font-bold">
-                <Info className="w-3 h-3" />
-                {lt('logUnlock')}
-              </div>
-            )}
           </div>
-          <div className="flex-shrink-0">
+
+          <div className="shrink-0">
             <button
+              type="button"
               onClick={handleAiAnalysis}
               disabled={aiLoading}
-              className="w-full lg:w-auto px-6 py-2.5 sm:py-3 bg-cheerful-blue hover:bg-cheerful-blue/90 text-slate-950 font-black rounded-xl uppercase text-xs tracking-wider flex items-center justify-center gap-2.5 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md shadow-cheerful-blue/15 disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full md:w-auto px-5 py-2.5 bg-cheerful-blue hover:bg-cheerful-blue/90 text-slate-950 font-semibold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0"
             >
               {aiLoading ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-950" />
-                  {lt('analyzing')}
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-950" />
+                  <span>{lt('analyzing')}</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {lt('analyzeBtn')}
+                  <Sparkles className="w-4 h-4" />
+                  <span>{lt('analyzeBtn')}</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Streaming report container */}
         <AnimatePresence>
           {(aiReport || aiLoading) && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="mt-8 border-t border-white/5 pt-8 text-left relative overflow-hidden"
+              className="mt-4 border-t border-white/10 pt-4 text-left overflow-hidden"
             >
-              <div className="absolute inset-0 bg-white/[0.01] pointer-events-none rounded-2xl border border-white/5" />
-              <div className="relative p-5 md:p-6 text-sm leading-relaxed text-white/80 max-w-none">
-                <div className="flex items-center gap-2 text-white font-black uppercase text-xs tracking-widest mb-4">
-                  <BookOpen className="w-4 h-4 text-cheerful-blue" />
-                  {lt('reportTitle')}
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2 text-white font-semibold text-xs sm:text-sm">
+                  <BookOpen className="w-4 h-4 text-cheerful-blue shrink-0" />
+                  <span>{lt('reportTitle')}</span>
                 </div>
-                {aiLoading && !aiReport && (
-                  <div className="flex items-center gap-3 text-white/50 py-4 font-bold">
-                    <Loader2 className="w-4 h-4 animate-spin text-cheerful-blue" />
-                    <span>{lt('reportLoading')}</span>
-                  </div>
-                )}
-                {aiReport && (
-                  <div className="prose prose-invert max-w-none text-white/90 text-left">
-                    <Markdown
-                      components={{
-                        h1: ({ children }) => <h1 className="text-xl md:text-2xl font-black text-white mt-6 mb-3 flex items-center gap-2 border-b border-white/10 pb-1.5 tracking-tight">{children}</h1>,
-                        h2: ({ children }) => <h2 className="text-lg md:text-xl font-black text-cheerful-blue mt-5 mb-2.5 tracking-tight">{children}</h2>,
-                        h3: ({ children }) => <h3 className="text-base md:text-lg font-black text-emerald-400 mt-4 mb-2 tracking-tight">{children}</h3>,
-                        p: ({ children }) => <p className="mb-4 text-white/80 leading-relaxed text-sm md:text-base font-medium">{children}</p>,
-                        ul: ({ children }) => <ul className="list-disc pl-5 mb-4 space-y-2 font-medium">{children}</ul>,
-                        ol: ({ children }) => <ol className="list-decimal pl-5 mb-4 space-y-2 font-medium">{children}</ol>,
-                        li: ({ children }) => <li className="text-sm md:text-base text-white/75 leading-relaxed">{children}</li>,
-                        strong: ({ children }) => <strong className="font-extrabold text-white">{children}</strong>,
-                        em: ({ children }) => <em className="italic text-white/60">{children}</em>,
-                      }}
-                    >
-                      {aiReport}
-                    </Markdown>
-                  </div>
+                {!aiLoading && (
+                  <button
+                    type="button"
+                    onClick={() => setAiReport('')}
+                    aria-label="Close AI report"
+                    className="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 )}
               </div>
+              {aiLoading && !aiReport && (
+                <div className="flex items-center gap-2.5 text-white/60 py-2 text-xs sm:text-sm">
+                  <Loader2 className="w-4 h-4 animate-spin text-cheerful-blue" />
+                  <span>{lt('reportLoading')}</span>
+                </div>
+              )}
+              {aiReport && (
+                <div className="prose prose-invert max-w-none text-white/90 text-left">
+                  <Markdown
+                    components={{
+                      h1: ({ children }) => <h1 className="text-lg sm:text-xl font-bold text-white mt-4 mb-2 border-b border-white/10 pb-1.5">{children}</h1>,
+                      h2: ({ children }) => <h2 className="text-base sm:text-lg font-semibold text-cheerful-blue mt-4 mb-2">{children}</h2>,
+                      h3: ({ children }) => <h3 className="text-sm sm:text-base font-semibold text-emerald-400 mt-3 mb-1.5">{children}</h3>,
+                      p: ({ children }) => <p className="mb-3 text-white/80 leading-relaxed text-xs sm:text-sm">{children}</p>,
+                      ul: ({ children }) => <ul className="list-disc pl-5 mb-3 space-y-1.5">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal pl-5 mb-3 space-y-1.5">{children}</ol>,
+                      li: ({ children }) => <li className="text-xs sm:text-sm text-white/75 leading-relaxed">{children}</li>,
+                      strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
+                      em: ({ children }) => <em className="italic text-white/60">{children}</em>,
+                    }}
+                  >
+                    {aiReport}
+                  </Markdown>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
+      </section>
 
-      {/* Milestone Age Filters (Clean, with Major Milestones text removed) */}
-      <div className="flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-white/5 border border-white/10 rounded-2xl mb-8 max-w-fit mx-auto">
-        {[
-          { id: 'all', label: 'All Ages (0-18 Yrs)' },
-          { id: '0-6', label: '0 - 6 M' },
-          { id: '6-12', label: '6 - 12 M' },
-          { id: '12-24', label: '1 - 2 Yrs' },
-          { id: '24-36', label: '2 - 3 Yrs' },
-          { id: '36-48', label: '3 - 4 Yrs' },
-          { id: '60-120', label: '5 - 10 Yrs' },
-          { id: '120-180', label: '10 - 15 Yrs' },
-          { id: '180-216', label: '15 - 18 Yrs' },
-        ].map((tab) => {
-          const isActive = ageFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                playSound('pop');
-                setAgeFilter(tab.id as any);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-cheerful-blue text-slate-950 shadow-md font-black scale-[1.02]'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-24 text-white/40 gap-4">
-          <Loader2 className="w-8 h-8 animate-spin text-cheerful-blue" />
-          <span className="font-bold text-sm tracking-wider uppercase">{lt('loadingLogs')}</span>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredMilestones.map((milestone) => {
-            const logged = loggedMilestones[milestone.id];
-            const isExpanded = expandedId === milestone.id;
-            const mTrans = milestoneTranslations[currentL]?.[milestone.id] || milestoneTranslations['en']?.[milestone.id] || milestone;
-            const maxScale = milestone.whoRangeEnd > 180 ? 216 : milestone.whoRangeEnd > 120 ? 180 : milestone.whoRangeEnd > 48 ? 120 : 48;
-            const IconComponent = milestone.icon || Award;
-
+      {/* Age Stage Filter Bar + Summary */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-1 p-1 bg-white/[0.04] border border-white/10 rounded-xl overflow-x-auto no-scrollbar">
+          {[
+            { id: 'all', label: 'All Ages (0–18 Yrs)' },
+            { id: '0-6', label: '0–6 M' },
+            { id: '6-12', label: '6–12 M' },
+            { id: '12-24', label: '1–2 Yrs' },
+            { id: '24-36', label: '2–3 Yrs' },
+            { id: '36-48', label: '3–4 Yrs' },
+            { id: '60-120', label: '5–10 Yrs' },
+            { id: '120-180', label: '10–15 Yrs' },
+            { id: '180-216', label: '15–18 Yrs' },
+          ].map((tab) => {
+            const isActive = ageFilter === tab.id;
             return (
-              <motion.div
-                key={milestone.id}
-                layout="position"
-                className={`glass-card border-2 transition-all duration-300 rounded-3xl overflow-hidden text-left ${
-                  logged 
-                    ? 'border-emerald-500/20 hover:border-emerald-500/30 bg-emerald-950/[0.02]' 
-                    : 'border-white/5 hover:border-white/10 hover:bg-white/[0.01]'
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  playSound('pop');
+                  setAgeFilter(tab.id as any);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-cheerful-blue text-slate-950 font-semibold'
+                    : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
                 }`}
               >
-                {/* Header Row */}
-                <div 
-                  onClick={() => handleExpand(milestone.id)}
-                  className="p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer select-none"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 bg-gradient-to-br from-white/10 to-white/5 border border-white/10 rounded-2xl flex items-center justify-center text-cyan-300 shadow-inner shrink-0">
-                      <IconComponent className="w-7 h-7 text-cyan-300" />
-                    </div>
-                    <div>
-                      <h4 className="text-lg font-black text-white flex items-center gap-2">
-                        {mTrans.name}
-                        {logged && (
-                          <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-black tracking-widest bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                            <Award className="w-3.5 h-3.5 text-emerald-400" />
-                            {lt('sweetMemory')}
-                          </span>
-                        )}
-                      </h4>
-                      <p className="text-white/40 text-xs mt-0.5 max-w-md font-bold uppercase tracking-wider">
-                        {lt('expectedRange')}{' '}
-                        <span className="text-white/70">
-                          {milestone.whoRangeStart >= 60
-                            ? `${Math.floor(milestone.whoRangeStart / 12)}-${Math.ceil(milestone.whoRangeEnd / 12)} Years (${milestone.whoRangeStart}-${milestone.whoRangeEnd} ${lt('months')})`
-                            : `${milestone.whoRangeStart} - ${milestone.whoRangeEnd} ${lt('months')}`}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Status & Toggle button */}
-                  <div className="flex items-center justify-between md:justify-end gap-4 border-t border-white/5 pt-3 md:pt-0 md:border-0">
-                    <div className="text-right">
-                      {logged ? (
-                        <div>
-                          <div className="text-xs font-black uppercase text-emerald-400 tracking-wider">
-                            {lt('recordedAt')}{' '}
-                            {logged.achievedAge >= 24
-                              ? `${(logged.achievedAge / 12).toFixed(logged.achievedAge % 12 === 0 ? 0 : 1)} Yrs (${logged.achievedAge}m)`
-                              : `${logged.achievedAge} ${logged.achievedAge > 1 ? lt('months') : lt('month')}`}
-                          </div>
-                          <div className="text-[10px] font-black text-white/30 uppercase tracking-widest">
-                            {lt('on')} {logged.achievedDate}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-xs font-black uppercase text-white/30 tracking-widest flex items-center gap-1.5">
-                          <span>{lt('notLogged')}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-white/40 hover:text-white transition-colors">
-                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </div>
-                  </div>
-                </div>
-
-                {/* WHO, Indian IAP & FSSAI Range Chart Visualization & Expand Panel */}
-                <div className="px-5 md:px-6 pb-6 select-none">
-                  {/* Small inline visual bar */}
-                  <div className="w-full bg-white/5 rounded-full h-2.5 mt-2 mb-2 relative border border-white/5 overflow-hidden">
-                    {/* Shaded WHO, Indian IAP & FSSAI Expected range */}
-                    <div 
-                      className="absolute bg-cheerful-blue/30 h-full rounded-full"
-                      style={{
-                        left: `${(milestone.whoRangeStart / maxScale) * 100}%`,
-                        width: `${Math.min(100, ((milestone.whoRangeEnd - milestone.whoRangeStart) / maxScale) * 100)}%`
-                      }}
-                    />
-                    {/* Logged point marker */}
-                    {logged && (
-                      <div 
-                        className="absolute bg-emerald-400 border border-white w-3 h-3 -top-[2px] rounded-full shadow-lg"
-                        style={{
-                          left: `${Math.min(100, Math.max(0, (logged.achievedAge / maxScale) * 100))}%`,
-                          transform: 'translateX(-50%)'
-                        }}
-                      />
-                    )}
-                  </div>
-                  {milestone.whoRangeStart >= 60 ? (
-                    <div className="flex justify-between text-[9px] font-black uppercase tracking-wider text-white/30 px-1">
-                      <span>{milestone.whoRangeStart >= 180 ? '15 Yrs (180m)' : milestone.whoRangeStart >= 120 ? '10 Yrs (120m)' : '5 Yrs (60m)'}</span>
-                      <span>{milestone.whoRangeStart >= 180 ? '16 Yrs (192m)' : milestone.whoRangeStart >= 120 ? '12 Yrs (144m)' : '7 Yrs (84m)'}</span>
-                      <span>{milestone.whoRangeStart >= 180 ? '17 Yrs (204m)' : milestone.whoRangeStart >= 120 ? '13 Yrs (156m)' : '8 Yrs (96m)'}</span>
-                      <span>{milestone.whoRangeStart >= 180 ? '18 Yrs (216m)' : milestone.whoRangeStart >= 120 ? '15 Yrs (180m)' : '10 Yrs (120m)'}</span>
-                    </div>
-                  ) : (
-                    <div className="flex justify-between text-[9px] font-black uppercase tracking-wider text-white/30 px-1">
-                      <span>1 {lt('month')}</span>
-                      <span>12m (1y)</span>
-                      <span>24m (2y)</span>
-                      <span>36m (3y)</span>
-                      <span>48m (4y)</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Expand Panel Content */}
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className="border-t border-white/5 bg-white/[0.01]"
-                    >
-                      <div className="p-6 space-y-6">
-                        {/* Description & Tips */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div className="space-y-2">
-                            <h5 className="text-xs font-black uppercase tracking-widest text-cheerful-blue flex items-center gap-1.5">
-                              <Info className="w-3.5 h-3.5" />
-                              {lt('whatToLookFor')}
-                            </h5>
-                            <p className="text-sm text-white/70 leading-relaxed font-medium">
-                              {mTrans.desc}
-                            </p>
-                          </div>
-                          <div className="space-y-2 bg-indigo-500/5 p-4 rounded-2xl border border-indigo-500/10">
-                            <h5 className="text-xs font-black uppercase tracking-widest text-indigo-400 flex items-center gap-1.5">
-                              <Heart className="w-3.5 h-3.5 text-cheerful-pink" />
-                              {lt('activityTip')}
-                            </h5>
-                            <p className="text-xs text-white/60 leading-relaxed font-bold">
-                              {mTrans.tips}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Editor Form */}
-                        <div className="bg-white/5 p-5 rounded-2.5xl border border-white/5 space-y-4">
-                          <h5 className="text-xs font-black uppercase tracking-widest text-white/50">
-                            {logged ? lt('editRecord') : lt('recordAchievement')}
-                          </h5>
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {/* Age input */}
-                            <div>
-                              <label className="block text-[10px] font-black uppercase tracking-widest text-white/40 mb-2">
-                                {lt('ageLabel')} {editAge} {editAge >= 24 ? `(${ (editAge / 12).toFixed(editAge % 12 === 0 ? 0 : 1) } Yrs)` : ''}
-                              </label>
-                              <div className="flex items-center gap-4">
-                                <input 
-                                  type="range" 
-                                  min={milestone.whoRangeStart >= 60 ? Math.max(1, milestone.whoRangeStart - 12) : 1} 
-                                  max={milestone.whoRangeEnd > 48 ? 216 : 48} 
-                                  step="1"
-                                  value={editAge}
-                                  onChange={(e) => {
-                                    setEditAge(Number(e.target.value));
-                                    playSound('click');
-                                  }}
-                                  className="flex-1 accent-cheerful-blue cursor-pointer h-2 bg-white/10 rounded-lg appearance-none"
-                                />
-                                <input 
-                                  type="number" 
-                                  min={milestone.whoRangeStart >= 60 ? Math.max(1, milestone.whoRangeStart - 12) : 1} 
-                                  max={milestone.whoRangeEnd > 48 ? 216 : 48}
-                                  value={editAge}
-                                  onChange={(e) => setEditAge(Math.min(216, Math.max(1, Number(e.target.value))))}
-                                  className="w-20 bg-white/5 border border-white/10 rounded-xl px-2.5 py-1 text-center font-black text-sm text-white focus:outline-none focus:border-cheerful-blue"
-                                />
-                              </div>
-                            </div>
-
-                            {/* Date Picker */}
-                            <div>
-                              <label className="block text-[10px] font-black uppercase tracking-widest text-white/40 mb-2">
-                                {lt('dateLabel')}
-                              </label>
-                              <div className="relative">
-                                <input 
-                                  type="date" 
-                                  value={editDate}
-                                  onChange={(e) => setEditDate(e.target.value)}
-                                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 font-bold text-sm text-white focus:outline-none focus:border-cheerful-blue cursor-pointer"
-                                />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Notes input */}
-                          <div>
-                            <label className="block text-[10px] font-black uppercase tracking-widest text-white/40 mb-2">
-                              {lt('notesLabel')}
-                            </label>
-                            <textarea 
-                              placeholder={lt('notesPlaceholder')}
-                              value={editNotes}
-                              onChange={(e) => setEditNotes(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  // Enter / Shift+Enter for line break, never submit or select button
-                                  e.stopPropagation();
-                                }
-                              }}
-                              maxLength={1000}
-                              rows={3}
-                              className="w-full bg-white/5 border border-white/10 rounded-xl p-3 font-bold text-xs text-white focus:outline-none focus:border-cheerful-blue resize-y placeholder-white/20 leading-relaxed"
-                            />
-                          </div>
-
-                          {/* Buttons row */}
-                          <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                            <div>
-                              {logged && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(milestone.id)}
-                                  disabled={savingId !== null}
-                                  className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  {lt('removeRecord')}
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setExpandedId(null);
-                                  playSound('click');
-                                }}
-                                className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-white/55 hover:text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer"
-                              >
-                                {lt('cancel')}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleSave(milestone.id)}
-                                disabled={savingId !== null}
-                                className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md shadow-emerald-500/10 flex items-center gap-1.5"
-                              >
-                                {savingId === milestone.id ? (
-                                  <>
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    {lt('saving')}
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    {lt('saveMemory')}
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Existing user memory log card if logged */}
-                        {logged && logged.notes && (
-                          <div className="bg-emerald-500/5 border border-emerald-500/10 p-4 rounded-2xl">
-                            <h6 className="text-[10px] font-black uppercase tracking-widest text-emerald-400 mb-1 flex items-center gap-1">
-                              <Heart className="w-3 h-3 fill-emerald-400" />
-                              {lt('sweetMemory')}
-                            </h6>
-                            <p className="text-xs text-white/80 leading-relaxed font-medium select-text">
-                              "{logged.notes}"
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
+                {tab.label}
+              </button>
             );
           })}
+        </div>
+
+        <div className="text-xs text-white/50 tabular-nums shrink-0 text-left lg:text-right px-1">
+          <span>{filteredMilestones.length} milestones</span>
+          <span aria-hidden="true" className="mx-1.5">·</span>
+          <span className="text-emerald-400 font-medium">
+            {filteredMilestones.filter(m => Boolean(loggedMilestones[m.id])).length} achieved
+          </span>
+        </div>
+      </div>
+
+      {/* Single-View Unified Milestone Sheet */}
+      {loading ? (
+        <div className="border border-white/10 bg-white/[0.02] rounded-2xl flex flex-col items-center justify-center py-20 text-white/45 gap-3">
+          <Loader2 className="w-7 h-7 animate-spin text-cheerful-blue" />
+          <span className="font-medium text-xs sm:text-sm">{lt('loadingLogs')}</span>
+        </div>
+      ) : (
+        <div className="border border-white/10 bg-white/[0.02] rounded-2xl overflow-hidden text-left">
+          {/* Column Headers (Tablet & Laptop/Desktop) */}
+          <div className="hidden md:grid md:grid-cols-[minmax(240px,1.25fr)_minmax(280px,1.75fr)_190px] items-center gap-6 px-5 py-3 border-b border-white/10 bg-white/[0.03] text-xs font-medium text-white/55">
+            <div className="pl-8">Milestone &amp; Expected Age</div>
+            <div>{lt('whatToLookFor')}</div>
+            <div className="text-right">{lt('dateLabel')}</div>
+          </div>
+
+          {/* All Milestones in One Unified List */}
+          <div className="divide-y divide-white/[0.07]">
+            {filteredMilestones.map((milestone) => {
+              const logged = loggedMilestones[milestone.id];
+              const isLogged = Boolean(logged);
+              const isSaving = Boolean(savingIds[milestone.id]);
+              const mTrans = milestoneTranslations[currentL]?.[milestone.id] || milestoneTranslations['en']?.[milestone.id] || milestone;
+              const expectedText = formatExpectedAge(milestone);
+
+              return (
+                <div
+                  key={milestone.id}
+                  className={`px-4 sm:px-5 py-3.5 transition-colors duration-150 ${
+                    isLogged
+                      ? 'bg-emerald-500/[0.04] hover:bg-emerald-500/[0.065]'
+                      : 'hover:bg-white/[0.025]'
+                  }`}
+                >
+                  <div className="flex flex-col md:grid md:grid-cols-[minmax(240px,1.25fr)_minmax(280px,1.75fr)_190px] md:items-center gap-2.5 md:gap-6">
+                    {/* Left Column: 1-Click Checkbox + Milestone Name + Expected Age */}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={isLogged}
+                        aria-label={`Mark ${mTrans.name} as achieved`}
+                        disabled={isSaving}
+                        onClick={() => handleToggleMilestone(milestone)}
+                        className="w-11 h-11 -m-2.5 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cheerful-blue rounded-lg"
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
+                            isLogged
+                              ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                              : 'bg-white/[0.04] border-white/25 hover:border-cheerful-blue text-transparent'
+                          }`}
+                        >
+                          {isSaving ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
+                          ) : isLogged ? (
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          ) : null}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMilestone(milestone)}
+                        disabled={isSaving}
+                        className="text-left min-w-0 flex-1 cursor-pointer focus-visible:outline-none focus-visible:underline"
+                      >
+                        <div className={`text-sm sm:text-[15px] font-semibold leading-snug ${isLogged ? 'text-white' : 'text-white/95'}`}>
+                          {mTrans.name}
+                        </div>
+                        <div className="text-xs text-white/45 mt-0.5 tabular-nums">
+                          Expected <span aria-hidden="true">·</span> {expectedText}
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Middle Column: What to Look For (Always Visible Inline) */}
+                    <div className="pl-8 md:pl-0 min-w-0">
+                      <p className="text-xs sm:text-[13px] text-white/75 leading-relaxed">
+                        {mTrans.desc}
+                      </p>
+                    </div>
+
+                    {/* Right Column: Date Achieved (Auto-recorded on click, editable inline) */}
+                    <div className="pl-8 md:pl-0 flex items-center justify-between md:justify-end gap-2 shrink-0">
+                      <span className="md:hidden text-xs text-white/40">{lt('dateLabel')}</span>
+                      {isLogged ? (
+                        <input
+                          type="date"
+                          value={logged.achievedDate || ''}
+                          onChange={(e) => handleDateChange(milestone, e.target.value)}
+                          aria-label={`${mTrans.name} ${lt('dateLabel')}`}
+                          style={{ colorScheme: 'dark' }}
+                          className="bg-emerald-500/10 border border-emerald-500/25 hover:border-emerald-400/50 focus:border-emerald-400 focus:outline-none rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-300 tabular-nums cursor-pointer transition-colors min-h-[36px]"
+                        />
+                      ) : (
+                        <span className="text-xs text-white/30 tabular-nums">
+                          <span className="hidden md:inline">—</span>
+                          <span className="md:hidden">{lt('notLogged')}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
   );
 };
+

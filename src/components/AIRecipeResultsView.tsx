@@ -36,8 +36,10 @@ import { trackFeatureAction } from '../lib/analyticsTracker';
 export interface AIRecipeResultsViewProps {
   batch: AIRecipeBatchRecord | null;
   isLoading: boolean;
+  isLoadingMore?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  onGenerateMore?: () => void;
   onBackToRecipes: () => void;
   onRegenerateNew: () => void;
   initialTab?: 'results' | 'history';
@@ -46,8 +48,10 @@ export interface AIRecipeResultsViewProps {
 export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
   batch,
   isLoading,
+  isLoadingMore = false,
   error = null,
   onRetry,
+  onGenerateMore,
   onBackToRecipes,
   onRegenerateNew,
   initialTab = 'results'
@@ -67,7 +71,7 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
 
-  // When a fresh search batch arrives, present the 3 options cleanly first so the user picks one
+  // When a fresh batch ID arrives, reset selection so the user picks from the options cleanly
   React.useEffect(() => {
     setSelectedRecipe(null);
     setCheckedIngredients({});
@@ -246,48 +250,39 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
   return (
     <div className="min-h-screen pb-20">
       {/* Top Navigation Bar */}
-      <div className="mb-6 p-4 sm:p-5 rounded-3xl bg-slate-900/80 border border-white/10 backdrop-blur-xl shadow-xl flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="mb-6 p-3.5 sm:p-4 rounded-3xl bg-slate-900/80 border border-white/10 backdrop-blur-xl shadow-xl flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           <button
             type="button"
             onClick={onBackToRecipes}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-md active:scale-95 border border-white/10"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-md active:scale-95 border border-white/10 whitespace-nowrap"
           >
-            <ArrowLeft className="w-4 h-4 text-emerald-400" />
+            <ArrowLeft className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>Back to AI NutriChef</span>
           </button>
 
           <button
             type="button"
             onClick={onRegenerateNew}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 hover:text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-md active:scale-95 border border-emerald-400/30"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 hover:text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-md active:scale-95 border border-emerald-400/30 whitespace-nowrap"
           >
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>Back to AI Recipe Maker</span>
           </button>
-
-          <div className="h-6 w-px bg-white/10 hidden md:block" />
-
-          <div className="hidden md:flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-xs font-black text-emerald-300 uppercase tracking-widest">
-              AI NutriChef: Your Kitchen Assistant
-            </span>
-          </div>
         </div>
 
         {/* View Switcher: Generated Results vs Recipe History */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => { playSound('pop'); setViewTab('results'); }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
               viewTab === 'results'
                 ? 'bg-emerald-400 text-slate-950 shadow-md shadow-emerald-400/20'
                 : 'bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>Generated Recipes</span>
           </button>
 
@@ -298,13 +293,13 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
               setHistoryList(getSavedRecipeHistory());
               setViewTab('history'); 
             }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
               viewTab === 'history'
                 ? 'bg-indigo-400 text-slate-950 shadow-md shadow-indigo-400/20'
                 : 'bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10'
             }`}
           >
-            <History className="w-3.5 h-3.5" />
+            <History className="w-3.5 h-3.5 shrink-0" />
             <span>Recipe History ({historyList.length})</span>
           </button>
         </div>
@@ -320,13 +315,13 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
             Searching Authentic Recipes...
           </h2>
           <p className="text-sm text-white/60 max-w-md mx-auto">
-            Finding 3 verified, real-world recipes matching your ingredients, cooking time, equipment, dietary goals, and child&apos;s age.
+            Finding 6 verified, real-world recipes centered on your core ingredients, cooking time, equipment, dietary goals, and child&apos;s age.
           </p>
         </div>
       )}
 
-      {/* Error State */}
-      {!isLoading && error && viewTab === 'results' && (
+      {/* Full-Page Error State (only when no recipes are loaded yet) */}
+      {!isLoading && error && (!batch || !batch.recipes || batch.recipes.length === 0) && viewTab === 'results' && (
         <div className="p-8 sm:p-10 text-center rounded-3xl bg-rose-950/30 border border-rose-500/30 my-8 space-y-4">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300">
             <ShieldAlert className="w-7 h-7" />
@@ -358,8 +353,8 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
         </div>
       )}
 
-      {/* VIEW 1: GENERATED RECIPES (3 Google Search Recipe Options) */}
-      {!isLoading && !error && viewTab === 'results' && (
+      {/* VIEW 1: GENERATED RECIPES */}
+      {!isLoading && (!error || (batch?.recipes && batch.recipes.length > 0)) && viewTab === 'results' && (
         <div className="space-y-8">
           {/* Header Summary Banner */}
           <div className="relative overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-slate-900/90 to-teal-950/40 p-6 sm:p-8 shadow-2xl">
@@ -370,10 +365,10 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                   Verified Authentic Options
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                  3 Authentic Recipe Options Ready
+                  {batch?.recipes?.length || 6} Authentic Recipe Options Ready
                 </h1>
                 <p className="text-xs sm:text-sm text-white/70 mt-1 max-w-2xl leading-relaxed">
-                  Select any of the 3 authentic recipes below to open the full ingredients checklist and detailed step-by-step preparation guide.
+                  Select any of the {batch?.recipes?.length || 6} authentic recipes below to open the full ingredients checklist and detailed step-by-step preparation guide.
                 </p>
               </div>
 
@@ -409,7 +404,7 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {batch.recipes.map((rec, idx) => {
                   const isSelected = selectedRecipe?.id === rec.id;
                   const styling = getMealBadgeColor(rec.mealType);
@@ -476,10 +471,51 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                   );
                 })}
               </div>
+
+              {error && (
+                <div className="mt-4 p-3.5 rounded-2xl bg-rose-950/40 border border-rose-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-rose-100">
+                  <span className="flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0" />
+                    <span>{error}</span>
+                  </span>
+                  {onGenerateMore && (
+                    <button
+                      type="button"
+                      onClick={onGenerateMore}
+                      className="px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 font-bold uppercase tracking-wider text-[11px] shrink-0 cursor-pointer"
+                    >
+                      Try Again
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {onGenerateMore && (
+                <div className="mt-5 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={onGenerateMore}
+                    disabled={isLoadingMore}
+                    className="px-6 py-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-60 text-emerald-200 hover:text-white border border-emerald-400/40 text-xs sm:text-sm font-black uppercase tracking-wider transition-all cursor-pointer active:scale-95 flex items-center gap-2.5 shadow-lg"
+                  >
+                    {isLoadingMore ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-emerald-300" />
+                        <span>Generating 6 More Recipes...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 text-emerald-300" />
+                        <span>More Recipes (+6 Variations)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
-          {/* SELECTED RECIPE DETAIL CARD (Displayed once the user selects one of the 3 options) */}
+          {/* SELECTED RECIPE DETAIL CARD */}
           <div ref={detailRef} className="scroll-mt-24">
           {selectedRecipe ? (
             <div className="rounded-3xl border border-emerald-400/25 bg-slate-900/90 shadow-2xl p-6 sm:p-8 backdrop-blur-2xl relative">
@@ -672,21 +708,37 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                   <span>Back to Recipes Guide</span>
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {onGenerateMore && (
+                    <button
+                      type="button"
+                      onClick={onGenerateMore}
+                      disabled={isLoadingMore}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-60 text-emerald-200 hover:text-white border border-emerald-400/35 text-xs font-black uppercase tracking-wider transition-all cursor-pointer active:scale-95 flex items-center gap-2"
+                    >
+                      {isLoadingMore ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-300" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+                      )}
+                      <span>{isLoadingMore ? 'Generating More...' : 'More Recipes'}</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={onRegenerateNew}
                     className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md active:scale-95 flex items-center gap-2"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-                    <span>Generate Another Meal Batch</span>
+                    <span>New Ingredients</span>
                   </button>
                 </div>
               </div>
             </div>
           ) : (
             <div className="p-8 text-center rounded-3xl bg-slate-900/50 border border-emerald-400/20 text-white/70 text-sm">
-              Choose one of the 3 recipe options above to inspect its full ingredients checklist and detailed step-by-step preparation guide.
+              Choose any recipe option above to inspect its full ingredients checklist and detailed step-by-step preparation guide.
             </div>
           )}
           </div>

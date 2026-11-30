@@ -1903,6 +1903,8 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
       servings,
       equipment,
       languagePromptModifier,
+      count,
+      excludeRecipeNames,
     } = req.body;
     const targetMealType = mealType || "Breakfast";
     const targetCookTime = cookingTime || "15–30 mins";
@@ -1914,6 +1916,10 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
         : "Vegetarian";
     const targetServings = servings || "2 Servings";
     const targetEquipment = equipment || "Stovetop / One-Pan";
+    const targetCount = Math.min(12, Math.max(1, Number(count) || 6));
+    const excludedList: string[] = Array.isArray(excludeRecipeNames)
+      ? excludeRecipeNames.map((n: any) => String(n || "").trim()).filter(Boolean).slice(0, 30)
+      : [];
     const langClause = languagePromptModifier ? `\n${languagePromptModifier}` : '';
     const rawIngredients = String(ingredients || "").trim();
 
@@ -1921,8 +1927,13 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
       return res.status(400).json({ error: "Please enter at least one kitchen ingredient." });
     }
 
+    const excludeClause =
+      excludedList.length > 0
+        ? `\n6. NO DUPLICATES — DO NOT REPEAT OR SLIGHTLY RENAME ANY OF THESE ALREADY-SHOWN RECIPES: ${excludedList.join(", ")}. All ${targetCount} recipes MUST be completely different dishes or distinct culinary preparations.`
+        : "";
+
     const baseCriteriaBlock = `
-- Core Kitchen Ingredients (correct obvious typos like "panner" -> "paneer"): "${rawIngredients}"
+- Core Kitchen Ingredients (correct obvious typos like "panner" -> "paneer", "carot" -> "carrot"): "${rawIngredients}"
 - Target Child / Family Age Group: ${childAgeYears || 'All Ages'}
 - Meal Type: "${targetMealType}"
 - Cooking Time Limit: "${targetCookTime}"
@@ -1931,23 +1942,24 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
 - Kitchen Equipment to Use: "${targetEquipment}"
 
 Strict Culinary & Authenticity Rules:
-1. Return 3 DISTINCT, real, well-known Indian or global dishes (e.g., Paneer Bhurji, Instant Pot Moong Dal Paneer Khichdi, Paneer & Vegetable Cheela, Ven Pongal, Palak Paneer Pulao, etc. — NEVER invent generic placeholder titles like "Paneer Breakfast Bowl").
-2. Every recipe MUST genuinely work in "${targetEquipment}", finish within "${targetCookTime}", strictly adhere to "${targetDietary}", and be developmentally safe for age "${childAgeYears || 'All Ages'}" (no raw hard choking chunks for toddlers; no honey/salt/added sugar if under 12 months).
-3. List EVERY single required ingredient individually with exact household measurements scaled for "${targetServings}" (e.g., "150g fresh paneer, crumbled", "1 small onion, finely chopped", "1/2 tsp cumin seeds (jeera)", "1/4 tsp turmeric powder", "1 tbsp desi ghee", "1/2 cup water"). EVERY ingredient mentioned in the steps (including tempering spices, cashews, oil/ghee, water, salt) MUST appear in "ingredients".
-4. Write 8 to 12 detailed, granular cooking steps in "instructions" covering prep/soaking, ${targetEquipment} mode/flame/temperature, tempering spices, sautéing/cooking duration, visual doneness indicators, cooling check, and serving tips.
-5. Output ONLY a valid JSON array of exactly 3 recipe objects (no markdown code fence, no extra prose).${langClause}
+1. PURE CORE-INGREDIENT RULE: "${rawIngredients}" MUST be the hero/core centerpiece of EVERY SINGLE one of the ${targetCount} recipes, and the core ingredient name MUST appear clearly in each dish title. NEVER add unrequested secondary proteins, cheeses, or major vegetables (such as paneer, cheese, tofu, chicken, fish, egg, mushrooms, or unrelated vegetables) unless explicitly included in "${rawIngredients}". Only pair "${rawIngredients}" with everyday kitchen staples/binders (rice, wheat flour/atta, rava/suji, oats, basic dal/lentils, oil/ghee, water/milk, and mild herbs/spices) to make pure dishes centered on "${rawIngredients}" (e.g., if only "carrot" is entered, create pure carrot-focused dishes like Carrot Rice, Carrot Pulao, Carrot Moong Dal Khichdi, Carrot Paratha, Carrot Upma, Carrot Idli — never Carrot Paneer dishes unless paneer was entered).
+2. Return ${targetCount} DISTINCT, real, well-known Indian or global dishes matching "${targetMealType}" — NEVER invent generic placeholder titles like "Carrot Breakfast Bowl".
+3. Every recipe MUST genuinely work in "${targetEquipment}", finish within "${targetCookTime}", strictly adhere to "${targetDietary}", and be developmentally safe for age "${childAgeYears || 'All Ages'}" (no raw hard choking chunks for toddlers; no honey/salt/added sugar if under 12 months).
+4. List EVERY single required ingredient individually with exact household measurements scaled for "${targetServings}" (for example: "2 medium carrots, finely grated", "1 cup aged basmati rice, soaked", "1/2 tsp cumin seeds (jeera)", "1 tbsp desi ghee", "2 cups water"). EVERY ingredient mentioned in the steps (including tempering spices, oil/ghee, water, salt) MUST appear in "ingredients".
+5. Write 7 to 10 clear, granular cooking steps in "instructions" covering prep/soaking, ${targetEquipment} mode/flame/temperature, tempering spices, cooking duration, visual doneness indicators, cooling check, and serving tips.${excludeClause}
+${excludedList.length > 0 ? "7" : "6"}. Output ONLY a valid JSON array of exactly ${targetCount} recipe objects (no markdown code fence, no extra prose).${langClause}
 
 Each JSON object MUST have these exact keys:
 - "id": string (unique)
-- "name": string (authentic dish name)
+- "name": string (authentic dish name featuring the core ingredient)
 - "summary": string (1–2 sentence appetizing dish overview)
 - "mealType": string ("${targetMealType}")
 - "prepTime": string (e.g. "10 mins")
 - "cookTime": string (fitting within "${targetCookTime}")
 - "textureGuide": string (texture, ${targetServings} portion note, and ${targetEquipment} cooking tip)
-- "ingredients": string[] (8 to 14 itemized ingredients with exact measurements for ${targetServings})
-- "instructions": string[] (8 to 12 detailed step-by-step cooking instructions)
-- "nutritionBenefits": string (key vitamins, minerals, protein, and "${targetDietary}" benefits)
+- "ingredients": string[] (6 to 14 itemized ingredients with exact measurements for ${targetServings})
+- "instructions": string[] (7 to 10 detailed step-by-step cooking instructions)
+- "nutritionBenefits": string (key vitamins, minerals, fiber/protein, and "${targetDietary}" benefits)
 - "safetyAlerts": string (temperature, choking prevention, and allergen notes)
 `;
 
@@ -1990,15 +2002,15 @@ Each JSON object MUST have these exact keys:
         const groundedResult = await withTimeout(
           ai.models.generateContent({
             model: "gemini-4-hydrogen",
-            contents: `Use Google Search to find 3 authentic, real-world, popular culinary recipes matching ALL of these exact criteria:\n${baseCriteriaBlock}`,
+            contents: `Use Google Search to find ${targetCount} authentic, real-world, popular culinary recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}`,
             config: {
               systemInstruction:
-                "You are an expert pediatric nutritionist and culinary chef. Always run Google Search to verify authentic real-world recipes and exact ingredient proportions. Output ONLY a valid JSON array of 3 distinct recipes.",
+                `You are an expert pediatric nutritionist and culinary chef. Always keep the user's entered ingredient(s) as the strict hero core ingredient and never add unrequested paneer, tofu, cheese, meat, or unrelated vegetables. Output ONLY a valid JSON array of ${targetCount} distinct recipes.`,
               tools: [{ googleSearch: {} }],
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             },
           }),
-          25000
+          38000
         );
 
         const chunks = (groundedResult as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
@@ -2030,35 +2042,26 @@ Each JSON object MUST have these exact keys:
         collectedSources = webRefs.sources;
 
         const webRefSection = webRefs.contextText
-          ? `\nRetrieved Real-World Culinary References:\n${webRefs.contextText}\n`
+          ? `\nRetrieved Culinary References (use ONLY if they center on "${rawIngredients}" and match "${targetMealType}" & "${targetDietary}" without unrequested paneer/meat):\n${webRefs.contextText}\n`
           : "";
 
-        const standardPrompt = `Create 3 authentic, real-world, traditional Indian or global recipes matching ALL of these exact criteria:\n${baseCriteriaBlock}${webRefSection}`;
+        const standardPrompt = `Create ${targetCount} authentic, real-world, traditional Indian or global recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}${webRefSection}`;
         const freeTierModels: Array<{ model: string; config: any }> = [
-          {
-            model: "gemini-3.1-flash-lite",
-            config: {
-              systemInstruction:
-                "You are an expert pediatric nutritionist and Indian & global culinary chef. Provide 3 authentic real-world recipes with exact household measurements and detailed steps. Every ingredient used in instructions must be listed in ingredients.",
-              responseMimeType: "application/json",
-              responseSchema: recipeSchema,
-            },
-          },
           {
             model: "gemini-4-hydrogen",
             config: {
               systemInstruction:
-                "You are an expert pediatric nutritionist and Indian & global culinary chef. Provide 3 authentic real-world recipes with exact household measurements and detailed steps. Every ingredient used in instructions must be listed in ingredients.",
+                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
               responseMimeType: "application/json",
               responseSchema: recipeSchema,
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             },
           },
           {
-            model: "gemini-flash-latest",
+            model: "gemini-3.1-flash-lite",
             config: {
               systemInstruction:
-                "You are an expert pediatric nutritionist and culinary chef. Output ONLY a valid JSON array of 3 authentic recipes.",
+                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
               responseMimeType: "application/json",
               responseSchema: recipeSchema,
             },
@@ -2073,7 +2076,7 @@ Each JSON object MUST have these exact keys:
                 contents: standardPrompt,
                 config: candidate.config,
               }),
-              25000
+              38000
             );
             if (resp.text && resp.text.trim()) {
               resultText = resp.text.trim();
@@ -2129,13 +2132,13 @@ Each JSON object MUST have these exact keys:
           const repairResp = await withTimeout(
             ai.models.generateContent({
               model: "gemini-3.1-flash-lite",
-              contents: `Convert the following recipe output into a valid JSON array of 3 recipe objects matching the schema. Preserve all authentic dish names, itemized quantities, and detailed steps:\n\n${resultText}`,
+              contents: `Convert the following recipe output into a valid JSON array of ${targetCount} recipe objects matching the schema. Preserve all authentic dish names, itemized quantities, and detailed steps:\n\n${resultText}`,
               config: {
                 responseMimeType: "application/json",
                 responseSchema: recipeSchema,
               },
             }),
-            15000
+            20000
           );
           if (repairResp.text) {
             parsedRecipes = parseRecipesArray(repairResp.text);
@@ -2151,7 +2154,7 @@ Each JSON object MUST have these exact keys:
         });
       }
 
-      const formatted = parsedRecipes.slice(0, 3).map((item: any, idx: number) => ({
+      const formatted = parsedRecipes.slice(0, targetCount).map((item: any, idx: number) => ({
         id: item.id || `rec-${Date.now()}-${idx}`,
         name: item.name || `${targetMealType} Option ${idx + 1}`,
         summary: item.summary || item.textureGuide || "",

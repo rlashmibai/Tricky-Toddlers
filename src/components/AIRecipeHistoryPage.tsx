@@ -494,7 +494,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
 
             <p className="text-xs sm:text-sm text-white/60 mt-2 leading-relaxed">
               {batches.length === 0
-                ? "You haven't generated any AI recipes yet. Use the AI NutriChef Custom Ingredient Cooker to create tailored 3-meal menus for your child!"
+                ? "You haven't generated any AI recipes yet. Use the AI NutriChef Custom Ingredient Cooker to create tailored 6-recipe menus for your child!"
                 : "No saved recipes match your current search query or filter tags. Try clearing your filters or searching for another ingredient."}
             </p>
 

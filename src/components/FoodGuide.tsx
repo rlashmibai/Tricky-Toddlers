@@ -739,6 +739,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
   const [applyDietaryPreferences, setApplyDietaryPreferences] = useState<boolean>(true);
   const [aiRecipe, setAiRecipe] = useState<string>('');
   const [aiLoading, setAiLoading] = useState<boolean>(false);
+  const [aiLoadingMore, setAiLoadingMore] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiTranslating, setAiTranslating] = useState<boolean>(false);
 
@@ -879,7 +880,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
     }
   }, [selectedRecipe]);
 
-  // AI Baby Recipe Generator: Generates 3 authentic Google Search-grounded recipes & opens in dedicated view
+  // AI Baby Recipe Generator: Generates 6 authentic pure core-ingredient recipes & opens in dedicated view
   const handleGenerateAiRecipe = async () => {
     if (!customIngredients.trim()) return;
     playSound('glass');
@@ -887,6 +888,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
     // Instantly transition to dedicated AI Results view and scroll to top
     setFoodGuideSubView('ai-results');
     setAiLoading(true);
+    setAiLoadingMore(false);
     setAiError(null);
     setAiRecipe('');
     setCurrentBatch(null);
@@ -909,13 +911,14 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
           dietaryNeeds: makerDietaryPrefs,
           servings: makerServingsLabel,
           equipment: makerEquipment,
+          count: 6,
           languagePromptModifier: getAIPromptModifier(),
         }),
       });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(data?.recipes) || data.recipes.length === 0) {
-        throw new Error(data?.error || 'Could not retrieve authentic recipes via Google Search. Please try again.');
+        throw new Error(data?.error || 'Could not retrieve authentic recipes. Please try again.');
       }
 
       const newBatch: AIRecipeBatchRecord = {
@@ -938,6 +941,72 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
       setAiError(error?.message || 'Unable to generate authentic recipes right now. Please try again.');
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  // Generate 6 more non-duplicate recipes for the active ingredients & append to current batch
+  const handleGenerateMoreRecipes = async () => {
+    if (!customIngredients.trim() || !currentBatch || aiLoadingMore) return;
+    playSound('glass');
+    setAiLoadingMore(true);
+    setAiError(null);
+
+    try {
+      const existingNames = currentBatch.recipes.map((r) => r.name);
+      const response = await fetch('/api/generate-recipes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          childAgeYears: customAgeYears,
+          ingredients: customIngredients,
+          mealType: makerMealType,
+          cookingTime: makerCookingTime,
+          dietaryNeeds: makerDietaryPrefs,
+          servings: makerServingsLabel,
+          equipment: makerEquipment,
+          count: 6,
+          excludeRecipeNames: existingNames,
+          languagePromptModifier: getAIPromptModifier(),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(data?.recipes) || data.recipes.length === 0) {
+        throw new Error(data?.error || 'Could not generate additional recipes right now.');
+      }
+
+      const existingSet = new Set(existingNames.map((n) => n.trim().toLowerCase()));
+      const freshRecipes = data.recipes.filter(
+        (r: any) => !existingSet.has(String(r?.name || '').trim().toLowerCase())
+      );
+
+      if (freshRecipes.length > 0) {
+        const mergedSources = Array.from(
+          new Map(
+            [...(currentBatch.sources || []), ...(Array.isArray(data.sources) ? data.sources : [])].map((s) => [s.uri, s])
+          ).values()
+        ).slice(0, 8);
+
+        const updatedBatch: AIRecipeBatchRecord = {
+          ...currentBatch,
+          recipes: [...currentBatch.recipes, ...freshRecipes],
+          sources: mergedSources,
+        };
+
+        saveRecipeBatch(updatedBatch);
+        setCurrentBatch(updatedBatch);
+        playSound('pop');
+        void trackFeatureAction('AI Recipe Maker', 'More Recipes Generated', 'food');
+      } else {
+        setAiError('All suggested variations were already shown. Tap Try Again for a fresh set.');
+      }
+    } catch (error: any) {
+      console.error('Error generating more AI recipes:', error);
+      setAiError(error?.message || 'Unable to generate more recipes right now. Please try again.');
+    } finally {
+      setAiLoadingMore(false);
     }
   };
 
@@ -1009,8 +1078,10 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
         <AIRecipeResultsView
           batch={currentBatch}
           isLoading={aiLoading}
+          isLoadingMore={aiLoadingMore}
           error={aiError}
           onRetry={handleGenerateAiRecipe}
+          onGenerateMore={handleGenerateMoreRecipes}
           initialTab={foodGuideSubView === 'ai-history' ? 'history' : 'results'}
           onBackToRecipes={() => {
             setAiError(null);
@@ -1038,7 +1109,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                   300+ Recipes • 0 to 18 Years
                 </span>
                 <span className="px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-                  Instant 3-Meal Pantry Cooker
+                  Instant 6-Recipe Pantry Cooker
                 </span>
               </div>
             </div>
@@ -1176,10 +1247,10 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
 
                   <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-teal-200">
-                      4. 3 Recipe Variations
+                      4. 6 Pure Recipe Suggestions
                     </h3>
                     <p className="text-xs text-slate-300 mt-1">
-                      Generates 3 distinct recipe options matched to your selected criteria.
+                      Generates 6 distinct recipe options centered on your core ingredients, with one-tap More Recipes.
                     </p>
                   </div>
 
