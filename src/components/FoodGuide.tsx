@@ -1127,7 +1127,30 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                 <span>Back to AI NutriChef</span>
               </button>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Mobile & Tablet (< lg): Sub-Page Switcher Dropdown */}
+              <div className="lg:hidden flex-1 min-w-[190px] sm:max-w-xs">
+                <select
+                  aria-label="Switch AI NutriChef Tool"
+                  value={activeNutriChefPage}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'history') {
+                      playSound('pop');
+                      navigate('/ai-recipe-history');
+                      return;
+                    }
+                    openNutriChefPage(val as 'maker' | 'recipes' | 'guidelines');
+                  }}
+                  className="w-full min-h-[42px] bg-[#0b1329] border border-emerald-400/40 rounded-xl px-3.5 py-2 text-xs font-black text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
+                >
+                  <option value="maker" className="bg-slate-900 text-white">✨ AI Recipe Maker</option>
+                  <option value="recipes" className="bg-slate-900 text-white">🍽️ Nutritious Recipes</option>
+                  <option value="history" className="bg-slate-900 text-white">🕘 AI Recipe History</option>
+                  <option value="guidelines" className="bg-slate-900 text-white">📖 Stage Guidelines</option>
+                </select>
+              </div>
+
+              <div className="hidden lg:flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openNutriChefPage('maker')}
@@ -1931,7 +1954,30 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                     Personalized for {childName || 'Child'} ({profileAge} • {indianState})
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* Mobile & Tablet (< lg): Age Stage Select Dropdown */}
+                <div className="lg:hidden">
+                  <select
+                    aria-label="Filter Recipes by Age Stage"
+                    value={activeStage}
+                    onChange={(e) => handleStageChange(e.target.value)}
+                    className="w-full min-h-[44px] bg-[#0b1329] border border-amber-400/40 rounded-xl px-3.5 py-2.5 text-xs font-black text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+                  >
+                    <option value="all" className="bg-slate-900 text-white">
+                      All Stages ({allRecipesFlat.length} Recipes)
+                    </option>
+                    {ageStages.map((stage) => {
+                      const isChildStage = stage.id === childStageId;
+                      return (
+                        <option key={stage.id} value={stage.id} className="bg-slate-900 text-white">
+                          {isChildStage ? `★ ${stage.ageLimit} (For ${childName || 'Child'})` : stage.ageLimit} — {stage.recipes.length} Recipes
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {/* Laptop/Desktop (>= lg): Full Age Stage Buttons */}
+                <div className="hidden lg:flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleStageChange('all')}
@@ -2003,8 +2049,42 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                   </div>
                 </div>
 
-          {/* Meal Category Filter Bar: Morning, Lunch, Dinner, Snacks */}
-          <div className="flex flex-wrap items-center gap-2 pb-1">
+          {/* Meal Category Filter Bar: Dropdown on Mobile & Tablet (< lg), Buttons on Desktop (>= lg) */}
+          <div className="lg:hidden flex items-center gap-2 pb-1">
+            <span className="text-xs font-black uppercase tracking-wider text-white/60 flex items-center gap-1.5 shrink-0">
+              <Filter className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Meal Filter:</span>
+            </span>
+            <select
+              aria-label="Filter Recipes by Meal Type"
+              value={selectedMealCategory}
+              onChange={(e) => {
+                playSound('pop');
+                setSelectedMealCategory(e.target.value as any);
+                setSelectedRecipe(null);
+              }}
+              className="flex-1 min-w-0 min-h-[42px] bg-[#0b1329] border border-indigo-400/40 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-indigo-400 cursor-pointer"
+            >
+              {[
+                { id: 'All', label: 'All Meals' },
+                { id: 'Morning', label: 'Morning / Breakfast' },
+                { id: 'Lunch', label: 'Lunch' },
+                { id: 'Dinner', label: 'Dinner' },
+                { id: 'Snacks', label: 'Snacks & Treats' },
+              ].map((cat) => {
+                const count = cat.id === 'All'
+                  ? baseStageRecipes.length
+                  : baseStageRecipes.filter(r => r.resolvedCategory === cat.id).length;
+                return (
+                  <option key={cat.id} value={cat.id} className="bg-slate-900 text-white">
+                    {cat.label} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="hidden lg:flex flex-wrap items-center gap-2 pb-1">
             <span className="text-xs font-black uppercase tracking-wider text-white/50 mr-1 flex items-center gap-1.5">
               <Filter className="w-3.5 h-3.5 text-indigo-400" />
               <span>Meal Filter:</span>
@@ -2484,8 +2564,33 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
             </div>
           )}
 
-          {/* Horizontal Age Filters Grid including "All" button */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
+          {/* Mobile & Tablet (< lg): Stage Selector Dropdown */}
+          <div className="lg:hidden">
+            <label className="block text-[11px] font-black uppercase tracking-wider text-indigo-300 mb-1.5">
+              Choose Age Stage Guideline
+            </label>
+            <select
+              aria-label="Select Age Stage Guideline"
+              value={activeStage}
+              onChange={(e) => handleStageChange(e.target.value)}
+              className="w-full min-h-[44px] bg-[#0b1329] border border-indigo-400/45 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-black text-white focus:outline-none focus:border-indigo-400 cursor-pointer"
+            >
+              <option value="all" className="bg-slate-900 text-white">
+                All Stages (0–18 Yrs) — {allRecipesFlat.length} Recipes
+              </option>
+              {ageStages.map((stage) => {
+                const isChildStage = stage.id === childStageId;
+                return (
+                  <option key={stage.id} value={stage.id} className="bg-slate-900 text-white">
+                    {isChildStage ? `★ ${stage.ageLimit} (For ${childName || 'Child'})` : stage.ageLimit} — {stage.title} ({stage.recipes.length} Recipes)
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          {/* Horizontal Age Filters Grid including "All" button (Laptop/Desktop >= lg) */}
+          <div className="hidden lg:grid lg:grid-cols-6 gap-3">
             {/* ALL BUTTON */}
             <button
               type="button"

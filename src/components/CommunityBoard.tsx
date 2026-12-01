@@ -1083,9 +1083,9 @@ export const CommunityBoard: React.FC = () => {
   return (
     <div className="w-full space-y-6">
       {/* Header and Intro Section */}
-      <header className="bg-white/5 border border-white/10 rounded-3xl p-8 text-center space-y-4">
-        <h1 className="text-4xl font-bold text-white">Welcome to the Parent Circle</h1>
-        <p className="text-xl text-white/70">A safe space to ask questions, share wins, and learn from other parents.</p>
+      <header className="bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-3 sm:space-y-4">
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">Welcome to the Parent Circle</h1>
+        <p className="text-xs sm:text-base lg:text-xl text-white/70">A safe space to ask questions, share wins, and learn from other parents.</p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
           <input
@@ -1122,7 +1122,25 @@ export const CommunityBoard: React.FC = () => {
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Mobile & Tablet (< lg): Topic Filter Dropdown */}
+          <div className="lg:hidden">
+            <select
+              aria-label="Filter community posts by topic"
+              value={selectedHashtag || ''}
+              onChange={(e) => setSelectedHashtag(e.target.value || null)}
+              className="w-full min-h-[42px] bg-[#0b1329] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-cheerful-green cursor-pointer"
+            >
+              <option value="" className="bg-slate-900 text-white">All Topics</option>
+              {allHashtags.map((tag) => (
+                <option key={tag} value={tag} className="bg-slate-900 text-white">
+                  {tag}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Desktop (>= lg): Topic Filter Chips */}
+          <div className="hidden lg:flex lg:flex-wrap items-center gap-2">
             <button
               onClick={() => setSelectedHashtag(null)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${

@@ -707,14 +707,14 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
 
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="flex-1 min-w-0 pr-0 lg:pr-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-xs font-black tracking-wider uppercase mb-3">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-[10.5px] sm:text-xs font-black tracking-wider uppercase mb-3">
               <Tv className="w-4 h-4 text-cheerful-yellow" />
               Toddler TV • Expert Video Library
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight mb-2 text-balance">
+            <h1 className="text-xl sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight mb-2 text-balance">
               Pediatric Guidance <span className="bg-gradient-to-r from-cheerful-yellow via-amber-300 to-purple-300 bg-clip-text text-transparent">On Demand</span>
             </h1>
-            <p className="text-xs sm:text-sm lg:text-[15px] text-purple-100/80 font-medium leading-relaxed">
+            <p className="text-[11px] sm:text-xs lg:text-[15px] text-purple-100/80 font-medium leading-snug lg:leading-relaxed">
               Bite-sized, evidence-backed video lessons from top pediatric sleep consultants, speech therapists, and child behavior experts.
             </p>
           </div>
@@ -751,8 +751,8 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
           </div>
         </div>
 
-        {/* Category Filter: Dropdown on Mobile (< 768px), Buttons on Laptop/Desktop (>= 768px) */}
-        <div className="md:hidden flex items-center gap-2">
+        {/* Category Filter: Dropdown on Mobile & Tablet (< lg), Buttons on Laptop/Desktop (>= lg) */}
+        <div className="lg:hidden flex items-center gap-2">
           <span className="text-[11px] font-black uppercase tracking-wider text-purple-300 shrink-0">
             Category:
           </span>
@@ -763,17 +763,17 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
               playSound('click');
               setSelectedCategory(e.target.value);
             }}
-            className="flex-1 min-w-0 bg-slate-900/90 border border-purple-400/40 rounded-xl px-3 py-2 text-xs font-black text-white focus:outline-none focus:border-purple-400"
+            className="flex-1 min-w-0 min-h-[44px] bg-slate-900/90 border border-purple-400/40 rounded-xl px-3 py-2 text-xs font-black text-white focus:outline-none focus:border-purple-400 cursor-pointer"
           >
             {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
+              <option key={cat} value={cat} className="bg-slate-900 text-white">
                 {cat}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="hidden md:flex flex-wrap items-center gap-2">
+        <div className="hidden lg:flex flex-wrap items-center gap-2">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}

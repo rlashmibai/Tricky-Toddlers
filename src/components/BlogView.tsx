@@ -123,10 +123,10 @@ export const BlogView: React.FC<BlogViewProps> = ({ onBack, initialCategory = 'A
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               {selectedArticle ? t('article') : t('toddlerTales')}
             </h1>
-            {!selectedArticle && <p className="text-white/40 font-bold text-sm sm:text-base">{t('expertInsights')}</p>}
+            {!selectedArticle && <p className="text-white/40 font-bold text-xs sm:text-sm lg:text-base">{t('expertInsights')}</p>}
           </div>
         </div>
       </div>
@@ -139,8 +139,8 @@ export const BlogView: React.FC<BlogViewProps> = ({ onBack, initialCategory = 'A
             <span>Filter By Category</span>
           </div>
 
-          {/* Mobile Only (< 768px): Compact Category Select Dropdown */}
-          <div className="md:hidden">
+          {/* Mobile & Tablet (< lg): Compact Category Select Dropdown */}
+          <div className="lg:hidden">
             <select
               aria-label="Filter Stories by Category"
               value={activeCategory}
@@ -148,18 +148,18 @@ export const BlogView: React.FC<BlogViewProps> = ({ onBack, initialCategory = 'A
                 playSound('click');
                 setActiveCategory(e.target.value);
               }}
-              className="w-full bg-slate-900/90 border border-cheerful-yellow/40 rounded-2xl px-3.5 py-2.5 text-xs font-black text-white focus:outline-none focus:border-cheerful-yellow"
+              className="w-full min-h-[44px] bg-slate-900/90 border border-cheerful-yellow/40 rounded-2xl px-3.5 py-2.5 text-xs font-black text-white focus:outline-none focus:border-cheerful-yellow cursor-pointer"
             >
               {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
+                <option key={cat} value={cat} className="bg-slate-900 text-white">
                   {cat}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Laptop/Desktop (>= 768px): Original Category Buttons Untouched */}
-          <div className="hidden md:flex flex-wrap gap-2.5">
+          {/* Laptop/Desktop (>= lg): Category Buttons Untouched */}
+          <div className="hidden lg:flex flex-wrap gap-2.5">
             {CATEGORIES.map(cat => {
               const isActive = activeCategory.trim().toLowerCase() === cat.trim().toLowerCase();
               return (

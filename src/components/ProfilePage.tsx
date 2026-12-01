@@ -1480,8 +1480,8 @@ export const ProfilePage: React.FC = () => {
                         : 'bg-white/[0.02] border-white/10 text-white/70 hover:border-white/20 hover:text-white hover:bg-white/[0.05]'
                     }`}
                   >
-                    <div className="font-bold text-sm truncate">{lang.localName}</div>
-                    <div className="text-[10px] opacity-60 uppercase tracking-wider font-semibold font-mono mt-0.5 truncate">{lang.name}</div>
+                    <div className="font-bold text-sm leading-snug sm:truncate">{lang.localName}</div>
+                    <div className="text-[10px] opacity-60 uppercase tracking-wider font-semibold font-mono mt-0.5 leading-snug sm:truncate">{lang.name}</div>
                   </button>
                 );
               })}

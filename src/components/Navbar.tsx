@@ -80,6 +80,7 @@ export const Navbar: React.FC = () => {
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [mobileLangOpen, setMobileLangOpen] = useState(false);
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
+  const [tabletNavOpen, setTabletNavOpen] = useState(false);
   const [setupNotice, setSetupNotice] = useState(false);
   const [modePromptModal, setModePromptModal] = useState<{
     open: boolean;
@@ -91,11 +92,13 @@ export const Navbar: React.FC = () => {
 
   const aboutDropdownRef = useRef<HTMLDivElement>(null);
   const langDropdownRef = useRef<HTMLDivElement>(null);
+  const tabletNavRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on route changes
   useEffect(() => {
     setAboutDropdownOpen(false);
     setLangDropdownOpen(false);
+    setTabletNavOpen(false);
     setMobileNavOpen(false);
     setMobileAccountOpen(false);
     setMobileLangOpen(false);
@@ -117,6 +120,7 @@ export const Navbar: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setModePromptModal({ open: false });
+        setTabletNavOpen(false);
         setMobileNavOpen(false);
         setMobileAccountOpen(false);
         setMobileLangOpen(false);
@@ -138,6 +142,9 @@ export const Navbar: React.FC = () => {
       }
       if (langDropdownRef.current && !langDropdownRef.current.contains(target)) {
         setLangDropdownOpen(false);
+      }
+      if (tabletNavRef.current && !tabletNavRef.current.contains(target)) {
+        setTabletNavOpen(false);
       }
     };
 
@@ -827,9 +834,80 @@ export const Navbar: React.FC = () => {
         (Desktop >= 768px untouched; Mobile < 768px consolidated into grouped dropdowns)
     ========================================================== */}
       <>
-        {/* Desktop Menu (>= 768px wide & > 540px tall — 100% Untouched) */}
+        {/* Tablet Dropdown (< lg) & Laptop/Desktop Full 14-Feature Grid (>= lg) */}
         <div className="nav-desktop-only relative z-30 border-b border-white/10 bg-[#060a16]/95 backdrop-blur-2xl px-2 sm:px-4 lg:px-6 py-2.5 sm:py-3 shadow-md">
-          <div className="w-full max-w-[1720px] mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-1.5 xl:gap-2">
+          {/* Tablet Dropdown Menu (768px - 1023px) */}
+          <div className="lg:hidden relative max-w-7xl mx-auto" ref={tabletNavRef}>
+            {(() => {
+              const activeNavItem = menuItems.find((m) => isItemActive(m));
+              const ActiveNavIcon = activeNavItem?.icon || Compass;
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setTabletNavOpen((prev) => !prev);
+                    }}
+                    aria-expanded={tabletNavOpen}
+                    className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-sm font-bold text-white cursor-pointer transition-all"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <ActiveNavIcon className={`w-4 h-4 shrink-0 ${activeNavItem ? activeNavItem.iconColor : 'text-indigo-400'}`} />
+                      <span className="text-xs uppercase tracking-wider text-slate-400 font-black shrink-0">Features Menu:</span>
+                      <span className="notranslate truncate font-black text-white" translate="no">
+                        {activeNavItem ? activeNavItem.label : 'Explore All 14 Parenting Tools'}
+                      </span>
+                    </span>
+                    <ChevronDown className={`w-4 h-4 text-indigo-300 shrink-0 transition-transform duration-200 ${tabletNavOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  <AnimatePresence>
+                    {tabletNavOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#091022]/98 border border-white/15 p-3 shadow-2xl z-50 backdrop-blur-2xl grid grid-cols-3 gap-2"
+                      >
+                        {menuItems.map((item) => {
+                          const active = isItemActive(item);
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              key={`tablet-menu-${item.id}`}
+                              type="button"
+                              onClick={() => {
+                                setTabletNavOpen(false);
+                                handleMenuClick(item);
+                              }}
+                              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left min-w-0 ${
+                                active
+                                  ? 'bg-gradient-to-r from-indigo-500 via-purple-600 to-indigo-600 text-white shadow-md border border-indigo-300/50'
+                                  : 'bg-white/5 hover:bg-white/12 text-white/85 hover:text-white border border-white/10'
+                              }`}
+                            >
+                              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : item.iconColor}`} />
+                              <span className="notranslate truncate" translate="no">{item.label}</span>
+                              {item.badge && (
+                                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider shrink-0 ${item.badgeClass}`}>
+                                  {item.badge}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </>
+              );
+            })()}
+          </div>
+
+          {/* Laptop/Desktop Full Grid (>= 1024px) */}
+          <div className="hidden lg:grid w-full max-w-[1720px] mx-auto lg:grid-cols-4 xl:grid-cols-7 gap-1.5 xl:gap-2">
             {menuItems.map((item) => {
               const active = isItemActive(item);
               const Icon = item.icon;

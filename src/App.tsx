@@ -378,8 +378,9 @@ const AppContent: React.FC = () => {
 
       <footer className="relative z-20 pt-6 sm:py-7 mobile-dock-footer-pad border-t border-white/15 bg-black/80 backdrop-blur-md mt-auto px-4 sm:px-8 shrink-0">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-white/80 text-sm sm:text-base font-semibold tracking-wide text-center md:text-left">
-            © 2026 Ashwath Amudhan Studio, All rights reserved.
+          <p className="text-white/80 text-xs sm:text-sm md:text-base font-semibold tracking-wide text-center md:text-left leading-relaxed">
+            <span className="block sm:inline">© 2026 Ashwath Amudhan Studio,</span>{' '}
+            <span className="block sm:inline">All rights reserved.</span>
           </p>
 
           <div className="flex flex-wrap items-center justify-center md:justify-end gap-3 sm:gap-6 text-xs sm:text-sm font-bold text-slate-300">

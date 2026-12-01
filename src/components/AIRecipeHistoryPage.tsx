@@ -450,8 +450,31 @@ export const AIRecipeHistoryPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Meal Type Quick Filter Chips */}
-          <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-white/5">
+          {/* Meal Type Quick Filter: Mobile & Tablet Dropdown (< lg) */}
+          <div className="lg:hidden mt-4 pt-4 border-t border-white/5 flex items-center gap-2.5">
+            <span className="text-xs font-bold text-white/50 flex items-center gap-1 shrink-0">
+              <Filter className="w-3.5 h-3.5 text-emerald-400" />
+              Meal Type:
+            </span>
+            <select
+              aria-label="Filter recipe history by meal type"
+              value={selectedMealType}
+              onChange={(e) => {
+                playSound('click');
+                setSelectedMealType(e.target.value as 'All' | 'Breakfast' | 'Lunch' | 'Snack' | 'Dinner');
+              }}
+              className="flex-1 min-w-0 min-h-[42px] bg-[#0b1329] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
+            >
+              <option value="All" className="bg-slate-900 text-white">All Meals</option>
+              <option value="Breakfast" className="bg-slate-900 text-white">🌅 Breakfast</option>
+              <option value="Lunch" className="bg-slate-900 text-white">☀️ Lunch</option>
+              <option value="Snack" className="bg-slate-900 text-white">☕ Snack</option>
+              <option value="Dinner" className="bg-slate-900 text-white">🌙 Dinner</option>
+            </select>
+          </div>
+
+          {/* Meal Type Quick Filter Chips: Desktop (>= lg) */}
+          <div className="hidden lg:flex lg:flex-wrap items-center gap-2 mt-4 pt-4 border-t border-white/5">
             <span className="text-xs font-bold text-white/50 mr-1 flex items-center gap-1">
               <Filter className="w-3 h-3 text-emerald-400" />
               Meal Type:

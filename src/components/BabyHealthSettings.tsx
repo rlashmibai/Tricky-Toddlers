@@ -742,8 +742,34 @@ export const BabyHealthSettings: React.FC = () => {
         </p>
       </div>
 
-      {/* Quick Section Jump Navigation */}
-      <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-[#0c1424]/90 border border-white/10 shadow-lg">
+      {/* Quick Section Jump Navigation: Mobile & Tablet Dropdown (< lg) */}
+      <div className="lg:hidden p-3 rounded-2xl bg-[#0c1424]/90 border border-white/10 shadow-lg flex items-center gap-3">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Jump to:</span>
+        <select
+          aria-label="Jump to dietary preferences section"
+          defaultValue=""
+          onChange={(e) => {
+            const targetId = e.target.value;
+            if (!targetId) return;
+            playSound('click');
+            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            e.target.value = '';
+          }}
+          className="flex-1 min-w-0 min-h-[42px] bg-[#0b1329] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
+        >
+          <option value="" disabled className="bg-slate-900 text-slate-400">Select Section...</option>
+          <option value="section-diet-type" className="bg-slate-900 text-white">🥗 Diet Type</option>
+          <option value="section-religious-cultural" className="bg-slate-900 text-white">🛕 Religious & Cultural</option>
+          <option value="section-foods-to-avoid" className="bg-slate-900 text-white">🚫 Foods to Avoid</option>
+          <option value="section-allergies" className="bg-slate-900 text-white">⚠️ Allergies</option>
+          <option value="section-feeding-style" className="bg-slate-900 text-white">👶 Feeding Style</option>
+          <option value="section-ai-instructions" className="bg-slate-900 text-white">🤖 AI Notes</option>
+          <option value="section-trackers" className="bg-slate-900 text-white">💉 Trackers</option>
+        </select>
+      </div>
+
+      {/* Quick Section Jump Navigation: Desktop (>= lg) */}
+      <div className="hidden lg:flex lg:flex-wrap items-center gap-2 p-3 rounded-2xl bg-[#0c1424]/90 border border-white/10 shadow-lg">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">Jump to section:</span>
         <button
           type="button"

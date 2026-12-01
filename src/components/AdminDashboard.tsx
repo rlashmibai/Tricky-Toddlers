@@ -1426,8 +1426,31 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Quick Presets */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Quick Presets: Mobile & Tablet Dropdown (< lg) */}
+          <div className="lg:hidden">
+            <select
+              aria-label="Analytics date range preset"
+              value={datePreset}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === 'ALL' || val === 'TODAY' || val === 'LAST_7' || val === 'LAST_30') {
+                  applyDatePreset(val);
+                }
+              }}
+              className="w-full min-h-[42px] bg-[#0b1329] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-indigo-400 cursor-pointer"
+            >
+              <option value="ALL" className="bg-slate-900 text-white">All Dates</option>
+              <option value="TODAY" className="bg-slate-900 text-white">Today</option>
+              <option value="LAST_7" className="bg-slate-900 text-white">Last 7 Days</option>
+              <option value="LAST_30" className="bg-slate-900 text-white">Last 30 Days</option>
+              {datePreset === 'CUSTOM' && (
+                <option value="CUSTOM" className="bg-slate-900 text-white">Custom Range</option>
+              )}
+            </select>
+          </div>
+
+          {/* Quick Presets: Desktop (>= lg) */}
+          <div className="hidden lg:flex lg:flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'ALL', label: 'All Dates' },

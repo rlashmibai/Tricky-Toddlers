@@ -968,14 +968,14 @@ export const ToddlerEmotionsSection: React.FC = () => {
     <div className="w-full max-w-5xl mx-auto space-y-8 select-none">
       {/* Title Header */}
       <div className="text-center space-y-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs font-black uppercase tracking-widest">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-300 text-[10.5px] sm:text-xs font-black uppercase tracking-widest">
           <Baby className="w-3.5 h-3.5" />
           <span>My Emotions • Toddler Expressions</span>
         </div>
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+        <h2 className="text-lg sm:text-2xl lg:text-4xl font-black text-white tracking-tight">
           How Are You Feeling Today?
         </h2>
-        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
+        <p className="text-[10.5px] sm:text-xs lg:text-sm text-slate-300 max-w-none lg:max-w-2xl mx-auto leading-snug">
           Tap any emotion card to explore facial cues, body language, and practical calming routines.
         </p>
       </div>

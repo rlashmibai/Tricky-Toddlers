@@ -459,7 +459,7 @@ export const GlobalChat: React.FC = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 mb-0.5">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <h4 className={`text-xs sm:text-sm font-bold truncate ${
+                          <h4 className={`text-xs sm:text-sm font-bold leading-snug sm:truncate ${
                             isSelected ? 'text-white' : 'text-slate-100'
                           }`}>
                             {parent.name}
@@ -484,7 +484,7 @@ export const GlobalChat: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="text-[11px] text-slate-400 truncate font-medium">
+                      <div className="text-[11px] text-slate-400 leading-snug sm:truncate font-medium">
                         {parent.childTag}
                       </div>
 

@@ -582,8 +582,31 @@ export const ToddlerAnimalSoundsSection: React.FC = () => {
       {/* Mode 1: Soundboard Explorer */}
       {activeTab === 'soundboard' && (
         <div className="space-y-6">
-          {/* Category Filter Chips */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Category Filter: Dropdown on Mobile & Tablet (< lg), Chips on Desktop (>= lg) */}
+          <div className="lg:hidden flex items-center gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 shrink-0">
+              Category:
+            </span>
+            <select
+              aria-label="Filter Animals by Category"
+              value={activeCategory}
+              onChange={(e) => handleSelectCategory(e.target.value as AnimalCategory)}
+              className="flex-1 min-w-0 min-h-[44px] bg-[#0b1329] border border-amber-400/40 rounded-xl px-3 py-2 text-xs font-black text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+            >
+              {CATEGORIES_CONFIG.map((cat) => {
+                const count = cat.id === 'all'
+                  ? ANIMALS_DATA.length
+                  : ANIMALS_DATA.filter((a) => a.category === cat.id).length;
+                return (
+                  <option key={cat.id} value={cat.id} className="bg-slate-900 text-white">
+                    {cat.icon} {cat.label} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="hidden lg:flex flex-wrap items-center gap-2">
             {CATEGORIES_CONFIG.map((cat) => {
               const count = cat.id === 'all' 
                 ? ANIMALS_DATA.length 

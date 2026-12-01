@@ -13,9 +13,9 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
     <div className={`w-full ${embedded ? 'py-4' : 'flex-1 py-8 sm:py-12'} px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto`}>
       
       {/* Top Heading Banner */}
-      <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 via-indigo-500/20 to-pink-500/20 border border-amber-400/30 text-amber-300 text-xs sm:text-sm font-bold tracking-wide shadow-lg shadow-amber-500/10">
-          <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+      <div className="text-center max-w-none lg:max-w-3xl mx-auto mb-8 sm:mb-10">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 via-indigo-500/20 to-pink-500/20 border border-amber-400/30 text-amber-300 text-[10px] sm:text-xs lg:text-sm font-bold tracking-wide shadow-lg shadow-amber-500/10">
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 animate-pulse shrink-0" />
           <span>One Child Profile · One Integrated Ecosystem - Personalised Guidance</span>
         </div>
       </div>
@@ -88,7 +88,7 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             </p>
 
             <div className="p-5 sm:p-6 rounded-2xl bg-indigo-500/10 border border-indigo-500/25">
-              <h2 className="text-base sm:text-lg lg:text-xl font-black text-white leading-snug lg:whitespace-nowrap">
+              <h2 className="text-sm sm:text-base lg:text-xl font-black text-white leading-snug lg:whitespace-nowrap">
                 “How much information does a parent actually have to manage every single day?”
               </h2>
             </div>
@@ -102,7 +102,7 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             </p>
 
             <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-amber-500/15 via-indigo-500/15 to-purple-500/15 border border-amber-400/30">
-              <h2 className="text-base sm:text-lg lg:text-xl font-black text-white tracking-tight leading-snug lg:whitespace-nowrap">
+              <h2 className="text-sm sm:text-base lg:text-xl font-black text-white tracking-tight leading-snug lg:whitespace-nowrap">
                 “There is actually too much information. The information is just scattered everywhere.”
               </h2>
             </div>

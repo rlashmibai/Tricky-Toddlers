@@ -126,8 +126,26 @@ export const FoodNutritionMetricsDisplay: React.FC<FoodNutritionMetricsDisplayPr
           </div>
         </div>
 
-        {/* Section Navigation Filter */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-black/40 p-1.5 rounded-xl border border-white/10 text-xs font-semibold">
+        {/* Section Navigation Filter: Dropdown on Mobile & Tablet (< lg), Buttons on Desktop (>= lg) */}
+        <div className="lg:hidden w-full sm:w-auto min-w-[190px]">
+          <select
+            aria-label="Filter Nutrition Report Sections"
+            value={activeTab}
+            onChange={(e) => {
+              playSound('click');
+              setActiveTab(e.target.value as 'all' | 'score' | 'ingredients' | 'allergens' | 'nutrients');
+            }}
+            className="w-full min-h-[42px] bg-black/50 border border-amber-400/40 rounded-xl px-3.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+          >
+            <option value="all" className="bg-slate-900 text-white">All Sections</option>
+            <option value="score" className="bg-slate-900 text-white">Scorecard</option>
+            <option value="ingredients" className="bg-slate-900 text-white">Ingredients</option>
+            <option value="allergens" className="bg-slate-900 text-white">Allergens</option>
+            <option value="nutrients" className="bg-slate-900 text-white">12 Signals</option>
+          </select>
+        </div>
+
+        <div className="hidden lg:flex flex-wrap items-center gap-1.5 bg-black/40 p-1.5 rounded-xl border border-white/10 text-xs font-semibold">
           <button
             onClick={() => { playSound('click'); setActiveTab('all'); }}
             className={`px-3 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap ${

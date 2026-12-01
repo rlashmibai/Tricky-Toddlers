@@ -1089,11 +1089,11 @@ export const LearningCenter: React.FC = () => {
             <div className="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/35 flex items-center justify-center text-indigo-300 shrink-0">
               <Palette className="w-4 h-4" />
             </div>
-            <div className="text-left">
+            <div className="text-left min-w-0">
               <h2 className="text-sm sm:text-base font-black text-white tracking-tight">
                 Toddler Academy Learning Hub
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-400">
+              <p className="text-[10px] sm:text-[11px] lg:text-xs text-slate-400 leading-snug">
                 Choose from 10 interactive voice-guided modules and daily habit timers
               </p>
             </div>
@@ -1125,8 +1125,27 @@ export const LearningCenter: React.FC = () => {
           </button>
         </div>
 
-        {/* 10 Module Buttons: 5 at Top + 5 at Bottom on Laptop/Tablet (sm:grid-cols-5), 2-Column Large Buttons on Mobile (grid-cols-2) */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3.5">
+        {/* Mobile & Tablet (< lg): Compact Learning Module Dropdown */}
+        <div className="lg:hidden">
+          <label className="block text-[11px] font-black uppercase tracking-wider text-indigo-300 mb-1.5">
+            Select Learning Module ({academyModules.length} Options)
+          </label>
+          <select
+            aria-label="Select Toddler Academy Learning Module"
+            value={activeMode}
+            onChange={(e) => handleModeChange(e.target.value as any)}
+            className="w-full min-h-[44px] bg-[#0b1329] border border-indigo-400/45 rounded-2xl px-4 py-2.5 text-sm font-black text-white focus:outline-none focus:border-indigo-400 cursor-pointer"
+          >
+            {academyModules.map((mod) => (
+              <option key={`opt-mode-${mod.id}`} value={mod.id} className="bg-slate-900 text-white">
+                {mod.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Laptop/Desktop (>= lg): 5 at Top + 5 at Bottom */}
+        <div className="hidden lg:grid lg:grid-cols-5 gap-3.5">
           {academyModules.map((mod) => {
             const Icon = mod.icon;
             const isActive = activeMode === mod.id;
@@ -1192,10 +1211,10 @@ export const LearningCenter: React.FC = () => {
                 <Hash className="w-3.5 h-3.5 text-amber-300" />
                 <span className="text-[11px] font-black uppercase tracking-widest">Little Math Explorer</span>
               </motion.div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
                 ✨ Magic Numbers & Talking Calculator ✨
               </h1>
-              <p className="text-white/60 text-xs sm:text-sm font-medium mt-0.5">
+              <p className="text-white/60 text-[10.5px] sm:text-[11.5px] lg:text-sm font-medium mt-0.5 leading-snug">
                 Tap numbers to hear them spoken aloud, see magic colors glow, and calculate together!
               </p>
             </header>
@@ -1348,10 +1367,10 @@ export const LearningCenter: React.FC = () => {
                 <Star className="w-3.5 h-3.5 text-pink-400 fill-pink-400" />
                 <span className="text-[11px] font-black uppercase tracking-widest">Count-With-Me Academy</span>
               </motion.div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
                 ⭐ Interactive Counting Arena ⭐
               </h1>
-              <p className="text-white/60 text-xs sm:text-sm font-medium mt-0.5">
+              <p className="text-white/60 text-[10.5px] sm:text-[11.5px] lg:text-sm font-medium mt-0.5 leading-snug">
                 Choose any number (1-20) below, pick your favorite objects, and tap them to count together!
               </p>
             </header>
@@ -1362,12 +1381,45 @@ export const LearningCenter: React.FC = () => {
 
               {/* Top Controls Bar: Object Selector Tabs + Quick Status */}
               <div className="w-full flex flex-wrap items-center justify-between gap-3 relative z-10 pb-3 border-b border-white/10">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-pink-300 flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                  <span className="text-xs font-black uppercase tracking-wider text-pink-300 flex items-center gap-1.5 shrink-0">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                     Count Object:
                   </span>
-                  <div className="flex flex-wrap gap-1.5 bg-white/5 p-1.5 rounded-xl border border-white/10 select-none">
+                  {/* Mobile & Tablet (< lg): Dropdown Selector */}
+                  <div className="lg:hidden flex-1 min-w-[180px]">
+                    <select
+                      aria-label="Choose Count Object"
+                      value={selectedObject}
+                      onChange={(e) => {
+                        const val = e.target.value as 'star' | 'chocolate' | 'icecream' | 'cookie' | 'apple' | 'balloon' | 'heart' | 'smile';
+                        const labels: Record<string, string> = {
+                          star: 'Stars',
+                          chocolate: 'Chocolates',
+                          icecream: 'Ice Creams',
+                          cookie: 'Cookies',
+                          apple: 'Apples',
+                          balloon: 'Balloons',
+                          heart: 'Hearts',
+                          smile: 'Smiles',
+                        };
+                        playSound('click');
+                        setSelectedObject(val);
+                        speakIndianEnglish(labels[val] || val);
+                      }}
+                      className="w-full min-h-[40px] bg-[#0b1329] border border-pink-400/40 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-pink-400 cursor-pointer"
+                    >
+                      <option value="star" className="bg-slate-900 text-white">⭐ Stars</option>
+                      <option value="chocolate" className="bg-slate-900 text-white">🍫 Chocolates</option>
+                      <option value="icecream" className="bg-slate-900 text-white">🍦 Ice Creams</option>
+                      <option value="cookie" className="bg-slate-900 text-white">🍪 Cookies</option>
+                      <option value="apple" className="bg-slate-900 text-white">🍎 Apples</option>
+                      <option value="balloon" className="bg-slate-900 text-white">🎈 Balloons</option>
+                      <option value="heart" className="bg-slate-900 text-white">💖 Hearts</option>
+                      <option value="smile" className="bg-slate-900 text-white">😊 Smiles</option>
+                    </select>
+                  </div>
+                  <div className="hidden lg:flex flex-wrap gap-1.5 bg-white/5 p-1.5 rounded-xl border border-white/10 select-none">
                     {(
                       [
                         { id: 'star', label: 'Stars', emoji: '⭐' },
@@ -1571,10 +1623,10 @@ export const LearningCenter: React.FC = () => {
                 <Palette className="w-3.5 h-3.5 text-purple-300" />
                 <span className="text-[11px] font-black uppercase tracking-widest">Magic Color Laboratory</span>
               </motion.div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
                 🎨 Magic Color Mixing Studio
               </h1>
-              <p className="text-white/60 text-xs sm:text-sm font-medium mt-0.5">
+              <p className="text-white/60 text-[10.5px] sm:text-[11.5px] lg:text-sm font-medium mt-0.5 leading-snug">
                 Tap any two colors on the right to mix them like magic in the beaker!
               </p>
             </header>
@@ -2033,16 +2085,16 @@ export const LearningCenter: React.FC = () => {
                 <BookOpen className="w-3.5 h-3.5 text-cyan-300" />
                 <span className="text-[11px] font-black uppercase tracking-widest">100 Essential First Words</span>
               </motion.div>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight uppercase">
+              <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight uppercase">
                 My First Words Palace
               </h1>
-              <p className="text-white/60 text-xs sm:text-sm font-medium mt-0.5 max-w-xl mx-auto">
+              <p className="text-white/60 text-[10.5px] sm:text-[11.5px] lg:text-sm font-medium mt-0.5 max-w-none lg:max-w-xl mx-auto leading-snug">
                 100 essential toddler first words: Family, Food, Nature, Animals, Daily Items & Actions
               </p>
             </header>
 
-            {/* Category Filter: Dropdown on Mobile (< 768px), Buttons on Laptop/Desktop (>= 768px) */}
-            <div className="w-full max-w-sm md:hidden mb-4">
+            {/* Category Filter: Dropdown on Mobile & Tablet (< lg), Buttons on Laptop/Desktop (>= lg) */}
+            <div className="w-full max-w-sm lg:hidden mb-4">
               <select
                 aria-label="Filter First Words Category"
                 value={activeWordCategory}
@@ -2050,19 +2102,19 @@ export const LearningCenter: React.FC = () => {
                   playSound('click');
                   setActiveWordCategory(e.target.value);
                 }}
-                className="w-full bg-slate-900/90 border border-cyan-400/40 rounded-xl px-3.5 py-2 text-xs font-black text-white focus:outline-none focus:border-cyan-400"
+                className="w-full min-h-[44px] bg-slate-900/90 border border-cyan-400/40 rounded-xl px-3.5 py-2 text-xs font-black text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
               >
-                <option value="all">🌟 All 100 Words ({FIRST_WORDS.length})</option>
-                <option value="family">👨‍👩‍👧 Family (9)</option>
-                <option value="food">🍎 Food & Drink (17)</option>
-                <option value="nature">🌿 Nature & Sky (8)</option>
-                <option value="animals">🐘 Animals (18)</option>
-                <option value="home">🏠 Daily Items (36)</option>
-                <option value="actions">🏃 Actions (12)</option>
+                <option value="all" className="bg-slate-900 text-white">🌟 All 100 Words ({FIRST_WORDS.length})</option>
+                <option value="family" className="bg-slate-900 text-white">👨‍👩‍👧 Family (9)</option>
+                <option value="food" className="bg-slate-900 text-white">🍎 Food & Drink (17)</option>
+                <option value="nature" className="bg-slate-900 text-white">🌿 Nature & Sky (8)</option>
+                <option value="animals" className="bg-slate-900 text-white">🐘 Animals (18)</option>
+                <option value="home" className="bg-slate-900 text-white">🏠 Daily Items (36)</option>
+                <option value="actions" className="bg-slate-900 text-white">🏃 Actions (12)</option>
               </select>
             </div>
 
-            <div className="hidden md:flex flex-wrap items-center justify-center gap-2 mb-5 select-none max-w-4xl">
+            <div className="hidden lg:flex flex-wrap items-center justify-center gap-2 mb-5 select-none max-w-4xl">
               {[
                 { id: 'all', label: `All 100 Words (${FIRST_WORDS.length})`, icon: '🌟' },
                 { id: 'family', label: 'Family (9)', icon: '👨‍👩‍👧' },
@@ -2249,7 +2301,7 @@ export const LearningCenter: React.FC = () => {
                 <Keyboard className="w-3.5 h-3.5" />
                 <span className="text-[11px] font-black uppercase tracking-widest">Sentence Discovery Studio</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase">
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight uppercase">
                 ✨ Word & Sentence Builder ✨
               </h1>
             </header>

@@ -1110,11 +1110,11 @@ export const VaccineTracker: React.FC = () => {
               )}
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-[1.1]">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.1]">
               Pediatric <span className="bg-gradient-to-r from-blue-300 via-cyan-300 to-teal-300 bg-clip-text text-transparent">Vaccine Tracker</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm lg:text-base text-slate-300 leading-relaxed">
               Track your child's complete immunization journey from birth to 12+ years. Mark administered doses, record clinic dates, view pediatric rationale, and keep your toddler fully protected.
             </p>
 
@@ -1230,8 +1230,8 @@ export const VaccineTracker: React.FC = () => {
           </div>
         </div>
 
-        {/* Age Group Quick Filter Bar: Dropdown on Mobile (< 768px), Buttons on Laptop/Desktop (>= 768px) */}
-        <div className="md:hidden flex items-center gap-2 bg-white/[0.03] p-2.5 rounded-2xl border border-white/10">
+        {/* Age Group Quick Filter Bar: Dropdown on Mobile & Tablet (< lg), Buttons on Laptop/Desktop (>= lg) */}
+        <div className="lg:hidden flex items-center gap-2 bg-white/[0.03] p-2.5 rounded-2xl border border-white/10">
           <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px] shrink-0 pl-1">
             Age Stage:
           </span>
@@ -1242,18 +1242,18 @@ export const VaccineTracker: React.FC = () => {
               playSound('click');
               setActiveAgeFilter(e.target.value);
             }}
-            className="flex-1 min-w-0 bg-[#09111e] border border-cyan-400/30 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+            className="flex-1 min-w-0 min-h-[42px] bg-[#09111e] border border-cyan-400/30 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
           >
-            <option value="All">All Ages (Birth - 12y)</option>
-            <option value="birth">At Birth</option>
-            <option value="infant">Infancy (6w - 7m)</option>
-            <option value="toddler">Toddler (9m - 24m)</option>
-            <option value="preschool">Preschool (4 - 6y)</option>
-            <option value="school">School Age (9 - 14y)</option>
+            <option value="All" className="bg-slate-900 text-white">All Ages (Birth - 12y)</option>
+            <option value="birth" className="bg-slate-900 text-white">At Birth</option>
+            <option value="infant" className="bg-slate-900 text-white">Infancy (6w - 7m)</option>
+            <option value="toddler" className="bg-slate-900 text-white">Toddler (9m - 24m)</option>
+            <option value="preschool" className="bg-slate-900 text-white">Preschool (4 - 6y)</option>
+            <option value="school" className="bg-slate-900 text-white">School Age (9 - 14y)</option>
           </select>
         </div>
 
-        <div className="hidden md:flex flex-wrap items-center gap-2 text-xs">
+        <div className="hidden lg:flex flex-wrap items-center gap-2 text-xs">
           <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px] shrink-0 pl-1">
             Age Stage:
           </span>

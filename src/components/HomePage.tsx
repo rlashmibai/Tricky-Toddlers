@@ -227,19 +227,19 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-cyan-500/15 blur-[120px] rounded-full pointer-events-none" />
 
         <div className="relative z-10 w-full text-center space-y-4 sm:space-y-5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs sm:text-sm font-bold tracking-wide shadow-inner text-balance">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] sm:text-xs lg:text-sm font-bold tracking-wide shadow-inner text-balance">
             <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>The One Stop Solution to All Your Parenting Needs</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight py-0.5 text-balance">
+          <h1 className="text-xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight py-0.5 text-balance">
             <span className="block sm:inline">Parenting Little Ones </span>
             <span className="bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 bg-clip-text text-transparent inline-block px-2 pt-0.5 pb-0.5">
               Just Got Easier
             </span>
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-300 w-full max-w-4xl mx-auto px-1 sm:px-2 font-normal leading-relaxed text-balance">
+          <p className="text-xs sm:text-sm lg:text-base text-slate-300 w-full max-w-4xl mx-auto px-1 sm:px-2 font-normal leading-relaxed text-balance">
             The all-in-one parenting co-pilot that decodes nutrition, crafts personalized AI recipes, provides certified parenting guidance, and puts trusted pediatric doctors just a tap away - all integrated in one ecosystem.
           </p>
 
@@ -601,10 +601,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                   >
                     <Icon className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${item.iconColor}`} />
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-white truncate">
+                      <div className="text-xs sm:text-sm font-bold text-white leading-tight break-words sm:truncate">
                         {item.name}
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
+                      <div className="text-[10.5px] sm:text-[11px] text-slate-400 leading-tight break-words sm:truncate mt-0.5">
                         {item.hint}
                       </div>
                     </div>

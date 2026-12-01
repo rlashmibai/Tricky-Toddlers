@@ -1565,13 +1565,13 @@ export const MilestoneTracker: React.FC = () => {
     <div className="w-full text-white font-sans max-w-6xl mx-auto py-2 sm:py-4">
       {/* Header */}
       <header className="text-center mb-5 sm:mb-6">
-        <p className="text-xs font-medium text-white/55 tracking-wide mb-1.5">
+        <p className="text-[10.5px] sm:text-xs font-medium text-white/55 tracking-wide mb-1.5">
           Indian IAP &amp; FSSAI Standards <span aria-hidden="true">·</span> Personalized for {childName}
         </p>
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-1.5 tracking-tight [text-wrap:balance]">
+        <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-1.5 tracking-tight [text-wrap:balance]">
           {lt('heroTitle')}
         </h1>
-        <p className="text-white/60 text-xs sm:text-sm max-w-2xl mx-auto px-2 leading-relaxed">
+        <p className="text-white/60 text-[11px] sm:text-xs lg:text-sm max-w-none lg:max-w-2xl mx-auto px-2 leading-snug lg:leading-relaxed">
           {lt('heroDesc')}
         </p>
       </header>
@@ -1683,7 +1683,39 @@ export const MilestoneTracker: React.FC = () => {
 
       {/* Age Stage Filter Bar + Summary */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-1 p-1 bg-white/[0.04] border border-white/10 rounded-xl overflow-x-auto no-scrollbar">
+        {/* Mobile & Tablet (< lg): Age Filter Dropdown */}
+        <div className="lg:hidden flex items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-white/60 shrink-0">
+            Age Stage:
+          </span>
+          <select
+            aria-label="Filter Milestones by Age Stage"
+            value={ageFilter}
+            onChange={(e) => {
+              playSound('pop');
+              setAgeFilter(e.target.value as any);
+            }}
+            className="flex-1 min-w-0 min-h-[42px] bg-[#0b1329] border border-cyan-400/40 rounded-xl px-3.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
+          >
+            {[
+              { id: 'all', label: 'All Ages (0–18 Yrs)' },
+              { id: '0-6', label: '0–6 M' },
+              { id: '6-12', label: '6–12 M' },
+              { id: '12-24', label: '1–2 Yrs' },
+              { id: '24-36', label: '2–3 Yrs' },
+              { id: '36-48', label: '3–4 Yrs' },
+              { id: '60-120', label: '5–10 Yrs' },
+              { id: '120-180', label: '10–15 Yrs' },
+              { id: '180-216', label: '15–18 Yrs' },
+            ].map((tab) => (
+              <option key={tab.id} value={tab.id} className="bg-slate-900 text-white">
+                {tab.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="hidden lg:flex items-center gap-1 p-1 bg-white/[0.04] border border-white/10 rounded-xl overflow-x-auto no-scrollbar">
           {[
             { id: 'all', label: 'All Ages (0–18 Yrs)' },
             { id: '0-6', label: '0–6 M' },

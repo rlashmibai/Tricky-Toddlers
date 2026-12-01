@@ -2062,17 +2062,17 @@ export const ExpertPediatricianSection: React.FC = () => {
         <div className="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-indigo-500/10 blur-[90px]" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-emerald-500/10 blur-[90px]" />
 
-        <div className="relative z-10 text-center space-y-2.5 overflow-x-auto no-scrollbar">
-          <div className="inline-flex items-center justify-center gap-2 text-indigo-300 text-[11px] sm:text-xs font-bold tracking-wider uppercase whitespace-nowrap">
+        <div className="relative z-10 text-center space-y-2">
+          <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 text-indigo-300 text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wider uppercase">
             <Stethoscope className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             <span>Verified Pediatric Clinical Suite</span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-snug whitespace-nowrap">
+          <h1 className="text-base sm:text-xl md:text-2xl lg:text-3xl font-black text-white tracking-tight leading-snug lg:whitespace-nowrap">
             {gt('sectionTitle')}
           </h1>
 
-          <p className="text-xs sm:text-sm text-slate-300 leading-normal whitespace-nowrap">
+          <p className="text-[10.5px] sm:text-xs lg:text-sm text-slate-300 leading-snug lg:leading-normal lg:whitespace-nowrap">
             {gt('sectionSubtitle')}
           </p>
         </div>
@@ -2500,8 +2500,31 @@ export const ExpertPediatricianSection: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Quick Facility Type Filter Bar */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  {/* Quick Facility Type Filter: Mobile & Tablet Dropdown (< lg) */}
+                  <div className="lg:hidden flex items-center gap-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400 shrink-0">
+                      Facility:
+                    </span>
+                    <select
+                      aria-label="Filter facilities by type"
+                      value={activeFacilityChip}
+                      disabled={loadingGoogleHospitals}
+                      onChange={(e) => {
+                        const chosen = FACILITY_TYPE_CHIPS.find((c) => c.id === e.target.value);
+                        if (chosen) handleFacilityChipClick(chosen);
+                      }}
+                      className="flex-1 min-w-0 min-h-[42px] bg-[#0b1329] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-indigo-400 cursor-pointer disabled:opacity-60"
+                    >
+                      {FACILITY_TYPE_CHIPS.map((chip) => (
+                        <option key={chip.id} value={chip.id} className="bg-slate-900 text-white">
+                          {chip.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Quick Facility Type Filter Bar: Desktop (>= lg) */}
+                  <div className="hidden lg:flex lg:flex-wrap items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">
                       Facility Type:
                     </span>

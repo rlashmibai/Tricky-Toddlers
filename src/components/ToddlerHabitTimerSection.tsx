@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Clock,
   Play,
   Pause,
   RotateCcw,
@@ -265,16 +264,10 @@ export const ToddlerHabitTimerSection: React.FC = () => {
     >
       {/* Header */}
       <header className="text-center space-y-1">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-400/15 border border-emerald-400/30 text-emerald-300">
-          <Clock className="w-3.5 h-3.5 text-emerald-300" />
-          <span className="text-[11px] font-black uppercase tracking-widest">
-            Daily Habit Stopwatch &amp; Auto-Stop Timers
-          </span>
-        </div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+        <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
           ⏱️ Toddler Routine &amp; Habit Timers
         </h1>
-        <p className="text-white/65 text-xs sm:text-sm font-medium max-w-2xl mx-auto">
+        <p className="text-white/65 text-[10px] sm:text-[11px] md:text-[11px] lg:text-sm font-medium max-w-none lg:max-w-2xl mx-auto leading-snug lg:leading-normal">
           Select an activity below and tap Start. The timer counts down automatically and stops with a cheerful voice alert when time is up!
         </p>
       </header>
@@ -324,7 +317,7 @@ export const ToddlerHabitTimerSection: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm sm:text-base font-black text-white truncate">
+                          <span className="text-xs sm:text-base font-black text-white leading-snug sm:truncate">
                             {item.name}
                           </span>
                           {doneCount > 0 && (

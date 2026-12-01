@@ -549,7 +549,7 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
                           referrerPolicy="no-referrer"
                         />
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-xs font-bold text-white truncate">{product.name}</h4>
+                          <h4 className="text-xs font-bold text-white leading-snug sm:truncate">{product.name}</h4>
                           <div className="text-xs font-black text-cheerful-yellow mt-0.5">
                             ₹{product.price.toLocaleString('en-IN')}.00 <span className="text-[9px] text-emerald-400 font-bold">(Incl. GST)</span>
                           </div>
@@ -732,7 +732,7 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
                         referrerPolicy="no-referrer"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold text-white truncate">{item.name}</div>
+                        <div className="text-xs font-bold text-white leading-snug sm:truncate">{item.name}</div>
                         <div className="flex items-center gap-1 text-[10px] text-cheerful-yellow">
                           <Star className="w-3 h-3 fill-cheerful-yellow" />
                           <span>{item.rating} ({item.reviewsCount})</span>
@@ -988,8 +988,8 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
           <span className="text-[11px] text-white/60 font-medium">Showing {filteredProducts.length} items</span>
         </div>
 
-        {/* Mobile Only (< 768px): Compact Age Group Dropdown */}
-        <div className="md:hidden">
+        {/* Mobile & Tablet (< lg): Compact Age Group Dropdown */}
+        <div className="lg:hidden">
           <select
             aria-label="Select Baby Age Group"
             value={selectedAge}
@@ -997,18 +997,18 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
               playSound('click');
               setSelectedAge(e.target.value);
             }}
-            className="w-full bg-slate-900/90 border border-emerald-400/40 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-white focus:outline-none focus:border-emerald-400"
+            className="w-full min-h-[44px] bg-slate-900/90 border border-emerald-400/40 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-white focus:outline-none focus:border-emerald-400 cursor-pointer"
           >
             {AGE_FILTERS.map((age) => (
-              <option key={age.id} value={age.id}>
+              <option key={age.id} value={age.id} className="bg-slate-900 text-white">
                 {age.label}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Laptop/Desktop (>= 768px): 6-Column Age Filter Buttons Untouched */}
-        <div className="hidden md:grid md:grid-cols-6 gap-2">
+        {/* Laptop/Desktop (>= lg): 6-Column Age Filter Buttons Untouched */}
+        <div className="hidden lg:grid lg:grid-cols-6 gap-2">
           {AGE_FILTERS.map((age) => {
             const isSelected = selectedAge === age.id;
             return (
@@ -1033,8 +1033,8 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
 
       {/* Search, Category & Sort Filter Bar */}
       <div className="mb-8 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-slate-900/70 p-4 rounded-2xl border border-white/10 shadow-lg">
-        {/* Mobile Only (< 768px): Compact Category Dropdown */}
-        <div className="md:hidden flex items-center gap-2">
+        {/* Mobile & Tablet (< lg): Compact Category Dropdown */}
+        <div className="lg:hidden flex items-center gap-2">
           <span className="text-[11px] font-black uppercase tracking-wider text-cheerful-yellow shrink-0">
             Category:
           </span>
@@ -1045,18 +1045,18 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
               playSound('click');
               setSelectedCategory(e.target.value);
             }}
-            className="flex-1 min-w-0 bg-slate-800/95 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-cheerful-yellow"
+            className="flex-1 min-w-0 min-h-[44px] bg-slate-800/95 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-cheerful-yellow cursor-pointer"
           >
             {CATEGORIES.map((category) => (
-              <option key={category} value={category}>
+              <option key={category} value={category} className="bg-slate-900 text-white">
                 {category}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Laptop/Desktop (>= 768px): Category Buttons Untouched */}
-        <div className="hidden md:flex flex-wrap items-center gap-1.5">
+        {/* Laptop/Desktop (>= lg): Category Buttons Untouched */}
+        <div className="hidden lg:flex flex-wrap items-center gap-1.5">
           {CATEGORIES.map((category) => {
             const isSelected = selectedCategory === category;
             return (

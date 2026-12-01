@@ -219,10 +219,10 @@ export const RoutineTracker: React.FC = () => {
               Pediatric Routine Coach · Personalized for {childName}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white mb-1.5 tracking-tight uppercase">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white mb-1.5 tracking-tight uppercase">
             Routine Coach
           </h1>
-          <p className="text-white/75 text-xs sm:text-sm md:text-[14px] w-full max-w-4xl mx-auto leading-relaxed px-2">
+          <p className="text-white/75 text-[11px] sm:text-xs lg:text-[14px] w-full max-w-none lg:max-w-4xl mx-auto leading-snug lg:leading-relaxed px-2">
             Configure optimal day-to-day schedules optimized for infant age-brackets. Built to follow IAP, FSSAI & ICMR benchmarks for active wake windows, safe sleep, and early supplementary sensory inputs.
           </p>
         </div>
@@ -246,7 +246,28 @@ export const RoutineTracker: React.FC = () => {
         <div className="text-xs font-black uppercase tracking-wider text-white/40 mb-2 px-3 text-left">
           Select Child Age Bracket
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+        {/* Mobile & Tablet (< lg): Age Bracket Dropdown */}
+        <div className="lg:hidden px-1 pb-1">
+          <select
+            aria-label="Select Child Age Bracket"
+            value={selectedAgeGroup}
+            onChange={(e) => {
+              playSound('click');
+              setSelectedAgeGroup(e.target.value);
+              setShowCelebration(false);
+            }}
+            className="w-full min-h-[44px] bg-[#0b1329] border border-cheerful-blue/40 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-black uppercase text-white focus:outline-none focus:border-cheerful-blue cursor-pointer"
+          >
+            {AGE_GROUPS.map((g) => (
+              <option key={g.id} value={g.id} className="bg-slate-900 text-white">
+                {g.emoji} {g.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Desktop (>= lg): Age Bracket Grid */}
+        <div className="hidden lg:grid lg:grid-cols-6 gap-2">
           {AGE_GROUPS.map((g) => {
             const isActive = selectedAgeGroup === g.id;
             return (
@@ -276,13 +297,34 @@ export const RoutineTracker: React.FC = () => {
       <div className="bg-slate-900/60 border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-2xl relative overflow-hidden mb-8">
         
         {/* Toggle time-of-day selector */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-white/5 mb-8">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-6 pb-6 border-b border-white/5 mb-8">
           
-          {/* Time Tabs: Morning, Afternoon, Bedtime, and All next to them */}
-          <div className="flex flex-wrap bg-black/30 p-1.5 rounded-2xl border border-white/5 w-full md:w-auto gap-1">
+          {/* Mobile & Tablet (< lg): Time-of-Day Dropdown */}
+          <div className="lg:hidden w-full">
+            <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block mb-1.5 px-1">
+              Routine Time Filter
+            </label>
+            <select
+              aria-label="Select Routine Time of Day"
+              value={selectedTimeType}
+              onChange={(e) => {
+                playSound('click');
+                setSelectedTimeType(e.target.value as 'morning' | 'evening' | 'bedtime' | 'all');
+              }}
+              className="w-full min-h-[44px] bg-[#0b1329] border border-white/15 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-black uppercase text-white focus:outline-none focus:border-cheerful-blue cursor-pointer"
+            >
+              <option value="morning" className="bg-slate-900 text-white">☀️ Morning</option>
+              <option value="evening" className="bg-slate-900 text-white">🌤️ Afternoon</option>
+              <option value="bedtime" className="bg-slate-900 text-white">🌙 Bedtime</option>
+              <option value="all" className="bg-slate-900 text-white">🌟 All Routines</option>
+            </select>
+          </div>
+
+          {/* Desktop (>= lg): Time Tabs */}
+          <div className="hidden lg:flex bg-black/30 p-1.5 rounded-2xl border border-white/5 w-auto gap-1">
             <button
               onClick={() => { playSound('click'); setSelectedTimeType('morning'); }}
-              className={`flex-1 md:flex-none px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 selectedTimeType === 'morning'
                   ? 'bg-cheerful-yellow text-slate-950 shadow-lg font-black'
                   : 'text-white/40 hover:text-white/60'
@@ -293,7 +335,7 @@ export const RoutineTracker: React.FC = () => {
             </button>
             <button
               onClick={() => { playSound('click'); setSelectedTimeType('evening'); }}
-              className={`flex-1 md:flex-none px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 selectedTimeType === 'evening'
                   ? 'bg-orange-500 text-white shadow-lg font-black'
                   : 'text-white/40 hover:text-white/60'
@@ -304,7 +346,7 @@ export const RoutineTracker: React.FC = () => {
             </button>
             <button
               onClick={() => { playSound('click'); setSelectedTimeType('bedtime'); }}
-              className={`flex-1 md:flex-none px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 selectedTimeType === 'bedtime'
                   ? 'bg-indigo-600 text-white shadow-lg font-black'
                   : 'text-white/40 hover:text-white/60'
@@ -315,7 +357,7 @@ export const RoutineTracker: React.FC = () => {
             </button>
             <button
               onClick={() => { playSound('click'); setSelectedTimeType('all'); }}
-              className={`flex-1 md:flex-none px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 selectedTimeType === 'all'
                   ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg font-black'
                   : 'text-white/40 hover:text-white/60'

@@ -799,7 +799,7 @@ export const SampleFoodsPage: React.FC = () => {
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs sm:text-sm font-black text-white truncate">{item.name}</span>
+                              <span className="text-xs sm:text-sm font-black text-white leading-snug sm:truncate">{item.name}</span>
                               {item.brandName && (
                                 <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold border border-emerald-500/25">
                                   {item.brandName}
@@ -969,7 +969,7 @@ export const SampleFoodsPage: React.FC = () => {
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-black text-white truncate">{item.name}</span>
+                              <span className="text-xs font-black text-white leading-snug sm:truncate">{item.name}</span>
                               {item.brandName && (
                                 <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">
                                   {item.brandName}

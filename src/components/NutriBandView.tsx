@@ -277,9 +277,9 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
             </span>
           </h1>
 
-          {/* In-Page Navigation: Dropdown on Mobile (< 768px), Buttons on Laptop/Desktop (>= 768px) */}
+          {/* In-Page Navigation: Dropdown on Mobile & Tablet (< lg), Buttons on Laptop/Desktop (>= lg) */}
           <div className="w-full py-2">
-            <div className="md:hidden max-w-xs mx-auto flex items-center gap-2 bg-slate-900/90 p-2 rounded-2xl border border-cyan-500/30">
+            <div className="lg:hidden max-w-sm mx-auto flex items-center gap-2 bg-slate-900/90 p-2 rounded-2xl border border-cyan-500/30">
               <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300 pl-1 shrink-0">
                 Jump To:
               </span>
@@ -293,17 +293,17 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
                   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   e.target.value = '';
                 }}
-                className="flex-1 min-w-0 bg-slate-800/95 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                className="flex-1 min-w-0 min-h-[40px] bg-slate-800/95 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
               >
-                <option value="" disabled>Select Section...</option>
-                <option value="how-it-works">✨ How it Works</option>
-                <option value="six-signals">📡 Six Signals</option>
-                <option value="product-comparison">🛡️ Why Nutriband</option>
-                <option value="integrated-ecosystem">🔗 Nutriband Ecosystem</option>
+                <option value="" disabled className="bg-slate-900 text-slate-400">Select Section...</option>
+                <option value="how-it-works" className="bg-slate-900 text-white">✨ How it Works</option>
+                <option value="six-signals" className="bg-slate-900 text-white">📡 Six Signals</option>
+                <option value="product-comparison" className="bg-slate-900 text-white">🛡️ Why Nutriband</option>
+                <option value="integrated-ecosystem" className="bg-slate-900 text-white">🔗 Nutriband Ecosystem</option>
               </select>
             </div>
 
-            <div className="hidden md:flex md:flex-wrap items-center justify-center gap-2.5 mx-auto px-2">
+            <div className="hidden lg:flex lg:flex-wrap items-center justify-center gap-2.5 mx-auto px-2">
               <a 
                 href="#how-it-works" 
                 onClick={(e) => {
@@ -378,16 +378,16 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
 
         {/* Section Header */}
         <div className="text-center space-y-3 max-w-6xl mx-auto relative z-10 px-2 sm:px-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-300 text-xs font-black uppercase tracking-wider shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wider shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
             <span>One Single Device · Three Ways to Wear</span>
           </div>
           <div className="w-full py-1">
-            <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight text-balance">
+            <h2 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight text-balance">
               How to Wear NutriBand Across Every Childhood Stage
             </h2>
           </div>
-          <p className="text-cyan-100/80 text-sm sm:text-base md:text-lg max-w-3xl mx-auto leading-relaxed">
+          <p className="text-cyan-100/80 text-xs sm:text-sm md:text-base lg:text-lg max-w-none lg:max-w-3xl mx-auto leading-snug lg:leading-relaxed">
             The same white pebble-shaped sensor pod docks seamlessly into 3 included wearing modes as your child grows from infant to big kid.
           </p>
         </div>

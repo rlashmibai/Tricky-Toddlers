@@ -469,12 +469,12 @@ export const FaqPage: React.FC = () => {
 
         <div className="relative z-10 space-y-5">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-indigo-300 text-xs font-black uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-indigo-300 text-[10px] sm:text-xs font-black uppercase tracking-wider">
               <HelpCircle className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
               <span>Complete Knowledge Base · {ALL_FAQ_ITEMS.length} Questions Across {FAQ_CATEGORIES.length - 1} Categories</span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+            <h1 className="text-xl sm:text-3xl lg:text-5xl font-black text-white tracking-tight">
               Frequently Asked Questions
             </h1>
             <div className="mt-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-semibold">
@@ -484,8 +484,8 @@ export const FaqPage: React.FC = () => {
 
           {/* Quick Category Filter Bar */}
           <div className="space-y-4 pt-1">
-            {/* Category Selector: Dropdown on Mobile (< 768px), Pills on Desktop (>= 768px) */}
-            <div className="md:hidden">
+            {/* Category Selector: Dropdown on Mobile & Tablet (< lg), Buttons on Laptop/Desktop (>= lg) */}
+            <div className="lg:hidden">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Filter by Category
               </label>
@@ -496,7 +496,7 @@ export const FaqPage: React.FC = () => {
                   setSelectedCategory(e.target.value as FaqCategoryMeta['id']);
                 }}
                 aria-label="Select FAQ Category"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1329] border border-indigo-400/40 text-xs font-bold text-white focus:outline-none focus:border-indigo-400"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0b1329] border border-indigo-400/40 text-xs font-bold text-white focus:outline-none focus:border-indigo-400 cursor-pointer"
               >
                 {FAQ_CATEGORIES.map((cat) => {
                   const count =
@@ -504,7 +504,7 @@ export const FaqPage: React.FC = () => {
                       ? ALL_FAQ_ITEMS.length
                       : ALL_FAQ_ITEMS.filter((i) => i.category === cat.id).length;
                   return (
-                    <option key={cat.id} value={cat.id}>
+                    <option key={cat.id} value={cat.id} className="bg-slate-900 text-white">
                       {cat.label} ({count})
                     </option>
                   );
@@ -512,7 +512,7 @@ export const FaqPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="hidden md:flex flex-wrap items-center gap-2">
+            <div className="hidden lg:flex flex-wrap items-center gap-2">
               {FAQ_CATEGORIES.map((cat) => {
                 const Icon = cat.icon;
                 const isActive = selectedCategory === cat.id;
