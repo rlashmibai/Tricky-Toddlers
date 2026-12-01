@@ -343,18 +343,30 @@ export const CloudTTSButton: React.FC<CloudTTSButtonProps> = ({
         }
       }
     } catch {
-      // Fallback to browser SpeechSynthesis below
+      setIsPlaying(false);
     }
 
     setIsLoadingAudio(false);
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.lang = SPEECH_LANG_MAP[language] || 'en-IN';
-      utterance.onend = () => setIsPlaying(false);
-      utterance.onerror = () => setIsPlaying(false);
-      setIsPlaying(true);
-      window.speechSynthesis.speak(utterance);
+      const synth = window.speechSynthesis;
+      const wasBusy = synth.speaking || synth.pending;
+      if (wasBusy) synth.cancel();
+      if (synth.paused) synth.resume();
+
+      const speakNow = () => {
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.lang = SPEECH_LANG_MAP[language] || 'en-IN';
+        utterance.onend = () => setIsPlaying(false);
+        utterance.onerror = () => setIsPlaying(false);
+        setIsPlaying(true);
+        synth.speak(utterance);
+      };
+
+      if (wasBusy) {
+        window.setTimeout(speakNow, 55);
+      } else {
+        speakNow();
+      }
     }
   };
 

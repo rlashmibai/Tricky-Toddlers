@@ -568,6 +568,7 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
     setIsTestingVoice(true);
     const sampleScript = "Hello! Welcome to Toddler TV. I am speaking in normal, clear Indian English with natural pronunciation so it is very easy for children and parents to understand.";
     speakIndianEnglish(sampleScript, {
+      force: true,
       onEnd: () => setIsTestingVoice(false),
       onError: () => setIsTestingVoice(false),
       pitch: 1.0,
@@ -586,6 +587,7 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
     const cleanTakeaways = video.keyTakeaways.join('. ');
     const speechScript = `${video.title}. Pediatric guide by ${video.expertName}. ${video.description}. Key expert takeaways: ${cleanTakeaways}.`;
     speakIndianEnglish(speechScript, {
+      force: true,
       onEnd: () => setIsSpeakingVideo(false),
       onError: () => setIsSpeakingVideo(false),
       pitch: 1.0,
@@ -603,6 +605,7 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
     setSpeakingCardId(video.id);
     const textToSpeak = `${video.title}. By ${video.expertName}. ${video.description}`;
     speakIndianEnglish(textToSpeak, {
+      force: true,
       onEnd: () => setSpeakingCardId(null),
       onError: () => setSpeakingCardId(null),
       pitch: 1.0,

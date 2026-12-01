@@ -706,6 +706,8 @@ export const LearningCenter: React.FC = () => {
 
   // Voice toggle state (persisted across sessions)
   const [isMuted, setIsMuted] = useState<boolean>(() => isVoiceMuted());
+  const [isSpeakingMath, setIsSpeakingMath] = useState<boolean>(false);
+  const [voiceOffNotice, setVoiceOffNotice] = useState<boolean>(false);
 
   useEffect(() => {
     const handleVoiceToggle = (e: any) => {
@@ -719,10 +721,9 @@ export const LearningCenter: React.FC = () => {
     playSound('pop');
     const next = toggleVoiceMute();
     setIsMuted(next);
+    setVoiceOffNotice(false);
     if (!next) {
-      setTimeout(() => {
-        speakIndianEnglish('Voice enabled! Ready to learn together.');
-      }, 100);
+      speakIndianEnglish('Voice is on! Ready to learn together.', { force: true });
     }
   };
 
@@ -1108,18 +1109,18 @@ export const LearningCenter: React.FC = () => {
               isMuted
                 ? 'bg-rose-950/80 hover:bg-rose-900/80 text-rose-300 border border-rose-500/60 hover:border-rose-400'
                 : 'bg-emerald-950/80 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/60 hover:border-emerald-400'
-            }`}
-            title={isMuted ? 'Voice is Muted - Click to turn voice ON' : 'Voice is Active - Click to turn voice OFF'}
+            } ${voiceOffNotice && isMuted ? 'ring-2 ring-amber-400 animate-pulse' : ''}`}
+            title={isMuted ? 'Voice is OFF - Click to turn voice ON' : 'Voice is ON - Click to turn voice OFF'}
           >
             {isMuted ? (
               <>
                 <VolumeX className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>Voice On</span>
+                <span>Voice: OFF</span>
               </>
             ) : (
               <>
                 <Volume2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Voice Off</span>
+                <span>Voice: ON</span>
               </>
             )}
           </button>
@@ -1232,15 +1233,41 @@ export const LearningCenter: React.FC = () => {
                       Math Screen
                     </span>
                     <button
+                      type="button"
                       onClick={() => {
                         playSound('glass');
-                        speakIndianEnglish(calcDisplay);
+                        if (isMuted) {
+                          setVoiceOffNotice(true);
+                          setTimeout(() => setVoiceOffNotice(false), 2500);
+                          return;
+                        }
+                        const textToSpeak = calcDisplay === '0' ? 'Zero' : calcDisplay;
+                        setIsSpeakingMath(true);
+                        speakIndianEnglish(textToSpeak, {
+                          onEnd: () => setIsSpeakingMath(false),
+                          onError: () => setIsSpeakingMath(false),
+                        });
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all text-[11px] cursor-pointer"
-                      title="Speak number"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-white transition-all text-[11px] font-bold cursor-pointer ${
+                        isMuted
+                          ? 'bg-rose-500/15 border-rose-400/40 text-rose-200 hover:bg-rose-500/25'
+                          : isSpeakingMath
+                          ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200 animate-pulse'
+                          : 'bg-white/10 hover:bg-white/20 border-white/15'
+                      }`}
+                      title={isMuted ? 'Voice is OFF — Tap Voice: ON at top to enable speaking' : 'Speak displayed number'}
                     >
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>Speak</span>
+                      {isMuted ? (
+                        <>
+                          <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                          <span>Muted</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5 text-emerald-300" />
+                          <span>{isSpeakingMath ? 'Speaking...' : 'Speak'}</span>
+                        </>
+                      )}
                     </button>
                   </div>
 
@@ -1745,14 +1772,24 @@ export const LearningCenter: React.FC = () => {
                   </p>
                   {mixResult && (
                     <button
+                      type="button"
                       onClick={() => {
                         playSound('glass');
+                        if (isMuted) {
+                          setVoiceOffNotice(true);
+                          setTimeout(() => setVoiceOffNotice(false), 2500);
+                          return;
+                        }
                         speakIndianEnglish(`${mix1?.name} plus ${mix2?.name} makes ${mixResult}!`);
                       }}
-                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 hover:bg-white/20 text-emerald-300 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                      className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        isMuted
+                          ? 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                          : 'bg-white/10 hover:bg-white/20 text-emerald-300'
+                      }`}
                     >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>Hear Pronunciation</span>
+                      {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                      <span>{isMuted ? 'Voice Muted' : 'Hear Pronunciation'}</span>
                     </button>
                   )}
                 </div>
@@ -2199,14 +2236,24 @@ export const LearningCenter: React.FC = () => {
 
                   <div className="flex flex-wrap justify-center gap-3 relative z-10">
                     <button
+                      type="button"
                       onClick={() => {
                         playSound('glass');
+                        if (isMuted) {
+                          setVoiceOffNotice(true);
+                          setTimeout(() => setVoiceOffNotice(false), 2500);
+                          return;
+                        }
                         speakIndianEnglish(localizedCurrentWord);
                       }}
-                      className="px-5 py-2.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 font-black rounded-xl uppercase text-xs tracking-wider flex items-center justify-center gap-2 hover:scale-105 active:scale-95 transition-all cursor-pointer shadow-lg"
+                      className={`px-5 py-2.5 font-black rounded-xl uppercase text-xs tracking-wider flex items-center justify-center gap-2 hover:scale-105 active:scale-95 transition-all cursor-pointer shadow-lg border ${
+                        isMuted
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                      }`}
                     >
-                      <Volume2 className="w-4 h-4 text-emerald-400" />
-                      Listen to Word
+                      {isMuted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+                      {isMuted ? 'Voice Muted' : 'Listen to Word'}
                     </button>
                     <button
                       onClick={() => {
@@ -2260,15 +2307,25 @@ export const LearningCenter: React.FC = () => {
                         {item.category}
                       </span>
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           playSound('glass');
+                          if (isMuted) {
+                            setVoiceOffNotice(true);
+                            setTimeout(() => setVoiceOffNotice(false), 2500);
+                            return;
+                          }
                           speakIndianEnglish(displayWord);
                         }}
-                        className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-emerald-300 transition-all cursor-pointer"
-                        title="Speak Word"
+                        className={`p-1.5 rounded-full transition-all cursor-pointer ${
+                          isMuted
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : 'bg-white/10 hover:bg-white/20 text-emerald-300'
+                        }`}
+                        title={isMuted ? 'Voice is OFF — Tap Voice: ON at top' : 'Speak Word'}
                       >
-                        <Volume2 className="w-4 h-4" />
+                        {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                       </button>
                     </div>
 
@@ -2352,16 +2409,23 @@ export const LearningCenter: React.FC = () => {
                     onClick={() => {
                       if (!sentence) return;
                       playSound('glass');
+                      if (isMuted) {
+                        setVoiceOffNotice(true);
+                        setTimeout(() => setVoiceOffNotice(false), 2500);
+                        return;
+                      }
                       speakIndianEnglish(sentence);
                     }}
                     className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md ${
-                      sentence
-                        ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-95'
-                        : 'bg-white/5 text-white/25 border border-white/10 cursor-not-allowed'
+                      !sentence
+                        ? 'bg-white/5 text-white/25 border border-white/10 cursor-not-allowed'
+                        : isMuted
+                        ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40'
+                        : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-95'
                     }`}
                   >
-                    <Volume2 className="w-4 h-4" />
-                    <span>Speak</span>
+                    {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                    <span>{isMuted ? 'Muted' : 'Speak'}</span>
                   </button>
 
                   <button

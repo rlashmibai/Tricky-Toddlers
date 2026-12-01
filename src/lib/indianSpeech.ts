@@ -7,6 +7,9 @@
  */
 
 let selectedVoiceName: string | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let speakTimeoutId: number | null = null;
+let activeFallbackAudio: HTMLAudioElement | null = null;
 
 // Clean text specifically for toddler-friendly, natural speech
 export const cleanTextForIndianSpeech = (rawText: string): string => {
@@ -88,10 +91,7 @@ export const getIndianEnglishVoice = (): SpeechSynthesisVoice | null => {
   }
 
   if (indianVoices.length > 0) {
-    // Priority order for the highest-clarity, most natural Indian English voices:
-    // 1. Natural cloud/edge voices (Neerja, Heera, Prabhat)
-    // 2. Google English (India)
-    // 3. Apple/iOS natural voices (Veena, Rishi, Kavya)
+    // Priority order for the highest-clarity, most natural Indian English voices
     const topNatural = indianVoices.find(v => /natural/i.test(v.name) && /neerja|prabhat|heera/i.test(v.name)) ||
                        indianVoices.find(v => /google/i.test(v.name) && /india/i.test(v.name)) ||
                        indianVoices.find(v => /heera|neerja|veena|rishi|kavya/i.test(v.name)) ||
@@ -99,8 +99,7 @@ export const getIndianEnglishVoice = (): SpeechSynthesisVoice | null => {
     return topNatural;
   }
 
-  // Fallback: If OS has no en-IN voice pre-installed, pick standard clear English voice
-  // without cartoon modulation
+  // Fallback: standard clear English voice
   const fallbackEn = voices.find(v => v.lang.startsWith('en') && /natural|google/i.test(v.name)) ||
                      voices.find(v => v.lang.startsWith('en')) ||
                      null;
@@ -124,24 +123,26 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   };
 }
 
-// Global voice state for Toddler Academy and interactive lessons (Default: OFF / Muted)
-let isVoiceMutedState = true;
+const VOICE_STORAGE_KEY = 'toddler_academy_voice_muted_v2';
+
+// Global voice state for Toddler Academy and interactive lessons (Default: ON / unmuted)
+let isVoiceMutedState = false;
 if (typeof window !== 'undefined') {
-  const saved = localStorage.getItem('toddler_academy_voice_muted');
+  const saved = localStorage.getItem(VOICE_STORAGE_KEY);
   if (saved !== null) {
     isVoiceMutedState = saved === 'true';
   } else {
-    isVoiceMutedState = true;
+    isVoiceMutedState = false;
   }
 }
 
 export const isVoiceMuted = (): boolean => {
   if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem('toddler_academy_voice_muted');
+    const saved = localStorage.getItem(VOICE_STORAGE_KEY);
     if (saved !== null) {
       isVoiceMutedState = saved === 'true';
     } else {
-      isVoiceMutedState = true;
+      isVoiceMutedState = false;
     }
   }
   return isVoiceMutedState;
@@ -150,7 +151,7 @@ export const isVoiceMuted = (): boolean => {
 export const setVoiceMuted = (muted: boolean): void => {
   isVoiceMutedState = muted;
   if (typeof window !== 'undefined') {
-    localStorage.setItem('toddler_academy_voice_muted', String(muted));
+    localStorage.setItem(VOICE_STORAGE_KEY, String(muted));
     if (muted) {
       stopIndianSpeech();
     }
@@ -168,10 +169,45 @@ export interface SpeakOptions {
   rate?: number;
   pitch?: number;
   volume?: number;
+  force?: boolean;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: () => void;
 }
+
+const playCloudTtsFallback = async (clean: string, options?: SpeakOptions) => {
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: clean.slice(0, 800), language: 'en' }),
+    });
+    if (!res.ok) {
+      options?.onError?.();
+      return;
+    }
+    const data = await res.json();
+    if (!data?.audioBase64) {
+      options?.onError?.();
+      return;
+    }
+    const audio = new Audio(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
+    audio.volume = options?.volume ?? 1.0;
+    activeFallbackAudio = audio;
+    audio.onended = () => {
+      if (activeFallbackAudio === audio) activeFallbackAudio = null;
+      options?.onEnd?.();
+    };
+    audio.onerror = () => {
+      if (activeFallbackAudio === audio) activeFallbackAudio = null;
+      options?.onError?.();
+    };
+    options?.onStart?.();
+    await audio.play();
+  } catch {
+    options?.onError?.();
+  }
+};
 
 /**
  * Speak text in normal, clear Indian English without stylish or squeaky distortion.
@@ -180,48 +216,124 @@ export interface SpeakOptions {
  * - Lang: en-IN
  */
 export const speakIndianEnglish = (text: string, options?: SpeakOptions) => {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  // If voice is muted by parent, do not synthesize speech
-  if (isVoiceMuted()) return;
-
-  // Always cancel preceding speech to prevent stuttering/overlap
-  window.speechSynthesis.cancel();
-
-  const clean = cleanTextForIndianSpeech(text);
-  if (!clean) return;
-
-  const utterance = new SpeechSynthesisUtterance(clean);
-  
-  // Set Indian English localization tag
-  utterance.lang = 'en-IN';
-
-  const voice = getIndianEnglishVoice();
-  if (voice) {
-    utterance.voice = voice;
+  if (typeof window === 'undefined') {
+    options?.onEnd?.();
+    return;
   }
 
-  // Normal human pitch: exactly 1.0 (no stylish or high-pitched modulation)
-  utterance.pitch = options?.pitch ?? 1.0;
+  // If voice is muted by parent (unless forced by a standalone Listen/Audio Guide button outside Academy mute), do not speak
+  if (!options?.force && isVoiceMuted()) {
+    options?.onEnd?.();
+    return;
+  }
 
-  // Easy-to-understand, gentle kid pace
-  utterance.rate = options?.rate ?? 0.88;
+  const clean = cleanTextForIndianSpeech(text);
+  if (!clean) {
+    options?.onEnd?.();
+    return;
+  }
 
-  utterance.volume = options?.volume ?? 1.0;
+  // Cancel any pending speech retry and fallback audio
+  if (speakTimeoutId !== null) {
+    window.clearTimeout(speakTimeoutId);
+    speakTimeoutId = null;
+  }
+  if (activeFallbackAudio) {
+    try {
+      activeFallbackAudio.pause();
+      activeFallbackAudio = null;
+    } catch {}
+  }
 
-  if (options?.onStart) utterance.onstart = options.onStart;
-  if (options?.onEnd) utterance.onend = options.onEnd;
-  if (options?.onError) utterance.onerror = options.onError;
+  if (!('speechSynthesis' in window)) {
+    void playCloudTtsFallback(clean, options);
+    return;
+  }
 
-  window.speechSynthesis.speak(utterance);
+  const synth = window.speechSynthesis;
+  const wasBusy = synth.speaking || synth.pending;
+
+  if (wasBusy) {
+    synth.cancel();
+  }
+  if (synth.paused) {
+    synth.resume();
+  }
+
+  const startUtterance = () => {
+    const utterance = new SpeechSynthesisUtterance(clean);
+    activeUtterance = utterance;
+    utterance.lang = 'en-IN';
+
+    const voice = getIndianEnglishVoice();
+    if (voice) {
+      utterance.voice = voice;
+    }
+
+    utterance.pitch = options?.pitch ?? 1.0;
+    utterance.rate = options?.rate ?? 0.88;
+    utterance.volume = options?.volume ?? 1.0;
+
+    utterance.onstart = () => {
+      options?.onStart?.();
+    };
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      options?.onEnd?.();
+    };
+    utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      // Ignore expected interruptions caused by cancel()
+      if (event?.error === 'interrupted' || event?.error === 'canceled') {
+        options?.onEnd?.();
+        return;
+      }
+      // Fall back to server Cloud TTS if browser speech synthesis failed
+      void playCloudTtsFallback(clean, options);
+    };
+
+    try {
+      if (synth.paused) synth.resume();
+      synth.speak(utterance);
+    } catch {
+      void playCloudTtsFallback(clean, options);
+    }
+  };
+
+  // Chromium drops utterances queued synchronously in the same tick after cancel()
+  if (wasBusy) {
+    speakTimeoutId = window.setTimeout(() => {
+      speakTimeoutId = null;
+      startUtterance();
+    }, 55);
+  } else {
+    startUtterance();
+  }
 };
 
 export const stopIndianSpeech = () => {
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  if (typeof window === 'undefined') return;
+  if (speakTimeoutId !== null) {
+    window.clearTimeout(speakTimeoutId);
+    speakTimeoutId = null;
+  }
+  activeUtterance = null;
+  if (activeFallbackAudio) {
+    try {
+      activeFallbackAudio.pause();
+      activeFallbackAudio = null;
+    } catch {}
+  }
+  if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
 };
 
 export const isSpeechSynthesizing = (): boolean => {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
-  return window.speechSynthesis.speaking;
+  if (typeof window === 'undefined') return false;
+  if (activeFallbackAudio && !activeFallbackAudio.paused) return true;
+  if ('speechSynthesis' in window) {
+    return window.speechSynthesis.speaking;
+  }
+  return false;
 };

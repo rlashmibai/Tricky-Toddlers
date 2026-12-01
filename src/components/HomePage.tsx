@@ -526,8 +526,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-        {/* Clean Segmented Filter Buttons */}
-        <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+        {/* Clean Segmented Filter Buttons: Laptop/Desktop (>= lg) only */}
+        <div className="hidden lg:flex lg:flex-wrap items-center justify-start gap-2">
           {[
             { id: 'all' as const, label: 'All 16' },
             { id: 'ai' as const, label: 'AI Powered' },
@@ -558,7 +558,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           })}
         </div>
 
-        {/* Compact Feature Tiles: Just Icon + Feature Name + 2-word hint */}
+        {/* Compact Feature Tiles: All 16 shown on mobile/tablet; filterable on desktop */}
         {(() => {
           const compactItems: Array<{
             id: string;
@@ -585,19 +585,19 @@ export const HomePage: React.FC<HomePageProps> = ({
             { id: 'community', name: 'Community Help', hint: 'Parent forum', group: 'kids-parents', icon: Users, iconColor: 'text-teal-300' },
             { id: 'chat', name: 'Parent Connect', hint: '1:1 parent chat', group: 'kids-parents', icon: MessageCircle, iconColor: 'text-indigo-300' },
           ];
-          const visibleItems =
-            featurePreviewGroup === 'all'
-              ? compactItems
-              : compactItems.filter((item) => item.group === featurePreviewGroup);
 
           return (
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 landscape-grid-4 gap-2.5 sm:gap-3">
-              {visibleItems.map((item) => {
+              {compactItems.map((item) => {
                 const Icon = item.icon;
+                const matchesDesktopFilter =
+                  featurePreviewGroup === 'all' || item.group === featurePreviewGroup;
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center gap-2.5 sm:gap-3 px-3 py-3 rounded-xl bg-white/[0.03] border border-white/10"
+                    className={`${
+                      matchesDesktopFilter ? 'flex' : 'flex lg:hidden'
+                    } items-center gap-2.5 sm:gap-3 px-3 py-3 rounded-xl bg-white/[0.03] border border-white/10`}
                   >
                     <Icon className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${item.iconColor}`} />
                     <div className="min-w-0">
