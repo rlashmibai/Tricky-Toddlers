@@ -421,7 +421,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
           {/* 3. Silicone Band Image */}
           <div className="rounded-3xl overflow-hidden border border-cyan-400/30 bg-slate-900/60 shadow-2xl hover:border-cyan-400/60 transition-all hover:scale-[1.01] flex flex-col items-center justify-center">
             <img 
-              src="/nutriband-silicone-band.svg" 
+              src="/nutriband_silicone_band_portrait.svg" 
               alt="Way 3 · 10+ Years: Silicone Smart Band"
               className="w-full h-auto object-contain rounded-3xl block"
               loading="eager"

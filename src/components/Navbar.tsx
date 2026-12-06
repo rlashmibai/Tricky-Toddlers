@@ -38,7 +38,9 @@ import {
   Lock,
   X,
   ArrowRight,
-  BarChart3
+  BarChart3,
+  MessageSquare,
+  FileText
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
@@ -49,6 +51,7 @@ import { motion, AnimatePresence } from 'motion/react';
 interface MenuItem {
   id: string;
   tab?: string;
+  subTab?: string;
   path?: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -81,6 +84,9 @@ export const Navbar: React.FC = () => {
   const [mobileLangOpen, setMobileLangOpen] = useState(false);
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
   const [tabletNavOpen, setTabletNavOpen] = useState(false);
+  const [tabletMoreOpen, setTabletMoreOpen] = useState(false);
+  const [tabletLangOpen, setTabletLangOpen] = useState(false);
+  const [tabletAccountOpen, setTabletAccountOpen] = useState(false);
   const [setupNotice, setSetupNotice] = useState(false);
   const [modePromptModal, setModePromptModal] = useState<{
     open: boolean;
@@ -92,13 +98,20 @@ export const Navbar: React.FC = () => {
 
   const aboutDropdownRef = useRef<HTMLDivElement>(null);
   const langDropdownRef = useRef<HTMLDivElement>(null);
-  const tabletNavRef = useRef<HTMLDivElement>(null);
+  const tabletMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const tabletMenuPanelRef = useRef<HTMLDivElement>(null);
+  const tabletMoreRef = useRef<HTMLDivElement>(null);
+  const tabletLangRef = useRef<HTMLDivElement>(null);
+  const tabletAccountRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on route changes
   useEffect(() => {
     setAboutDropdownOpen(false);
     setLangDropdownOpen(false);
     setTabletNavOpen(false);
+    setTabletMoreOpen(false);
+    setTabletLangOpen(false);
+    setTabletAccountOpen(false);
     setMobileNavOpen(false);
     setMobileAccountOpen(false);
     setMobileLangOpen(false);
@@ -121,6 +134,9 @@ export const Navbar: React.FC = () => {
       if (e.key === 'Escape') {
         setModePromptModal({ open: false });
         setTabletNavOpen(false);
+        setTabletMoreOpen(false);
+        setTabletLangOpen(false);
+        setTabletAccountOpen(false);
         setMobileNavOpen(false);
         setMobileAccountOpen(false);
         setMobileLangOpen(false);
@@ -143,8 +159,20 @@ export const Navbar: React.FC = () => {
       if (langDropdownRef.current && !langDropdownRef.current.contains(target)) {
         setLangDropdownOpen(false);
       }
-      if (tabletNavRef.current && !tabletNavRef.current.contains(target)) {
+      if (
+        !tabletMenuBtnRef.current?.contains(target) &&
+        !tabletMenuPanelRef.current?.contains(target)
+      ) {
         setTabletNavOpen(false);
+      }
+      if (tabletMoreRef.current && !tabletMoreRef.current.contains(target)) {
+        setTabletMoreOpen(false);
+      }
+      if (tabletLangRef.current && !tabletLangRef.current.contains(target)) {
+        setTabletLangOpen(false);
+      }
+      if (tabletAccountRef.current && !tabletAccountRef.current.contains(target)) {
+        setTabletAccountOpen(false);
       }
     };
 
@@ -158,7 +186,9 @@ export const Navbar: React.FC = () => {
   }, []);
 
   const currentPath = location.pathname;
-  const currentTab = new URLSearchParams(location.search).get('tab') || (currentPath === '/' || currentPath === '/tricky-toddlers' ? 'home' : '');
+  const searchParamsObj = new URLSearchParams(location.search);
+  const currentTab = searchParamsObj.get('tab') || (currentPath === '/' || currentPath === '/tricky-toddlers' ? 'home' : '');
+  const currentSubTab = searchParamsObj.get('sub') || '';
 
   const menuItems: MenuItem[] = [
     // Row 1 (Items 1-7)
@@ -273,6 +303,33 @@ export const Navbar: React.FC = () => {
     }
   ];
 
+  const tabletPediatricSubItems: MenuItem[] = [
+    {
+      id: 'pediatric-live',
+      tab: 'pediatric',
+      subTab: 'live',
+      label: 'Live Sessions',
+      icon: Tv,
+      iconColor: 'text-indigo-300',
+    },
+    {
+      id: 'pediatric-chat',
+      tab: 'pediatric',
+      subTab: 'chat',
+      label: 'Doctor Chat',
+      icon: MessageSquare,
+      iconColor: 'text-blue-300',
+    },
+    {
+      id: 'pediatric-reports',
+      tab: 'pediatric',
+      subTab: 'reports',
+      label: 'Growth Reports',
+      icon: FileText,
+      iconColor: 'text-cyan-300',
+    },
+  ];
+
   const isItemActive = (item: MenuItem) => {
     if (item.path) {
       return currentPath === item.path || currentPath.startsWith(item.path);
@@ -280,6 +337,12 @@ export const Navbar: React.FC = () => {
     if (item.tab) {
       if (item.tab === 'home') {
         return (currentPath === '/' || currentPath === '/tricky-toddlers') && (!currentTab || currentTab === 'home');
+      }
+      if (item.subTab) {
+        return (currentPath === '/' || currentPath === '/tricky-toddlers') && currentTab === item.tab && currentSubTab === item.subTab;
+      }
+      if (item.tab === 'pediatric' && currentSubTab && ['live', 'chat', 'reports'].includes(currentSubTab)) {
+        return false;
       }
       return (currentPath === '/' || currentPath === '/tricky-toddlers') && currentTab === item.tab;
     }
@@ -293,6 +356,7 @@ export const Navbar: React.FC = () => {
       setModePromptModal({
         open: true,
         targetTab: item.tab,
+        targetSubTab: item.subTab,
         targetPath: item.path,
         featureLabel: item.label,
       });
@@ -307,11 +371,11 @@ export const Navbar: React.FC = () => {
     if (item.path) {
       navigate(item.path);
     } else if (item.tab) {
-      navigate(`/?tab=${item.tab}`);
+      navigate(item.subTab ? `/?tab=${item.tab}&sub=${item.subTab}` : `/?tab=${item.tab}`);
       if (item.tab === 'home') {
         window.dispatchEvent(new CustomEvent('nav-reset-to-home'));
       } else {
-        window.dispatchEvent(new CustomEvent('nav-tab-refresh', { detail: { tab: item.tab } }));
+        window.dispatchEvent(new CustomEvent('nav-tab-refresh', { detail: { tab: item.tab, subTab: item.subTab } }));
       }
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -412,13 +476,13 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={handleBrandClick}
-              className="flex items-center gap-2 group min-w-0 cursor-pointer text-left focus:outline-none min-h-[40px]"
+              className="flex items-center gap-2 group shrink-0 cursor-pointer text-left focus:outline-none min-h-[40px]"
               title="Go to Tricky Toddlers Home"
             >
               <div className="w-8 h-8 bg-gradient-to-tr from-indigo-600 to-purple-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0">
                 <Baby className="text-white w-4 h-4" />
               </div>
-              <span className="notranslate font-sans font-black text-[15px] tracking-tight text-white whitespace-nowrap truncate" translate="no">
+              <span className="notranslate font-sans font-black text-[15px] tracking-tight text-white whitespace-nowrap shrink-0" translate="no">
                 Tricky Toddlers
               </span>
             </button>
@@ -450,28 +514,6 @@ export const Navbar: React.FC = () => {
                 </Link>
               )}
 
-              {/* Mobile Language Sheet Trigger */}
-              <button
-                type="button"
-                onClick={() => {
-                  playSound('click');
-                  setMobileNavOpen(false);
-                  setMobileAccountOpen(false);
-                  setMobileLangOpen(true);
-                }}
-                className="flex items-center gap-1 px-2 py-1.5 min-h-[38px] rounded-xl bg-white/8 hover:bg-white/12 border border-white/15 text-xs font-bold text-white/90 cursor-pointer whitespace-nowrap"
-                aria-label="Select Language"
-              >
-                <Languages className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                <span className="notranslate hidden min-[420px]:inline max-w-[54px] truncate" translate="no">
-                  {SUPPORTED_LANGUAGES.find((l) => l.code === language)?.localName || 'English'}
-                </span>
-                <span className="notranslate min-[420px]:hidden uppercase text-[11px]" translate="no">
-                  {language}
-                </span>
-                <ChevronDown className="w-3 h-3 text-white/50 shrink-0" />
-              </button>
-
               {/* Top-bar Menu Icon Trigger (always visible immediately without scrolling) */}
               <button
                 type="button"
@@ -495,9 +537,475 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
 
-        {/* Tablet & Laptop Header (>= 768px wide & > 540px tall) */}
-        <div className="nav-desktop-only max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-2.5">
-          <div className="flex flex-wrap justify-between items-center gap-2">
+        {/* Tablet & Laptop Header (.nav-desktop-only) */}
+        <div className="nav-desktop-only max-w-7xl mx-auto px-3 sm:px-4 lg:px-8 py-2 lg:py-2.5">
+          {/* =========================================================
+              TABLET-ONLY SINGLE-LINE TOP BAR (768px - 1023px)
+              Menu (16 Tools) next to Home · Clubbed About & Plans · Language · Clubbed Access/Account
+          ========================================================== */}
+          <div className="flex lg:hidden items-center justify-between gap-2 relative">
+            {/* Left: Brand */}
+            <button
+              type="button"
+              onClick={handleBrandClick}
+              className="flex items-center gap-2 group shrink-0 cursor-pointer text-left focus:outline-none"
+              title="Go to Tricky Toddlers Home"
+            >
+              <div className="w-7 h-7 bg-gradient-to-tr from-indigo-600 to-purple-500 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0">
+                <Baby className="text-white w-4 h-4" />
+              </div>
+              <span className="notranslate font-sans font-black text-sm tracking-tight text-white whitespace-nowrap shrink-0" translate="no">
+                Tricky Toddlers
+              </span>
+            </button>
+
+            {/* Right: Clean Single-Row Controls (Zero wrapping, Zero truncation) */}
+            <div className="flex items-center justify-end gap-1 min-[860px]:gap-1.5 shrink-0">
+              {/* 1. Home */}
+              <button
+                type="button"
+                onClick={handleBrandClick}
+                className={`flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                  (location.pathname === '/' || location.pathname === '/tricky-toddlers') && (!currentTab || currentTab === 'home')
+                    ? 'bg-gradient-to-r from-indigo-500/20 to-purple-500/20 text-indigo-200 border-indigo-400/40 shadow-sm'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/85 hover:text-white'
+                }`}
+                title={t('home') || 'Home'}
+              >
+                <Home className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="notranslate whitespace-nowrap" translate="no">{t('home') || 'Home'}</span>
+              </button>
+
+              {/* 2. Menu · 16 Tools (Right next to Home) */}
+              <button
+                ref={tabletMenuBtnRef}
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setTabletMoreOpen(false);
+                  setTabletLangOpen(false);
+                  setTabletAccountOpen(false);
+                  setTabletNavOpen((prev) => !prev);
+                }}
+                aria-expanded={tabletNavOpen}
+                className={`flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                  tabletNavOpen || menuItems.some((m) => isItemActive(m)) || tabletPediatricSubItems.some((m) => isItemActive(m))
+                    ? 'bg-gradient-to-r from-indigo-500/25 to-purple-500/25 text-white border-indigo-400/50 shadow-sm'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/90 hover:text-white'
+                }`}
+                title="Explore All 16 Parenting Tools"
+              >
+                <Compass className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="notranslate whitespace-nowrap" translate="no">Explore Tools</span>
+                <ChevronDown className={`w-3 h-3 text-white/60 shrink-0 transition-transform duration-200 ${tabletNavOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* 3. About & Plans (Clubbed Dropdown) */}
+              <div className="relative" ref={tabletMoreRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click');
+                    setTabletNavOpen(false);
+                    setTabletLangOpen(false);
+                    setTabletAccountOpen(false);
+                    setTabletMoreOpen((prev) => !prev);
+                  }}
+                  aria-expanded={tabletMoreOpen}
+                  className={`flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                    tabletMoreOpen || ['/plans', '/about', '/faq', '/faqs', '/contact'].includes(location.pathname)
+                      ? 'bg-amber-500/20 text-amber-200 border-amber-400/45 shadow-sm'
+                      : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/85 hover:text-white'
+                  }`}
+                  title="About Me, FAQs, Contact & Membership Plans"
+                >
+                  <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="notranslate whitespace-nowrap" translate="no">About &amp; Plans</span>
+                  <ChevronDown className={`w-3 h-3 text-white/60 shrink-0 transition-transform duration-200 ${tabletMoreOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {tabletMoreOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-68 rounded-2xl bg-[#090d1a]/98 border border-white/15 p-2 shadow-2xl z-50 backdrop-blur-2xl space-y-1"
+                    >
+                      <Link
+                        to="/plans"
+                        onClick={() => {
+                          playSound('glass');
+                          setTabletMoreOpen(false);
+                          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                        }}
+                        className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-start gap-2.5 hover:bg-amber-500/10 text-white/95 group"
+                      >
+                        <div className="p-1.5 rounded-lg bg-amber-500/15 text-amber-400 mt-0.5 shrink-0">
+                          <Crown className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <div className="notranslate font-bold text-amber-200 group-hover:text-amber-100" translate="no">{t('plans') || 'Plans'} &amp; Membership</div>
+                          <div className="notranslate text-[10px] text-slate-400" translate="no">Monthly, Yearly &amp; Lifetime tiers</div>
+                        </div>
+                      </Link>
+
+                      <Link
+                        to="/about?tab=story"
+                        onClick={() => {
+                          playSound('glass');
+                          setTabletMoreOpen(false);
+                          window.scrollTo({ top: 0, behavior: 'instant' });
+                        }}
+                        className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-start gap-2.5 hover:bg-white/5 text-white/90 hover:text-white group border-t border-white/5 pt-2"
+                      >
+                        <div className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400 mt-0.5 shrink-0">
+                          <Heart className="w-3.5 h-3.5 fill-pink-400/30" />
+                        </div>
+                        <div>
+                          <div className="notranslate font-bold text-white group-hover:text-pink-200" translate="no">{t('myStory') || 'My Story'}</div>
+                          <div className="notranslate text-[10px] text-slate-400" translate="no">{t('howIStarted') || 'How I started Tricky Toddlers'}</div>
+                        </div>
+                      </Link>
+
+                      <Link
+                        to="/faq"
+                        onClick={() => {
+                          playSound('glass');
+                          setTabletMoreOpen(false);
+                          window.scrollTo({ top: 0, behavior: 'instant' });
+                        }}
+                        className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-start gap-2.5 hover:bg-white/5 text-white/90 hover:text-white group border-t border-white/5 pt-2"
+                      >
+                        <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 mt-0.5 shrink-0">
+                          <HelpCircle className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <div className="notranslate font-bold text-white group-hover:text-indigo-200" translate="no">FAQs</div>
+                          <div className="notranslate text-[10px] text-slate-400" translate="no">AI Assistant, FoodLens, NutriBand &amp; Plans</div>
+                        </div>
+                      </Link>
+
+                      <Link
+                        to="/contact"
+                        onClick={() => {
+                          playSound('glass');
+                          setTabletMoreOpen(false);
+                          window.scrollTo({ top: 0, behavior: 'instant' });
+                        }}
+                        className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-start gap-2.5 hover:bg-white/5 text-white/90 hover:text-white group border-t border-white/5 pt-2"
+                      >
+                        <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 mt-0.5 shrink-0">
+                          <MessageSquareHeart className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <div className="notranslate font-bold text-white group-hover:text-emerald-200" translate="no">{t('contactFeedback') || 'Contact & Feedback'}</div>
+                          <div className="notranslate text-[10px] text-slate-400" translate="no">{t('shareStories') || 'Help me help you • Share stories'}</div>
+                        </div>
+                      </Link>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 4. Language Selector */}
+              <div className="relative" ref={tabletLangRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound('click');
+                    setTabletNavOpen(false);
+                    setTabletMoreOpen(false);
+                    setTabletAccountOpen(false);
+                    setTabletLangOpen((prev) => !prev);
+                  }}
+                  aria-expanded={tabletLangOpen}
+                  className="flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors text-xs font-bold text-white/85 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Select Language"
+                >
+                  <Languages className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <span className="notranslate whitespace-nowrap" translate="no">
+                    {SUPPORTED_LANGUAGES.find(l => l.code === language)?.localName || 'English'}
+                  </span>
+                  <ChevronDown className={`w-3 h-3 text-white/50 shrink-0 transition-transform ${tabletLangOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {tabletLangOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-48 rounded-2xl bg-[#090d1a] border border-white/10 p-1.5 shadow-2xl z-50 backdrop-blur-2xl max-h-80 overflow-y-auto"
+                    >
+                      <div className="px-2.5 py-1 text-[9px] font-bold text-white/30 uppercase tracking-widest mb-1 border-b border-white/5">
+                        Indian Languages
+                      </div>
+                      {SUPPORTED_LANGUAGES.map((lang) => (
+                        <button
+                          type="button"
+                          key={`tablet-lang-${lang.code}`}
+                          onClick={() => {
+                            playSound('glass');
+                            setLanguage(lang.code);
+                            setTabletLangOpen(false);
+                            triggerToast(`Language switched to ${lang.name} (${lang.localName}).`, 'info', 'Language Updated');
+                          }}
+                          className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold transition-all flex justify-between items-center cursor-pointer ${
+                            language === lang.code
+                              ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20'
+                              : 'text-white/60 hover:text-white hover:bg-white/5'
+                          }`}
+                        >
+                          <span>{lang.localName}</span>
+                          <span className="text-[9px] opacity-40 font-mono">{lang.name}</span>
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 5. Clubbed Guest / Create / Sign In (or Signed-In Account Actions) */}
+              <div className="relative" ref={tabletAccountRef}>
+                {isSessionActive ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setTabletNavOpen(false);
+                      setTabletMoreOpen(false);
+                      setTabletLangOpen(false);
+                      setTabletAccountOpen((prev) => !prev);
+                    }}
+                    aria-expanded={tabletAccountOpen}
+                    className={`flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                      needsProfileSetup
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 animate-pulse'
+                        : tabletAccountOpen || ['/profile', '/dietary-preferences', '/admin', '/admin-analytics'].includes(location.pathname)
+                        ? 'bg-indigo-500/25 text-indigo-100 border-indigo-400/50'
+                        : 'bg-white/8 hover:bg-white/12 text-white border-white/15'
+                    }`}
+                    title="Account, Profile & Dietary Preferences"
+                  >
+                    <User className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                    <span className="notranslate whitespace-nowrap max-w-[90px] truncate" translate="no">
+                      {isGuestDemo ? 'Guest' : (profile?.parentName?.split(' ')[0] || profile?.firstName || 'Account')}
+                    </span>
+                    <ChevronDown className={`w-3 h-3 text-white/60 shrink-0 transition-transform ${tabletAccountOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click');
+                      setTabletNavOpen(false);
+                      setTabletMoreOpen(false);
+                      setTabletLangOpen(false);
+                      setTabletAccountOpen((prev) => !prev);
+                    }}
+                    aria-expanded={tabletAccountOpen}
+                    className="flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-black transition-all shadow-md shadow-emerald-500/20 whitespace-nowrap shrink-0 cursor-pointer"
+                    title="Free Guest Access, Create Account, or Sign In"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                    <span className="notranslate whitespace-nowrap" translate="no">Sign In / Guest</span>
+                    <ChevronDown className={`w-3 h-3 text-slate-950/75 shrink-0 transition-transform ${tabletAccountOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                )}
+
+                <AnimatePresence>
+                  {tabletAccountOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#090d1a]/98 border border-white/15 p-2 shadow-2xl z-50 backdrop-blur-2xl space-y-1.5"
+                    >
+                      {isSessionActive ? (
+                        <>
+                          <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-white/10">
+                            {isGuestDemo ? 'Guest Session Active' : 'Personal Account Active'}
+                          </div>
+
+                          <Link
+                            to="/profile"
+                            onClick={() => {
+                              playSound('click');
+                              setTabletAccountOpen(false);
+                              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                            }}
+                            className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center justify-between gap-2 hover:bg-white/8 text-white font-bold"
+                          >
+                            <span className="flex items-center gap-2">
+                              <User className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                              <span>{t('profileSettings') || 'Profile Settings'}</span>
+                            </span>
+                            {needsProfileSetup && (
+                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-400 text-slate-950">
+                                Setup
+                              </span>
+                            )}
+                          </Link>
+
+                          <Link
+                            to="/dietary-preferences"
+                            onClick={() => {
+                              playSound('glass');
+                              setTabletAccountOpen(false);
+                              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                            }}
+                            className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 hover:bg-emerald-500/10 text-emerald-200 font-bold"
+                          >
+                            <Utensils className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span>{t('dietaryPreferences') || 'Dietary Preferences'}</span>
+                          </Link>
+
+                          {(user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal') && (
+                            <Link
+                              to="/admin"
+                              onClick={() => {
+                                playSound('glass');
+                                setTabletAccountOpen(false);
+                                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                              }}
+                              className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 hover:bg-cyan-500/15 text-cyan-200 font-bold"
+                            >
+                              <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                              <span>Admin Analytics</span>
+                            </Link>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTabletAccountOpen(false);
+                              handleLogout();
+                            }}
+                            className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 hover:bg-red-500/15 text-red-300 font-bold border-t border-white/10 pt-2.5 cursor-pointer"
+                          >
+                            <LogOut className="w-3.5 h-3.5 shrink-0" />
+                            <span>{t('logout') || 'Sign Out'}</span>
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTabletAccountOpen(false);
+                              handleQuickGuestClick();
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 transition-all flex items-start gap-2.5 cursor-pointer shadow-md"
+                          >
+                            <Sparkles className="w-4 h-4 text-slate-950 mt-0.5 shrink-0" />
+                            <div>
+                              <div className="text-xs font-black">Free Guest Access</div>
+                              <div className="text-[10px] font-semibold text-slate-900/80">Try all 16 tools free, no login</div>
+                            </div>
+                          </button>
+
+                          <Link
+                            to="/register"
+                            onClick={() => {
+                              playSound('glass');
+                              setTabletAccountOpen(false);
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/35 text-white transition-all flex items-start gap-2.5"
+                          >
+                            <UserPlus className="w-4 h-4 text-indigo-300 mt-0.5 shrink-0" />
+                            <div>
+                              <div className="text-xs font-black">Create Account</div>
+                              <div className="text-[10px] text-slate-300">Save child profile &amp; health history</div>
+                            </div>
+                          </Link>
+
+                          <Link
+                            to="/login"
+                            onClick={() => {
+                              playSound('click');
+                              setTabletAccountOpen(false);
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white transition-all flex items-start gap-2.5"
+                          >
+                            <LogIn className="w-4 h-4 text-indigo-300 mt-0.5 shrink-0" />
+                            <div>
+                              <div className="text-xs font-bold">Sign In</div>
+                              <div className="text-[10px] text-slate-400">Access your existing account</div>
+                            </div>
+                          </Link>
+                        </>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Tablet Full-Width Menu Dropdown Panel (All 16 Tools + Toddler Tales, Zero Truncation) */}
+            <AnimatePresence>
+              {tabletNavOpen && (
+                <motion.div
+                  ref={tabletMenuPanelRef}
+                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute left-0 right-0 top-full mt-2.5 rounded-2xl bg-[#091022]/98 border border-white/15 p-3.5 shadow-2xl z-50 backdrop-blur-2xl space-y-3 max-h-[78dvh] overflow-y-auto"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                    <div className="flex items-center gap-2">
+                      <Compass className="w-4 h-4 text-indigo-400 shrink-0" />
+                      <span className="text-xs font-black uppercase tracking-wider text-white">
+                        Explore All 16 Parenting Tools
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-semibold">
+                      Tap any tool to open
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {[...menuItems, ...tabletPediatricSubItems].map((item) => {
+                      const active = isItemActive(item);
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={`tablet-menu-${item.id}`}
+                          type="button"
+                          onClick={() => {
+                            setTabletNavOpen(false);
+                            handleMenuClick(item);
+                          }}
+                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left ${
+                            active
+                              ? 'bg-gradient-to-r from-indigo-500 via-purple-600 to-indigo-600 text-white shadow-md border border-indigo-300/50'
+                              : 'bg-white/[0.05] hover:bg-white/[0.12] text-white/90 hover:text-white border border-white/10'
+                          }`}
+                        >
+                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : item.iconColor}`} />
+                          <span className="notranslate whitespace-nowrap" translate="no">{item.label}</span>
+                          {item.badge && (
+                            <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-wider shrink-0 ${item.badgeClass}`}>
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* =========================================================
+              LAPTOP / DESKTOP HEADER (>= 1024px) — UNCHANGED
+          ========================================================== */}
+          <div className="hidden lg:flex flex-wrap justify-between items-center gap-2">
             
             {/* Left: Brand - Takes to Home Page */}
             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
@@ -784,15 +1292,15 @@ export const Navbar: React.FC = () => {
                 </>
               ) : (
                 <>
-                  {/* Free Guest Access */}
+                  {/* Try Free (Guest Access) */}
                   <button
                     type="button"
                     onClick={() => handleQuickGuestClick()}
                     className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-black transition-all shadow-md shadow-emerald-500/20 cursor-pointer"
-                    title="Free Guest Access"
+                    title="Try Free (Free Guest Access)"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-                    <span className="notranslate" translate="no">Free Guest Access</span>
+                    <span className="notranslate" translate="no">Try Free</span>
                   </button>
 
                   {/* Create Account */}
@@ -834,80 +1342,10 @@ export const Navbar: React.FC = () => {
         (Desktop >= 768px untouched; Mobile < 768px consolidated into grouped dropdowns)
     ========================================================== */}
       <>
-        {/* Tablet Dropdown (< lg) & Laptop/Desktop Full 14-Feature Grid (>= lg) */}
-        <div className="nav-desktop-only relative z-30 border-b border-white/10 bg-[#060a16]/95 backdrop-blur-2xl px-2 sm:px-4 lg:px-6 py-2.5 sm:py-3 shadow-md">
-          {/* Tablet Dropdown Menu (768px - 1023px) */}
-          <div className="lg:hidden relative max-w-7xl mx-auto" ref={tabletNavRef}>
-            {(() => {
-              const activeNavItem = menuItems.find((m) => isItemActive(m));
-              const ActiveNavIcon = activeNavItem?.icon || Compass;
-              return (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound('click');
-                      setTabletNavOpen((prev) => !prev);
-                    }}
-                    aria-expanded={tabletNavOpen}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-sm font-bold text-white cursor-pointer transition-all"
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <ActiveNavIcon className={`w-4 h-4 shrink-0 ${activeNavItem ? activeNavItem.iconColor : 'text-indigo-400'}`} />
-                      <span className="text-xs uppercase tracking-wider text-slate-400 font-black shrink-0">Features Menu:</span>
-                      <span className="notranslate truncate font-black text-white" translate="no">
-                        {activeNavItem ? activeNavItem.label : 'Explore All 14 Parenting Tools'}
-                      </span>
-                    </span>
-                    <ChevronDown className={`w-4 h-4 text-indigo-300 shrink-0 transition-transform duration-200 ${tabletNavOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  <AnimatePresence>
-                    {tabletNavOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#091022]/98 border border-white/15 p-3 shadow-2xl z-50 backdrop-blur-2xl grid grid-cols-3 gap-2"
-                      >
-                        {menuItems.map((item) => {
-                          const active = isItemActive(item);
-                          const Icon = item.icon;
-                          return (
-                            <button
-                              key={`tablet-menu-${item.id}`}
-                              type="button"
-                              onClick={() => {
-                                setTabletNavOpen(false);
-                                handleMenuClick(item);
-                              }}
-                              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left min-w-0 ${
-                                active
-                                  ? 'bg-gradient-to-r from-indigo-500 via-purple-600 to-indigo-600 text-white shadow-md border border-indigo-300/50'
-                                  : 'bg-white/5 hover:bg-white/12 text-white/85 hover:text-white border border-white/10'
-                              }`}
-                            >
-                              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : item.iconColor}`} />
-                              <span className="notranslate truncate" translate="no">{item.label}</span>
-                              {item.badge && (
-                                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider shrink-0 ${item.badgeClass}`}>
-                                  {item.badge}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </>
-              );
-            })()}
-          </div>
-
+        {/* Laptop/Desktop Full 14-Feature Grid (>= 1024px) — Tablet uses single-row Menu next to Home above */}
+        <div className="hidden lg:block relative z-30 border-b border-white/10 bg-[#060a16]/95 backdrop-blur-2xl px-2 sm:px-4 lg:px-6 py-2.5 sm:py-3 shadow-md">
           {/* Laptop/Desktop Full Grid (>= 1024px) */}
-          <div className="hidden lg:grid w-full max-w-[1720px] mx-auto lg:grid-cols-4 xl:grid-cols-7 gap-1.5 xl:gap-2">
+          <div className="grid w-full max-w-[1720px] mx-auto lg:grid-cols-4 xl:grid-cols-7 gap-1.5 xl:gap-2">
             {menuItems.map((item) => {
               const active = isItemActive(item);
               const Icon = item.icon;
@@ -1042,7 +1480,28 @@ export const Navbar: React.FC = () => {
                       </button>
                     </div>
 
-                    <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 pb-safe">
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 pb-safe space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('click');
+                          setMobileNavOpen(false);
+                          setMobileLangOpen(true);
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-3.5 py-3 min-h-[48px] rounded-2xl bg-indigo-500/12 hover:bg-indigo-500/20 border border-indigo-400/30 text-white transition-all cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 text-xs font-bold text-indigo-200">
+                          <Languages className="w-4 h-4 text-indigo-400 shrink-0" />
+                          <span>Language</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 text-xs font-black text-white">
+                          <span className="notranslate" translate="no">
+                            {SUPPORTED_LANGUAGES.find((l) => l.code === language)?.localName || 'English'}
+                          </span>
+                          <ChevronDown className="w-3.5 h-3.5 text-white/60 -rotate-90 shrink-0" />
+                        </span>
+                      </button>
+
                       <div className="grid grid-cols-2 landscape-grid-3 gap-2.5">
                         {menuItems.map((item) => {
                           const active = isItemActive(item);

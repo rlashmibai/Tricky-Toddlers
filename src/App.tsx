@@ -181,7 +181,7 @@ const AppContent: React.FC = () => {
       '/foodlens-meal-scanner.png',
       '/nutriband_diaper_clip_portrait.svg',
       '/nutriband_cotton_straps_smart_portrait.svg',
-      '/nutriband-silicone-band.svg',
+      '/nutriband_silicone_band_portrait.svg',
       '/nutriband-diaper-clip.jpg',
       '/nutriband-cotton-straps.jpg',
       '/nutriband-silicone-band.jpg',
