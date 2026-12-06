@@ -153,7 +153,8 @@ export function parseChildAgeBracket(ageStr?: string): {
 }
 
 export function getHowICanSupportYou(childName?: string, childAge?: string): string {
-  const cName = childName?.trim() || 'Child 1';
+  const isGuest = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') !== 'account';
+  const cName = childName?.trim() || (isGuest ? 'Ashwath' : 'Child 1');
   const { bracket, label } = parseChildAgeBracket(childAge);
 
   switch (bracket) {
@@ -201,8 +202,9 @@ export function getHowICanSupportYou(childName?: string, childAge?: string): str
 }
 
 export function getResponsibleAIRefusal(parentName?: string, childName?: string, childAge?: string): string {
-  const pName = parentName?.trim() || 'Parent';
-  const cName = childName?.trim() || 'Child 1';
+  const isGuest = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') !== 'account';
+  const pName = parentName?.trim() || (isGuest ? 'Lashmi' : 'Parent');
+  const cName = childName?.trim() || (isGuest ? 'Ashwath' : 'Child 1');
   return `### 🛡️ Responsible AI & Privacy Notice
 
 ${pName},
@@ -219,8 +221,9 @@ ${getHowICanSupportYou(cName, childAge)}`;
 }
 
 export function getOutOfScopePediatricNotice(parentName?: string, childName?: string, childAge?: string): string {
-  const pName = parentName?.trim() || 'Parent';
-  const cName = childName?.trim() || 'Child 1';
+  const isGuest = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') !== 'account';
+  const pName = parentName?.trim() || (isGuest ? 'Lashmi' : 'Parent');
+  const cName = childName?.trim() || (isGuest ? 'Ashwath' : 'Child 1');
   return `### 🛡️ Tricky Toddler AI: Pediatric Scope Notice
 
 ${pName},
@@ -271,7 +274,12 @@ export function getAISearchRecords(): AISearchRecord[] {
       if (!isGuest || !r?.answer) return r;
       return {
         ...r,
-        answer: r.answer.replace(/\bLashmi\b/g, 'Parent').replace(/\bAshwath\b/g, 'Child 1').replace(/\bAnanya\b/g, 'Child 2')
+        answer: r.answer
+          .replace(/\bLakshmi\b/g, 'Lashmi')
+          .replace(/\bNamaste Parent\b/g, 'Namaste Lashmi')
+          .replace(/^Parent,/gm, 'Lashmi,')
+          .replace(/\bChild 1\b/g, 'Ashwath')
+          .replace(/\bChild 2\b/g, 'Ananya')
       };
     };
     const raw = localStorage.getItem(AI_HISTORY_STORAGE_KEY);

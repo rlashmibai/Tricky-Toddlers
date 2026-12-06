@@ -195,8 +195,8 @@ export const AdminDashboard: React.FC = () => {
             isReturningVisitor: Boolean(data.isReturningVisitor),
             accountType: data.accountType || 'Guest Account',
             entryPoint: data.entryPoint || 'Instant Guest Access',
-            personaName: data.personaName || 'Parent',
-            childProfile: data.childProfile || 'Child 1 (2 Years 6 Months)',
+            personaName: data.personaName || 'Lashmi',
+            childProfile: data.childProfile || 'Ashwath (2 Years 6 Months)',
             activeTab: data.activeTab || 'ai',
             loginDate: data.loginDate || '',
             dayOfWeek: data.dayOfWeek || '',
@@ -697,8 +697,17 @@ export const AdminDashboard: React.FC = () => {
         if (isFeatureEvt || isPersonaEvt || r.accountType !== accountFilter) return false;
       }
 
-      if (personaFilter !== 'ALL' && !r.childProfile.toLowerCase().includes(personaFilter.toLowerCase())) {
-        return false;
+      if (personaFilter !== 'ALL') {
+        const cpLower = r.childProfile.toLowerCase();
+        if (personaFilter === 'Child 1' && !cpLower.includes('child 1') && !cpLower.includes('ashwath')) {
+          return false;
+        }
+        if (personaFilter === 'Child 2' && !cpLower.includes('child 2') && !cpLower.includes('ananya')) {
+          return false;
+        }
+        if (personaFilter === 'General' && !cpLower.includes('general')) {
+          return false;
+        }
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -960,8 +969,14 @@ export const AdminDashboard: React.FC = () => {
 
     // Child Persona breakdown (includes real logins + explicit persona switches, excludes URL Visit landing loads)
     const personaRecords = activeSet.filter((r) => isLoginEvt(r) || isPersonaSwitchEvt(r));
-    const child1Count = personaRecords.filter((r) => r.childProfile.toLowerCase().includes('child 1')).length;
-    const child2Count = personaRecords.filter((r) => r.childProfile.toLowerCase().includes('child 2')).length;
+    const child1Count = personaRecords.filter((r) => {
+      const cp = r.childProfile.toLowerCase();
+      return cp.includes('child 1') || cp.includes('ashwath');
+    }).length;
+    const child2Count = personaRecords.filter((r) => {
+      const cp = r.childProfile.toLowerCase();
+      return cp.includes('child 2') || cp.includes('ananya');
+    }).length;
     const generalCount = personaRecords.filter((r) => r.childProfile.toLowerCase().includes('general')).length;
     const customChildCount = Math.max(0, personaRecords.length - child1Count - child2Count - generalCount);
 
@@ -1230,9 +1245,9 @@ export const AdminDashboard: React.FC = () => {
 
   const topPersonaLabel =
     stats.child1Count >= stats.child2Count && stats.child1Count >= stats.generalCount
-      ? 'Parent · Child 1 (2Y 6M)'
+      ? 'Lashmi · Ashwath (2Y 6M)'
       : stats.child2Count >= stats.generalCount
-      ? 'Parent · Child 2 (3M)'
+      ? 'Lashmi · Ananya (3M)'
       : 'General (All Ages)';
 
   return (
@@ -1930,15 +1945,15 @@ export const AdminDashboard: React.FC = () => {
             <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-400/25 space-y-2">
               <div className="text-[11px] font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                 <Baby className="w-3.5 h-3.5" />
-                <span>Guest Persona Usage (Parent)</span>
+                <span>Guest Persona Usage (Lashmi)</span>
               </div>
               <div className="space-y-1 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-300">Child 1 (2Y 6M · Toddler):</span>
+                  <span className="text-slate-300">Ashwath (Child 1 · 2Y 6M · Toddler):</span>
                   <strong className="text-white">{stats.child1Count} sessions</strong>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-300">Child 2 (3M · Infant):</span>
+                  <span className="text-slate-300">Ananya (Child 2 · 3M · Infant):</span>
                   <strong className="text-white">{stats.child2Count} sessions</strong>
                 </div>
                 <div className="flex justify-between">
@@ -2016,8 +2031,8 @@ export const AdminDashboard: React.FC = () => {
               className="px-3 py-1.5 rounded-xl bg-[#0f172a] border border-white/15 text-xs font-bold text-slate-200 focus:outline-none focus:border-cyan-400"
             >
               <option value="ALL">All Child Personas</option>
-              <option value="Child 1">Child 1 (2Y 6M)</option>
-              <option value="Child 2">Child 2 (3M)</option>
+              <option value="Child 1">Ashwath (Child 1 · 2Y 6M)</option>
+              <option value="Child 2">Ananya (Child 2 · 3M)</option>
               <option value="General">General (All Ages)</option>
             </select>
           </div>

@@ -64,7 +64,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const clearDemoLocalStorageForAccount = () => {
   if (typeof window === 'undefined') return;
-  const demoValues = ['lashmi', 'parent', 'ashwath', 'child 1', 'ananya', 'child 2', 'lashm@gmail.com', 'lashmi@gmail.com', 'ash****@gmail.com'];
+  const demoValues = ['lashmi', 'parent', 'ashwath', 'child 1', 'ananya', 'child 2', 'lashm@gmail.com', 'lashmi@gmail.com', 'ash****@gmail.com', 'lashmi****@gmail.com'];
   const checkAndClear = (key: string) => {
     const val = (localStorage.getItem(key) || '').trim().toLowerCase();
     if (demoValues.includes(val)) {
@@ -82,46 +82,29 @@ export const clearDemoLocalStorageForAccount = () => {
   localStorage.removeItem('child_2_dietary_config');
 };
 
-export const GUEST_DISPLAY_EMAIL = 'ash****@gmail.com';
+export const GUEST_DISPLAY_EMAIL = 'lashmi****@gmail.com';
 const GUEST_AUTH_EMAIL = 'guest_demo_session@securepass.internal';
-const LEGACY_GUEST_EMAILS = ['lashm@gmail.com', 'lashmi@gmail.com'];
+const LEGACY_GUEST_EMAILS = ['ash****@gmail.com', 'lashm@gmail.com', 'lashmi@gmail.com'];
 
 export const isLegacyGuestEmail = (val?: string | null): boolean => {
   const lower = (val || '').trim().toLowerCase();
   return LEGACY_GUEST_EMAILS.includes(lower);
 };
 
-export const normalizeGuestEmail = (val?: string | null): string => {
-  const trimmed = (val || '').trim();
-  const lower = trimmed.toLowerCase();
-  if (!trimmed || LEGACY_GUEST_EMAILS.includes(lower) || lower.includes('securepass.internal') || lower === 'guest@instant.internal') {
-    return GUEST_DISPLAY_EMAIL;
-  }
-  return trimmed;
+export const normalizeGuestEmail = (_val?: string | null): string => {
+  return GUEST_DISPLAY_EMAIL;
 };
 
-export const normalizeGuestParentName = (val?: string | null): string => {
-  const trimmed = (val || '').trim();
-  if (!trimmed || trimmed.toLowerCase() === 'lashmi' || trimmed.toLowerCase() === 'lakshmi') {
-    return 'Parent';
-  }
-  return trimmed;
+export const normalizeGuestParentName = (_val?: string | null): string => {
+  return 'Lashmi';
 };
 
-export const normalizeGuestChild1Name = (val?: string | null): string => {
-  const trimmed = (val || '').trim();
-  if (!trimmed || trimmed.toLowerCase() === 'ashwath' || trimmed.toLowerCase() === 'aanya') {
-    return 'Child 1';
-  }
-  return trimmed;
+export const normalizeGuestChild1Name = (_val?: string | null): string => {
+  return 'Ashwath';
 };
 
-export const normalizeGuestChild2Name = (val?: string | null): string => {
-  const trimmed = (val || '').trim();
-  if (!trimmed || trimmed.toLowerCase() === 'ananya') {
-    return 'Child 2';
-  }
-  return trimmed;
+export const normalizeGuestChild2Name = (_val?: string | null): string => {
+  return 'Ananya';
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -145,14 +128,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [child2NotApplicable, setChild2NotApplicableState] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('child_2_not_applicable') === 'true';
+      const isAccountMode = localStorage.getItem('tt_auth_mode') === 'account';
+      return isAccountMode ? localStorage.getItem('child_2_not_applicable') === 'true' : false;
     }
     return false;
   });
 
   const [activeChildIndex, setActiveChildIndexState] = useState<1 | 2>(() => {
     if (typeof window !== 'undefined') {
-      const isNA = localStorage.getItem('child_2_not_applicable') === 'true';
+      const isAccountMode = localStorage.getItem('tt_auth_mode') === 'account';
+      const isNA = isAccountMode && localStorage.getItem('child_2_not_applicable') === 'true';
       if (isNA) return 1;
       const saved = localStorage.getItem('active_child_index');
       if (saved === '2') return 2;
@@ -165,13 +150,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const isAccountMode = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') === 'account';
     let cachedEmail = typeof window !== 'undefined' ? localStorage.getItem('cached_user_email') : null;
     if (!isAccountMode) {
-      cachedEmail = normalizeGuestEmail(cachedEmail);
+      cachedEmail = GUEST_DISPLAY_EMAIL;
       if (typeof window !== 'undefined') {
-        localStorage.setItem('cached_user_email', cachedEmail);
-        const savedContactEmail = localStorage.getItem('user_contact_email');
-        if (!savedContactEmail || isLegacyGuestEmail(savedContactEmail) || savedContactEmail.includes('securepass.internal')) {
-          localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
-        }
+        localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
+        localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
       }
     }
     return {
@@ -245,12 +227,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
       } else {
         setProfile({
-          username: 'Parent',
-          name: 'Parent',
-          firstName: 'Parent',
-          parentName: 'Parent',
-          babyName: 'Child 1',
-          childName: 'Child 1',
+          username: 'Lashmi',
+          name: 'Lashmi',
+          firstName: 'Lashmi',
+          parentName: 'Lashmi',
+          contactEmail: GUEST_DISPLAY_EMAIL,
+          email: GUEST_DISPLAY_EMAIL,
+          babyName: 'Ashwath',
+          childName: 'Ashwath',
           language: 'en',
         });
       }
@@ -272,65 +256,77 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data.username === 'Parent'
         );
 
-        // Normalize Guest Demo profile names & email from legacy defaults
+        // Enforce locked Guest Demo profile names & email (Lashmi, lashmi****@gmail.com, Ashwath, Ananya)
         if (isDemo && !data.needsProfileSetup) {
-          const normParent = normalizeGuestParentName(data.parentName || data.firstName || data.name || data.username);
+          const normParent = 'Lashmi';
+          const normEmail = GUEST_DISPLAY_EMAIL;
+          const normC1 = 'Ashwath';
+          const normC2 = 'Ananya';
+          const hadStaleDemoFields =
+            data.username !== normParent ||
+            data.parentName !== normParent ||
+            data.contactEmail !== normEmail ||
+            data.email !== normEmail ||
+            data.child1?.name !== normC1 ||
+            data.child2?.name !== normC2 ||
+            data.child2NotApplicable === true;
+
           data.parentName = normParent;
           data.firstName = normParent;
           data.name = normParent;
           data.username = normParent;
-          if (!data.lastName || data.lastName.toLowerCase() === 'ashwath') {
-            data.lastName = '';
-          }
-          const hadLegacyEmail =
-            !data.contactEmail ||
-            !data.email ||
-            isLegacyGuestEmail(data.contactEmail) ||
-            isLegacyGuestEmail(data.email) ||
-            (typeof data.contactEmail === 'string' && data.contactEmail.includes('securepass.internal')) ||
-            (typeof data.email === 'string' && data.email.includes('securepass.internal'));
-          const normEmail = normalizeGuestEmail(data.contactEmail || data.email);
+          data.lastName = '';
           data.contactEmail = normEmail;
           data.email = normEmail;
-          if (hadLegacyEmail && db) {
-            setDoc(docRef, { contactEmail: normEmail, email: normEmail }, { merge: true }).catch(() => {});
-          }
-          const normC1 = normalizeGuestChild1Name(data.child1?.name || data.babyName || data.childName);
-          const normC2 = normalizeGuestChild2Name(data.child2?.name);
+          data.child2NotApplicable = false;
           data.child1 = {
             ...(data.child1 || {}),
             name: normC1,
-            birthDate: data.child1?.birthDate || data.babyBirthDate || '2024-04-12',
-            gender: data.child1?.gender || 'Boy',
-            bloodGroup: data.child1?.bloodGroup || 'O+',
-            dietaryNotes: data.child1?.dietaryNotes || 'Vegetarian, low salt, zero refined sugar',
+            birthDate: '2024-04-12',
+            gender: 'Boy',
+            bloodGroup: 'O+',
+            dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           };
           data.child2 = {
             ...(data.child2 || {}),
             name: normC2,
-            birthDate: data.child2?.birthDate || '2026-01-15',
-            gender: data.child2?.gender || 'Girl',
-            bloodGroup: data.child2?.bloodGroup || 'B+',
-            dietaryNotes: data.child2?.dietaryNotes || 'Mild lactose sensitivity, puree weaning stage',
+            birthDate: '2026-01-15',
+            gender: 'Girl',
+            bloodGroup: 'B+',
+            dietaryNotes: 'Mild lactose sensitivity, puree weaning stage',
           };
           const activeName = data.activeChildIndex === 2 ? normC2 : normC1;
           data.babyName = activeName;
           data.childName = activeName;
           data.toddlerName = activeName;
           if (typeof data.aiInstructions === 'string') {
-            data.aiInstructions = data.aiInstructions.replace(/\bAshwath\b/g, 'Child 1').replace(/\bAnanya\b/g, 'Child 2');
+            data.aiInstructions = data.aiInstructions.replace(/\bChild 1\b/g, 'Ashwath').replace(/\bChild 2\b/g, 'Ananya');
+          }
+          if (hadStaleDemoFields && db) {
+            setDoc(docRef, {
+              username: normParent,
+              name: normParent,
+              firstName: normParent,
+              parentName: normParent,
+              lastName: '',
+              contactEmail: normEmail,
+              email: normEmail,
+              child2NotApplicable: false,
+              child1: data.child1,
+              child2: data.child2,
+            }, { merge: true }).catch(() => {});
           }
           if (typeof window !== 'undefined') {
             localStorage.setItem('parent_name', normParent);
             localStorage.setItem('child_1_name', normC1);
             localStorage.setItem('child_2_name', normC2);
+            localStorage.setItem('child_1_dob', '2024-04-12');
+            localStorage.setItem('child_2_dob', '2026-01-15');
+            localStorage.setItem('child_2_not_applicable', 'false');
             localStorage.setItem('baby_name', activeName);
             localStorage.setItem('child_name', activeName);
             localStorage.setItem('toddler_name', activeName);
-            const savedContact = localStorage.getItem('user_contact_email');
-            if (!savedContact || isLegacyGuestEmail(savedContact) || savedContact.includes('securepass.internal')) {
-              localStorage.setItem('user_contact_email', normEmail);
-            }
+            localStorage.setItem('user_contact_email', normEmail);
             localStorage.setItem('cached_user_email', normEmail);
           }
         } else if (isAccountMode) {
@@ -361,10 +357,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (data.contactEmail) localStorage.setItem('user_contact_email', data.contactEmail);
           }
         }
-        if (data.child2NotApplicable !== undefined) {
+        if (isAccountMode && data.child2NotApplicable !== undefined) {
           const isNA = Boolean(data.child2NotApplicable);
           setChild2NotApplicableState(isNA);
           if (typeof window !== 'undefined') localStorage.setItem('child_2_not_applicable', String(isNA));
+        } else if (!isAccountMode) {
+          setChild2NotApplicableState(false);
+          if (typeof window !== 'undefined') localStorage.setItem('child_2_not_applicable', 'false');
         }
         if (data.activeChildIndex === 1 || data.activeChildIndex === 2) {
           setActiveChildIndexState(data.activeChildIndex);
@@ -382,27 +381,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         setProfile(emptyAccountProfile);
       } else {
-        // Create complete guest profile for Parent, Child 1 & Child 2 with updated settings
+        // Create complete guest profile for Lashmi, Ashwath & Ananya
         const defaultProfile = {
-          username: 'Parent',
-          name: 'Parent',
-          firstName: 'Parent',
+          username: 'Lashmi',
+          name: 'Lashmi',
+          firstName: 'Lashmi',
           lastName: '',
-          parentName: 'Parent',
+          parentName: 'Lashmi',
           contactEmail: GUEST_DISPLAY_EMAIL,
           email: GUEST_DISPLAY_EMAIL,
-          babyName: 'Child 1',
-          childName: 'Child 1',
+          babyName: 'Ashwath',
+          childName: 'Ashwath',
           babyBirthDate: '2024-04-12',
+          child2NotApplicable: false,
           child1: {
-            name: 'Child 1',
+            name: 'Ashwath',
             birthDate: '2024-04-12',
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           },
           child2: {
-            name: 'Child 2',
+            name: 'Ananya',
             birthDate: '2026-01-15',
             gender: 'Girl',
             bloodGroup: 'B+',
@@ -416,7 +416,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           foodsToAvoid: ['No chemicals', 'No artificial sweeteners', 'No food coloring / artificial colors'],
           allergiesIntolerances: [],
           feedingStyles: ['Baby-led weaning (BLW)', 'Finger foods'],
-          aiInstructions: 'Child 1 is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
+          aiInstructions: 'Ashwath is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
           updatedAt: serverTimestamp(),
           createdAt: serverTimestamp(),
         };
@@ -433,25 +433,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfile((prev: any) => prev || { language: 'en' });
       } else {
         setProfile({
-          username: 'Parent',
-          name: 'Parent',
-          firstName: 'Parent',
+          username: 'Lashmi',
+          name: 'Lashmi',
+          firstName: 'Lashmi',
           lastName: '',
-          parentName: 'Parent',
+          parentName: 'Lashmi',
           contactEmail: GUEST_DISPLAY_EMAIL,
           email: GUEST_DISPLAY_EMAIL,
-          babyName: 'Child 1',
-          childName: 'Child 1',
+          babyName: 'Ashwath',
+          childName: 'Ashwath',
           babyBirthDate: '2024-04-12',
+          child2NotApplicable: false,
           child1: {
-            name: 'Child 1',
+            name: 'Ashwath',
             birthDate: '2024-04-12',
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           },
           child2: {
-            name: 'Child 2',
+            name: 'Ananya',
             birthDate: '2026-01-15',
             gender: 'Girl',
             bloodGroup: 'B+',
@@ -465,7 +466,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           foodsToAvoid: ['No chemicals', 'No artificial sweeteners', 'No food coloring / artificial colors'],
           allergiesIntolerances: [],
           feedingStyles: ['Baby-led weaning (BLW)', 'Finger foods'],
-          aiInstructions: 'Child 1 is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
+          aiInstructions: 'Ashwath is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
         });
       }
     }
@@ -481,14 +482,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!auth) return null;
     try {
       localStorage.removeItem('user_logged_out');
-      localStorage.setItem('parent_name', 'Parent');
-      localStorage.setItem('baby_name', 'Child 1');
-      localStorage.setItem('child_name', 'Child 1');
-      localStorage.setItem('toddler_name', 'Child 1');
-      localStorage.setItem('child_1_name', 'Child 1');
+      localStorage.setItem('parent_name', 'Lashmi');
+      localStorage.setItem('baby_name', 'Ashwath');
+      localStorage.setItem('child_name', 'Ashwath');
+      localStorage.setItem('toddler_name', 'Ashwath');
+      localStorage.setItem('child_1_name', 'Ashwath');
       localStorage.setItem('child_1_dob', '2024-04-12');
-      localStorage.setItem('child_2_name', 'Child 2');
+      localStorage.setItem('child_2_name', 'Ananya');
       localStorage.setItem('child_2_dob', '2026-01-15');
+      localStorage.setItem('child_2_not_applicable', 'false');
+      localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
+      localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
       const defaultGuestEmail = GUEST_AUTH_EMAIL;
       const defaultGuestPass = 'Guest@Pass987!';
 
@@ -528,27 +532,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (loggedInUser) {
         setUser(loggedInUser);
         const guestData = {
-          username: 'Parent',
-          name: 'Parent',
-          firstName: 'Parent',
+          username: 'Lashmi',
+          name: 'Lashmi',
+          firstName: 'Lashmi',
           lastName: '',
-          parentName: 'Parent',
+          parentName: 'Lashmi',
           contactEmail: GUEST_DISPLAY_EMAIL,
           email: GUEST_DISPLAY_EMAIL,
-          babyName: 'Child 1',
-          childName: 'Child 1',
+          babyName: 'Ashwath',
+          childName: 'Ashwath',
           babyBirthDate: '2024-04-12',
           activeChildIndex: 1,
           child2NotApplicable: false,
           child1: {
-            name: 'Child 1',
+            name: 'Ashwath',
             birthDate: '2024-04-12',
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           },
           child2: {
-            name: 'Child 2',
+            name: 'Ananya',
             birthDate: '2026-01-15',
             gender: 'Girl',
             bloodGroup: 'B+',
@@ -562,15 +566,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           foodsToAvoid: ['No chemicals', 'No artificial sweeteners', 'No food coloring / artificial colors'],
           allergiesIntolerances: [],
           feedingStyles: ['Baby-led weaning (BLW)', 'Finger foods'],
-          aiInstructions: 'Child 1 is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
+          aiInstructions: 'Ashwath is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
           updatedAt: serverTimestamp(),
         };
         setChild2NotApplicableState(false);
         if (typeof window !== 'undefined') {
           localStorage.setItem('child_2_not_applicable', 'false');
-          localStorage.setItem('child_1_name', 'Child 1');
+          localStorage.setItem('parent_name', 'Lashmi');
+          localStorage.setItem('baby_name', 'Ashwath');
+          localStorage.setItem('child_name', 'Ashwath');
+          localStorage.setItem('toddler_name', 'Ashwath');
+          localStorage.setItem('child_1_name', 'Ashwath');
           localStorage.setItem('child_1_dob', '2024-04-12');
-          localStorage.setItem('child_2_name', 'Child 2');
+          localStorage.setItem('child_2_name', 'Ananya');
           localStorage.setItem('child_2_dob', '2026-01-15');
           localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
           localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
@@ -596,34 +604,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
       localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
       setUser(fallbackUser);
-      localStorage.setItem('parent_name', 'Parent');
-      localStorage.setItem('baby_name', 'Child 1');
-      localStorage.setItem('child_1_name', 'Child 1');
-      localStorage.setItem('child_2_name', 'Child 2');
+      localStorage.setItem('parent_name', 'Lashmi');
+      localStorage.setItem('baby_name', 'Ashwath');
+      localStorage.setItem('child_name', 'Ashwath');
+      localStorage.setItem('toddler_name', 'Ashwath');
+      localStorage.setItem('child_1_name', 'Ashwath');
+      localStorage.setItem('child_2_name', 'Ananya');
       setChild2NotApplicableState(false);
       localStorage.setItem('child_2_not_applicable', 'false');
       setProfile({
-        username: 'Parent',
-        name: 'Parent',
-        firstName: 'Parent',
+        username: 'Lashmi',
+        name: 'Lashmi',
+        firstName: 'Lashmi',
         lastName: '',
-        parentName: 'Parent',
+        parentName: 'Lashmi',
         contactEmail: GUEST_DISPLAY_EMAIL,
         email: GUEST_DISPLAY_EMAIL,
-        babyName: 'Child 1',
-        childName: 'Child 1',
+        babyName: 'Ashwath',
+        childName: 'Ashwath',
         babyBirthDate: '2024-04-12',
         activeChildIndex: 1,
         child2NotApplicable: false,
         child1: {
-          name: 'Child 1',
+          name: 'Ashwath',
           birthDate: '2024-04-12',
           gender: 'Boy',
           bloodGroup: 'O+',
           dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
         },
         child2: {
-          name: 'Child 2',
+          name: 'Ananya',
           birthDate: '2026-01-15',
           gender: 'Girl',
           bloodGroup: 'B+',
@@ -637,7 +647,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         foodsToAvoid: ['No chemicals', 'No artificial sweeteners', 'No food coloring / artificial colors'],
         allergiesIntolerances: [],
         feedingStyles: ['Baby-led weaning (BLW)', 'Finger foods'],
-        aiInstructions: 'Child 1 is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
+        aiInstructions: 'Ashwath is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.',
       });
       return fallbackUser;
     } finally {
@@ -648,27 +658,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const isAccountMode = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') === 'account';
     if (!isAccountMode) {
-      // Cache default parent and child names only for guest browsing
-      const storedParent = localStorage.getItem('parent_name');
-      const normParent = normalizeGuestParentName(storedParent);
-      if (storedParent !== normParent) {
-        localStorage.setItem('parent_name', normParent);
-      }
-      const storedBaby = localStorage.getItem('baby_name');
+      // Cache locked demo family names and email for guest browsing
+      localStorage.setItem('parent_name', 'Lashmi');
       const savedIdx = localStorage.getItem('active_child_index') === '2' ? 2 : 1;
-      const normBaby = savedIdx === 2 ? normalizeGuestChild2Name(storedBaby) : normalizeGuestChild1Name(storedBaby);
-      if (storedBaby !== normBaby) {
-        localStorage.setItem('baby_name', normBaby);
-        localStorage.setItem('child_name', normBaby);
-        localStorage.setItem('toddler_name', normBaby);
-      }
-      localStorage.setItem('child_1_name', normalizeGuestChild1Name(localStorage.getItem('child_1_name')));
-      localStorage.setItem('child_2_name', normalizeGuestChild2Name(localStorage.getItem('child_2_name')));
-      const storedContactEmail = localStorage.getItem('user_contact_email');
-      if (!storedContactEmail || isLegacyGuestEmail(storedContactEmail) || storedContactEmail.includes('securepass.internal')) {
-        localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
-      }
-      localStorage.setItem('cached_user_email', normalizeGuestEmail(localStorage.getItem('cached_user_email')));
+      const normBaby = savedIdx === 2 ? 'Ananya' : 'Ashwath';
+      localStorage.setItem('baby_name', normBaby);
+      localStorage.setItem('child_name', normBaby);
+      localStorage.setItem('toddler_name', normBaby);
+      localStorage.setItem('child_1_name', 'Ashwath');
+      localStorage.setItem('child_2_name', 'Ananya');
+      localStorage.setItem('child_2_not_applicable', 'false');
+      localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
+      localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
     }
     if (!auth) {
       setLoading(false);
@@ -684,7 +685,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(currentUser);
         localStorage.setItem('cached_user_uid', currentUser.uid);
         if (!accountModeNow) {
-          localStorage.setItem('cached_user_email', normalizeGuestEmail(currentUser.email));
+          localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
         } else if (currentUser.email) {
           localStorage.setItem('cached_user_email', currentUser.email);
         }
@@ -723,20 +724,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAccountUser = authMode === 'account';
 
   // Child Profiles computation:
-  // - In Guest Demo mode: retain the 1 demo family profile (Parent: Parent, Child 1: Child 1, Child 2: Child 2)
+  // - In Guest Demo mode: retain the locked demo family profile (Parent: Lashmi, Child 1: Ashwath, Child 2: Ananya)
   // - In Signed-In Account mode: strictly use the user's own settings from Profile Settings & Dietary Preferences
   const child1Name = isAccountUser
     ? (profile?.child1?.name || (profile?.activeChildIndex !== 2 ? profile?.babyName : null) || (typeof window !== 'undefined' ? localStorage.getItem('child_1_name') : null) || profile?.childName || profile?.babyName || 'Child 1')
-    : normalizeGuestChild1Name(profile?.child1?.name);
+    : 'Ashwath';
   const child1DOB = isAccountUser
     ? (profile?.child1?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' ? localStorage.getItem('child_1_dob') : null) || '')
-    : (profile?.child1?.birthDate || '2024-04-12');
+    : '2024-04-12';
   const child1Gender = isAccountUser
     ? (profile?.child1?.gender || profile?.childGender || (typeof window !== 'undefined' ? localStorage.getItem('child_1_gender') : null) || 'Boy')
-    : (profile?.child1?.gender || 'Boy');
+    : 'Boy';
   const child1Blood = isAccountUser
     ? (profile?.child1?.bloodGroup || profile?.bloodGroup || (typeof window !== 'undefined' ? localStorage.getItem('child_1_blood') : null) || 'O+')
-    : (profile?.child1?.bloodGroup || 'O+');
+    : 'O+';
   const child1Age = isAccountUser
     ? (child1DOB ? formatChildAge(child1DOB, profile?.babyAge || '1 Year') : (profile?.babyAge || profile?.toddlerAge || '1 Year'))
     : formatChildAge(child1DOB, '2 Years 6 Months');
@@ -744,23 +745,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const rawChild2NameAccount = profile?.child2?.name || (typeof window !== 'undefined' ? localStorage.getItem('child_2_name') : null) || '';
   const child2Name = isAccountUser
     ? (rawChild2NameAccount.trim() || 'Child 2')
-    : normalizeGuestChild2Name(profile?.child2?.name);
+    : 'Ananya';
   const child2DOB = isAccountUser
     ? (profile?.child2?.birthDate || (typeof window !== 'undefined' ? localStorage.getItem('child_2_dob') : null) || '')
-    : (profile?.child2?.birthDate || '2026-01-15');
+    : '2026-01-15';
   const child2Gender = isAccountUser
     ? (profile?.child2?.gender || (typeof window !== 'undefined' ? localStorage.getItem('child_2_gender') : null) || 'Girl')
-    : (profile?.child2?.gender || 'Girl');
+    : 'Girl';
   const child2Blood = isAccountUser
     ? (profile?.child2?.bloodGroup || (typeof window !== 'undefined' ? localStorage.getItem('child_2_blood') : null) || 'B+')
-    : (profile?.child2?.bloodGroup || 'B+');
+    : 'B+';
   const child2Age = isAccountUser
     ? (child2DOB ? formatChildAge(child2DOB, '6 Months') : '6 Months')
     : '3 Months';
 
   const hasSecondChildInProfile = isAccountUser
     ? (!child2NotApplicable && Boolean(rawChild2NameAccount.trim()))
-    : !child2NotApplicable;
+    : true;
 
   const childProfiles: ChildProfile[] = [
     {
@@ -813,7 +814,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     setProfile((prev: any) => {
-      const fallbackParent = isAccountUser ? (prev?.username || '') : 'Parent';
+      const fallbackParent = isAccountUser ? (prev?.username || '') : 'Lashmi';
       const base = prev || {
         parentName: fallbackParent,
         username: fallbackParent,
@@ -855,6 +856,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const setChild2NotApplicable = async (notApplicable: boolean) => {
+    // Guest demo family is locked with both Ashwath and Ananya
+    if (!isAccountUser) {
+      return;
+    }
     setChild2NotApplicableState(notApplicable);
     const targetChild = childProfiles[0];
 

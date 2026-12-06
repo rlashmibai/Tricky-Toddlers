@@ -52,7 +52,7 @@ export const RoutineTracker: React.FC = () => {
     }
   }, [activeChildIndex]);
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
-  const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Child 2' : 'Child 1'));
+  const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath'));
 
   const [selectedAgeGroup, setSelectedAgeGroup] = useState<string>(() => getAgeBracketForChild(currentChild));
   const [selectedTimeType, setSelectedTimeType] = useState<'all' | 'morning' | 'evening' | 'bedtime'>('all');

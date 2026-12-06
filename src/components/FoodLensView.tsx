@@ -28,9 +28,15 @@ import {
   BookOpen,
   ExternalLink,
   RotateCcw,
-  Calendar
+  Calendar,
+  MessageCircle,
+  Send,
+  Loader2,
+  Globe
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { playSound } from '../lib/sounds';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -43,9 +49,38 @@ import {
   getInlineGhostCompletion,
   AutocompleteFoodProduct
 } from '../data/foodAutocompleteCatalog';
-import { useAuth } from '../lib/AuthContext';
+import {
+  useAuth,
+  normalizeGuestChild1Name,
+  normalizeGuestChild2Name
+} from '../lib/AuthContext';
 import { PremiumFeatureLock } from './PremiumFeatureLock';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { ChildProfileSelector } from './ChildProfileSelector';
+import { getChildDietaryContext } from '../lib/childDietaryContext';
+
+async function tryDecodeBarcodeFromDataUrl(dataUrl: string): Promise<string | undefined> {
+  try {
+    const Detector = (window as any).BarcodeDetector;
+    if (!Detector) return undefined;
+    const detector = new Detector({
+      formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'],
+    });
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Image load failed'));
+      img.src = dataUrl;
+    });
+    const codes = await detector.detect(img);
+    if (Array.isArray(codes) && codes.length > 0 && codes[0]?.rawValue) {
+      return String(codes[0].rawValue).trim();
+    }
+  } catch {
+    // Ignore when BarcodeDetector is unsupported
+  }
+  return undefined;
+}
 
 interface StatTile {
   label: string;
@@ -66,14 +101,59 @@ interface FoodLensViewProps {
   onNavigateToSampleFoods?: () => void;
 }
 
+interface FoodLensChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  webSources?: Array<{ title: string; uri: string }>;
+}
+
 export const FoodLensView: React.FC<FoodLensViewProps> = ({ 
   onNavigateToPediatric, 
   onNavigateToNutriBand,
   onNavigateToSampleFoods 
 }) => {
   const navigate = useNavigate();
-  const { language } = useLanguage();
-  const { isPremiumLocked } = useAuth();
+  const { language, getAIPromptModifier } = useLanguage();
+  const { isPremiumLocked, childProfiles, activeChildIndex, isAccountUser, profile } = useAuth();
+  const [foodLensChildId, setFoodLensChildId] = useState<1 | 2 | 'general'>(() =>
+    activeChildIndex === 2 ? 2 : 1
+  );
+
+  useEffect(() => {
+    if (activeChildIndex && foodLensChildId !== 'general') {
+      setFoodLensChildId(activeChildIndex);
+    }
+  }, [activeChildIndex]);
+
+  const isFoodLensGeneral = foodLensChildId === 'general';
+  const evalChildObj = isFoodLensGeneral
+    ? undefined
+    : childProfiles.find((c) => c.id === foodLensChildId) || childProfiles[0];
+  const rawEvalName = evalChildObj?.name || profile?.babyName || profile?.childName;
+  const evalChildName = isFoodLensGeneral
+    ? 'General Child Nutrition'
+    : isAccountUser
+    ? rawEvalName || 'Child'
+    : foodLensChildId === 2
+    ? normalizeGuestChild2Name(rawEvalName)
+    : normalizeGuestChild1Name(rawEvalName);
+  const evalChildAge = isFoodLensGeneral
+    ? 'All Ages'
+    : evalChildObj?.age || profile?.babyAge || (foodLensChildId === 2 ? '3 Months' : '2 Years 6 Months');
+
+  const activeChildDietaryContext = React.useMemo(
+    () =>
+      getChildDietaryContext({
+        childId: foodLensChildId,
+        isAccountUser,
+        profile,
+        childName: evalChildName,
+        childAge: evalChildAge,
+      }),
+    [foodLensChildId, isAccountUser, profile, evalChildName, evalChildAge]
+  );
+
   // Scanner state
   const [searchQuery, setSearchQuery] = useState('');
   const [isCameraActive, setIsCameraActive] = useState(true);
@@ -84,22 +164,44 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
   
   // Real FoodLens AI Analysis Result
   const [scanResult, setScanResult] = useState<{
+    scanType?: string;
+    verificationStatus?: string;
+    unsupportedPlateMessage?: string;
     isFood: boolean;
     isBlurry?: boolean;
     errorMessage?: string;
     name: string;
     hindiName?: string;
+    variant?: string;
+    decodedBarcode?: string;
+    servingSize?: string;
+    valuesBasis?: string;
+    unreadableFields?: string[];
+    discrepancyNote?: string;
     ageBadge: string;
     stageName: string;
     score: string;
     scoreNumber?: number;
     novaLevel: string;
+    novaGroup?: string;
+    novaClassificationName?: string;
+    novaReason?: string;
+    novaEvidence?: string;
+    novaConfidence?: string;
     calories: string;
     protein: string;
+    carbohydrates?: string;
+    totalSugars?: string;
+    addedSugars?: string;
+    fiber?: string;
+    fat?: string;
+    saturatedFat?: string;
     sodium: string;
+    vitaminsMinerals?: string;
     blwStatus: string;
     gumPinchTest: string;
     ingredients: string[];
+    declaredAllergens?: string[];
     allergyCheck: string;
     pediatricTip: string;
     texture: string;
@@ -107,7 +209,13 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     isSafeForBaby: boolean;
     foodType?: string;
     brandName?: string;
+    webSources?: Array<{ title: string; uri: string }>;
   } | null>(null);
+
+  // Inline Follow-Up Chat state for Scanned Items
+  const [foodLensMessages, setFoodLensMessages] = useState<FoodLensChatMessage[]>([]);
+  const [foodLensChatInput, setFoodLensChatInput] = useState('');
+  const [foodLensChatLoading, setFoodLensChatLoading] = useState(false);
   
   const [loggedMealToast, setLoggedMealToast] = useState<string | null>(null);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
@@ -336,21 +444,49 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     setCapturedImagePreview(frame);
     setShowScanPreview(true);
     setScanStatus('scanning');
+    setFoodLensMessages([]);
     setTimeout(() => {
       document.getElementById('scan-result-card')?.scrollIntoView({ behavior: 'smooth' });
     }, 50);
 
     try {
+      const decodedBarcode = await tryDecodeBarcodeFromDataUrl(frame);
       const res = await fetch('/api/analyze-food', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageBase64: frame,
+          decodedBarcode,
           foodQuery: searchQuery.trim() || undefined,
-          language: language || 'en'
+          language: language || 'en',
+          childContext: activeChildDietaryContext,
         })
       });
       const data = await res.json();
+      if (!res.ok) {
+        setScanResult({
+          isFood: false,
+          isBlurry: Boolean(data?.isBlurry),
+          errorMessage: data?.errorMessage || "Scanner analysis could not complete right now. Please try again.",
+          name: "Scanner Notice",
+          ageBadge: evalChildAge,
+          stageName: "Verification Notice",
+          score: "0 / 10",
+          novaLevel: "Uncertain",
+          calories: "-",
+          protein: "-",
+          sodium: "-",
+          blwStatus: "Unknown",
+          gumPinchTest: "N/A",
+          ingredients: [],
+          allergyCheck: "Please retry scan.",
+          pediatricTip: "Hold the nutrition label steady under bright lighting.",
+          texture: "N/A",
+          isSafeForBaby: false,
+        });
+        setScanStatus('error');
+        return;
+      }
       setScanResult(data);
       setScanStatus(data.isFood ? 'analyzed' : 'error');
       if (data.isFood) {
@@ -392,6 +528,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       playSound('pop');
       setShowScanPreview(true);
       setScanStatus('scanning');
+      setFoodLensMessages([]);
       scanSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
 
       const reader = new FileReader();
@@ -399,16 +536,43 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
         const dataUrl = reader.result as string;
         setCapturedImagePreview(dataUrl);
         try {
+          const decodedBarcode = await tryDecodeBarcodeFromDataUrl(dataUrl);
           const res = await fetch('/api/analyze-food', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               imageBase64: dataUrl,
-              foodQuery: file.name.replace(/\.[^/.]+$/, ""),
-              language: language || 'en'
+              decodedBarcode,
+              foodQuery: searchQuery.trim() || undefined,
+              language: language || 'en',
+              childContext: activeChildDietaryContext,
             })
           });
           const data = await res.json();
+          if (!res.ok) {
+            setScanResult({
+              isFood: false,
+              isBlurry: Boolean(data?.isBlurry),
+              errorMessage: data?.errorMessage || "Could not verify the uploaded image. Please try a clearer photo of the nutrition label.",
+              name: "Upload Notice",
+              ageBadge: evalChildAge,
+              stageName: "Verification Notice",
+              score: "0 / 10",
+              novaLevel: "Uncertain",
+              calories: "-",
+              protein: "-",
+              sodium: "-",
+              blwStatus: "Unknown",
+              gumPinchTest: "N/A",
+              ingredients: [],
+              allergyCheck: "Please retry upload.",
+              pediatricTip: "Ensure the nutrition panel is sharply focused.",
+              texture: "N/A",
+              isSafeForBaby: false,
+            });
+            setScanStatus('error');
+            return;
+          }
           setScanResult(data);
           setScanStatus(data.isFood ? 'analyzed' : 'error');
           if (data.isFood) {
@@ -427,17 +591,20 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
   const handleSelectSampleFood = (food: IndianBabyFood) => {
     playSound('pop');
     setCapturedImagePreview(null);
+    setFoodLensMessages([]);
     setShowScanPreview(true);
     setScanStatus('analyzed');
     setScanResult({
       isFood: true,
+      scanType: 'SINGLE_INGREDIENT_FOOD',
+      verificationStatus: 'database_estimate',
       name: food.name,
       hindiName: food.hindiName,
       ageBadge: food.ageBadge,
       stageName: food.stageName,
       score: food.score,
       scoreNumber: parseFloat(food.score),
-      novaLevel: (food as any).novaLevel || 'Level 1 (Fresh Homemade)',
+      novaLevel: (food as any).novaLevel || 'Group 1 — Unprocessed or minimally processed food',
       calories: food.calories,
       protein: food.protein,
       sodium: food.sodium,
@@ -463,9 +630,12 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     playSound('pop');
     setSearchQuery(item.name);
     setShowAutocomplete(false);
+    setFoodLensMessages([]);
     setShowScanPreview(true);
     setScanResult({
       isFood: true,
+      scanType: 'BRANDED_PACKAGED_PRODUCT',
+      verificationStatus: 'database_estimate',
       name: item.name,
       ageBadge: item.ageBadge,
       stageName: item.stageName,
@@ -497,14 +667,13 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     }, 80);
   };
 
-  // Scan Now button handler (when query is typed, analyzes it; if query empty, scrolls to live camera scanner)
+  // Scan Now button handler (when query is typed, analyzes it via Gemini 4 + Search; if query empty, scrolls to live camera scanner)
   const handleScanNowClick = async (queryOverride?: string) => {
     playSound('pop');
     setShowAutocomplete(false);
     const queryToUse = (typeof queryOverride === 'string' ? queryOverride : searchQuery).trim();
 
     if (!queryToUse) {
-      // Empty input: take user directly to camera scanner section and activate camera
       scanSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
       if (!isCameraActive) {
         handleStartCamera();
@@ -512,7 +681,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       return;
     }
 
-    // Check if query matches a product in our autocomplete catalog for instant selection
     const exactMatch = autocompleteSuggestions.find(
       (item) => item.name.toLowerCase() === queryToUse.toLowerCase()
     );
@@ -521,9 +689,9 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       return;
     }
 
-    // Item query entered: execute food evaluation
     setShowScanPreview(true);
     setScanStatus('scanning');
+    setFoodLensMessages([]);
     setTimeout(() => {
       if (resultCardRef.current) {
         resultCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -536,9 +704,36 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       const res = await fetch('/api/analyze-food', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ foodQuery: queryToUse, language: language || 'en' })
+        body: JSON.stringify({
+          foodQuery: queryToUse,
+          language: language || 'en',
+          childContext: activeChildDietaryContext,
+        })
       });
       const data = await res.json();
+      if (!res.ok) {
+        setScanResult({
+          isFood: false,
+          errorMessage: data?.errorMessage || "Unable to verify that food right now. Please try again.",
+          name: queryToUse,
+          ageBadge: evalChildAge,
+          stageName: "Verification Notice",
+          score: "0 / 10",
+          novaLevel: "Uncertain",
+          calories: "-",
+          protein: "-",
+          sodium: "-",
+          blwStatus: "Unknown",
+          gumPinchTest: "N/A",
+          ingredients: [],
+          allergyCheck: "Please retry.",
+          pediatricTip: "Try searching with exact brand name & variant, or scan the nutrition facts label.",
+          texture: "N/A",
+          isSafeForBaby: false,
+        });
+        setScanStatus('error');
+        return;
+      }
       setScanResult(data);
       setScanStatus(data.isFood ? 'analyzed' : 'error');
       if (data.isFood) {
@@ -547,6 +742,70 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     } catch (err) {
       console.error("Query analysis error:", err);
       setScanStatus('error');
+    }
+  };
+
+  // Inline Follow-Up Chat Handler for Scanned Product / Label
+  const handleAskFoodLensFollowUp = async (questionOverride?: string) => {
+    const q = (typeof questionOverride === 'string' ? questionOverride : foodLensChatInput).trim();
+    if (!q || !scanResult || foodLensChatLoading) return;
+
+    playSound('glass');
+    const userMsg: FoodLensChatMessage = {
+      id: `fl_u_${Date.now()}`,
+      role: 'user',
+      content: q,
+    };
+    const nextHistory = [...foodLensMessages, userMsg];
+    setFoodLensMessages(nextHistory);
+    setFoodLensChatInput('');
+    setFoodLensChatLoading(true);
+
+    try {
+      const res = await fetch('/api/foodlens-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          scanResult,
+          messages: foodLensMessages.map((m) => ({ role: m.role, content: m.content })),
+          childContext: activeChildDietaryContext,
+          languagePromptModifier: getAIPromptModifier(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.answer) {
+        setFoodLensMessages((prev) => [
+          ...prev,
+          {
+            id: `fl_a_${Date.now()}`,
+            role: 'assistant',
+            content: data?.error || "Could not complete that follow-up right now. Please try again.",
+          },
+        ]);
+      } else {
+        setFoodLensMessages((prev) => [
+          ...prev,
+          {
+            id: `fl_a_${Date.now()}`,
+            role: 'assistant',
+            content: data.answer,
+            webSources: Array.isArray(data.webSources) ? data.webSources : [],
+          },
+        ]);
+      }
+      playSound('pop');
+    } catch {
+      setFoodLensMessages((prev) => [
+        ...prev,
+        {
+          id: `fl_a_${Date.now()}`,
+          role: 'assistant',
+          content: "Network delay encountered while checking FoodLens AI. Please send your question again.",
+        },
+      ]);
+    } finally {
+      setFoodLensChatLoading(false);
     }
   };
 
@@ -1038,18 +1297,31 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
         
         <div className="relative z-10 max-w-5xl mx-auto space-y-8">
           
-          {/* Section Heading */}
-          <div className="text-center w-full max-w-3xl mx-auto space-y-2">
+          {/* Section Heading + Child Context Strip */}
+          <div className="text-center w-full max-w-3xl mx-auto space-y-3">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-black tracking-widest uppercase">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              FOOD LENS · FOR ALL AGES
+              FOOD LENS · CHILD-AWARE SCANNER
             </span>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               Scan Nutrition Facts Label or Barcode
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">
-              Check nutrition values, texture safety, sodium limits, and allergen markers for all ages.
+              Check nutrition values, verified brand info, NOVA processing, and allergen alerts tailored to your child profile.
             </p>
+            <div className="pt-2 flex flex-col items-center gap-2">
+              <ChildProfileSelector
+                selectedChildId={foodLensChildId}
+                onSelectChild={(id) => setFoodLensChildId(id)}
+                sectionContextName="FoodLens AI"
+                allowGeneral={true}
+              />
+              {!isFoodLensGeneral && activeChildDietaryContext.allergiesIntolerances.length > 0 && (
+                <span className="text-[11px] font-bold text-amber-300">
+                  Active Allergy Guard for {evalChildName} ({evalChildAge}): {activeChildDietaryContext.allergiesIntolerances.join(', ')} · {activeChildDietaryContext.dietType}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* =========================================================
@@ -1314,8 +1586,47 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                 </div>
               )}
 
-              {/* Case 2: EDIBLE FOOD OR FOOD PACKAGE (Safe or Unsafe like Red Chili) */}
-              {scanStatus !== 'scanning' && scanResult && scanResult.isFood && (
+              {/* Case 2A: UNSUPPORTED COOKED / MIXED FOOD PLATE POLICY */}
+              {scanStatus !== 'scanning' && scanResult && scanResult.scanType === 'COOKED_OR_MIXED_PLATE' && (
+                <div className="space-y-5">
+                  <div className="flex items-center gap-2.5 text-amber-300 font-black text-xs uppercase tracking-widest">
+                    <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
+                    <span>Mixed / Cooked Plate Detected</span>
+                  </div>
+                  <h3 className="text-2xl sm:text-3xl font-black text-white">
+                    {scanResult.name || 'Cooked Dish / Mixed Food Plate'}
+                  </h3>
+                  <div className="p-5 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-100 text-sm sm:text-base leading-relaxed font-semibold">
+                    {scanResult.unsupportedPlateMessage ||
+                      'Food plate scanning is coming soon. For now, please scan a packaged food\'s nutrition facts label, ingredient list, or barcode to get accurate nutrition information.'}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowScanPreview(false);
+                        setScanResult(null);
+                        if (!isCameraActive) handleStartCamera();
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-xs cursor-pointer transition-all flex items-center gap-1.5"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Scan Package Label / Barcode</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputBottomRef.current?.click()}
+                      className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 cursor-pointer transition-all flex items-center gap-1.5"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-slate-300" />
+                      <span>Upload Nutrition Label Photo</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Case 2B: SUPPORTED EDIBLE FOOD, PACKAGED PRODUCT, LABEL, OR BARCODE */}
+              {scanStatus !== 'scanning' && scanResult && scanResult.isFood && scanResult.scanType !== 'COOKED_OR_MIXED_PLATE' && (
                 <div className="space-y-6">
                   {/* Top Header */}
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
@@ -1323,13 +1634,31 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                       <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                         <span className={`w-2.5 h-2.5 rounded-full ${scanResult.isSafeForBaby ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500 animate-ping'}`} />
                         <span className={`text-xs font-bold uppercase tracking-widest ${scanResult.isSafeForBaby ? 'text-emerald-300' : 'text-rose-400'}`}>
-                          {scanResult.isSafeForBaby 
-                            ? `${scanResult.stageName} · Verified IAP & FSSAI Guidelines` 
-                            : 'HIGH ALERT · Unsafe for Babies & Toddlers'}
+                          {scanResult.isSafeForBaby
+                            ? `${scanResult.stageName || 'Evaluated'} · ${evalChildName} (${evalChildAge})`
+                            : `SAFETY ALERT FOR ${evalChildName.toUpperCase()} (${evalChildAge})`}
                         </span>
+                        {scanResult.verificationStatus && (
+                          <span className="px-2.5 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            {scanResult.verificationStatus === 'label_ocr'
+                              ? 'Printed Label OCR'
+                              : scanResult.verificationStatus === 'web_verified'
+                              ? 'Google Search Verified'
+                              : scanResult.verificationStatus === 'barcode_matched'
+                              ? 'Barcode Verified'
+                              : scanResult.verificationStatus === 'database_estimate'
+                              ? 'Reference Estimate'
+                              : 'Verification Pending'}
+                          </span>
+                        )}
                         {scanResult.brandName && (
                           <span className="px-2.5 py-0.5 rounded-md font-black text-[11px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                            Brand: {scanResult.brandName}
+                            Brand: {scanResult.brandName}{scanResult.variant ? ` (${scanResult.variant})` : ''}
+                          </span>
+                        )}
+                        {scanResult.decodedBarcode && (
+                          <span className="px-2 py-0.5 rounded-md font-mono text-[10px] bg-white/10 text-slate-200 border border-white/15">
+                            Barcode: {scanResult.decodedBarcode}
                           </span>
                         )}
                         {scanResult.foodType && (
@@ -1337,13 +1666,15 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                             {scanResult.foodType}
                           </span>
                         )}
-                        <span className={`px-2.5 py-0.5 rounded-md font-black text-[11px] border ${
-                          scanResult.isSafeForBaby 
-                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' 
-                            : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                        }`}>
-                          {scanResult.ageBadge}
-                        </span>
+                        {scanResult.ageBadge && (
+                          <span className={`px-2.5 py-0.5 rounded-md font-black text-[11px] border ${
+                            scanResult.isSafeForBaby
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                          }`}>
+                            {scanResult.ageBadge}
+                          </span>
+                        )}
                       </div>
 
                       <h3 className="text-2xl sm:text-3xl font-black text-white flex items-baseline gap-2 flex-wrap">
@@ -1356,10 +1687,10 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                       </h3>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                       <div className={`px-4 py-2 rounded-2xl font-black text-sm sm:text-base border flex items-center gap-2 shadow-inner ${
-                        scanResult.isSafeForBaby 
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' 
+                        scanResult.isSafeForBaby
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                           : 'bg-rose-500/20 text-rose-300 border-rose-500/50'
                       }`}>
                         {scanResult.isSafeForBaby ? (
@@ -1367,28 +1698,52 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                         ) : (
                           <AlertTriangle className="w-5 h-5 text-rose-400" />
                         )}
-                        <span>Score: {calculateScoreForFood(scanResult)}</span>
+                        <span>Nutrition Score: {calculateScoreForFood(scanResult)}</span>
                       </div>
-                      <div className="px-3.5 py-2 rounded-2xl bg-amber-500/20 text-amber-300 font-bold text-xs sm:text-sm border border-amber-500/40">
-                        {scanResult.novaLevel}
+                      <div className="px-3.5 py-2 rounded-2xl bg-indigo-500/20 text-indigo-200 font-bold text-xs sm:text-sm border border-indigo-400/40">
+                        {scanResult.novaGroup && scanResult.novaClassificationName
+                          ? `${scanResult.novaGroup} · ${scanResult.novaClassificationName}`
+                          : scanResult.novaLevel}
                       </div>
                     </div>
                   </div>
 
-                  {/* Safety Warning Callout if Unsafe / Red Chili */}
+                  {/* Verified Web Sources Bar (when Google Search grounded branded product / barcode) */}
+                  {Array.isArray(scanResult.webSources) && scanResult.webSources.length > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-400/30 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-black text-cyan-300 uppercase tracking-wider text-[11px] mr-1">
+                        <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Verified Product Sources:</span>
+                      </span>
+                      {scanResult.webSources.map((src, idx) => (
+                        <a
+                          key={idx}
+                          href={src.uri}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-cyan-500/25 border border-white/15 text-cyan-200 hover:text-white font-semibold text-[11px] transition-colors"
+                        >
+                          <span className="truncate max-w-[200px]">{src.title}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Safety Warning Callout if Unsafe for Child */}
                   {!scanResult.isSafeForBaby && (
                     <div className="p-4 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-100 space-y-1">
                       <div className="flex items-center gap-2 font-black text-rose-300 text-sm">
                         <AlertTriangle className="w-4 h-4 text-rose-400" />
-                        <span>CRITICAL PEDIATRIC WARNING</span>
+                        <span>PEDIATRIC &amp; CHILD SAFETY WARNING ({evalChildName})</span>
                       </div>
                       <p className="text-xs sm:text-sm font-medium leading-relaxed">
-                        {scanResult.safetyWarning || "This food item is NOT safe for young children. Raw chilis and hot spices cause severe mucosal burning, coughing, choking, and acute gastric pain."}
+                        {scanResult.safetyWarning || "This item may pose an allergen, choking, sugar, or age-suitability risk for this child profile."}
                       </p>
                     </div>
                   )}
 
-                  {/* The 3 Required Clinical Sections: 1. NUTRIENTS ALL LISTED, 2. INGREDIENTS & ALLERGENS AS LISTED, 3. WHY THIS SCORE & SCORE CALCULATION */}
+                  {/* Clinical Sections: Nutrients, Ingredients, Independent NOVA Classification, Allergens, and Score */}
                   <div className="pt-2">
                     <FoodNutritionMetricsDisplay food={scanResult} />
                   </div>
@@ -1487,10 +1842,129 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                     </div>
                   )}
 
+                  {/* Inline Interactive "Ask FoodLens AI" Follow-Up Chat */}
+                  <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1f]/90 border border-indigo-400/30 space-y-4 shadow-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md">
+                          <MessageCircle className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm sm:text-base font-black text-white">
+                            Ask FoodLens AI About This Food
+                          </h4>
+                          <p className="text-[11px] text-slate-400">
+                            Personalized for <strong className="text-indigo-300">{evalChildName} ({evalChildAge})</strong> · Grounded in label data &amp; live search
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick Starter Follow-Up Chips */}
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        isFoodLensGeneral
+                          ? `What age is safe for ${scanResult.name}?`
+                          : `Is ${scanResult.name} safe for ${evalChildName} (${evalChildAge})?`,
+                        `What healthier homemade swap can I serve instead?`,
+                        `Check allergens & explain the NOVA processing group`,
+                      ].map((chip, cIdx) => (
+                        <button
+                          key={cIdx}
+                          type="button"
+                          disabled={foodLensChatLoading}
+                          onClick={() => handleAskFoodLensFollowUp(chip)}
+                          className="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 hover:text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Conversation Thread */}
+                    {foodLensMessages.length > 0 && (
+                      <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                        {foodLensMessages.map((m) => (
+                          <div
+                            key={m.id}
+                            className={`p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                              m.role === 'user'
+                                ? 'bg-indigo-600/30 border border-indigo-400/30 text-white ml-6'
+                                : 'bg-white/[0.04] border border-white/10 text-slate-100 mr-2 space-y-2'
+                            }`}
+                          >
+                            {m.role === 'user' ? (
+                              <p className="font-semibold">{m.content}</p>
+                            ) : (
+                              <>
+                                <div className="prose prose-invert prose-sm max-w-none text-slate-100">
+                                  <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
+                                </div>
+                                {m.webSources && m.webSources.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
+                                    {m.webSources.map((s, sIdx) => (
+                                      <a
+                                        key={sIdx}
+                                        href={s.uri}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-semibold border border-cyan-500/30 hover:text-white"
+                                      >
+                                        <span className="truncate max-w-[160px]">{s.title}</span>
+                                        <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        ))}
+                        {foodLensChatLoading && (
+                          <div className="flex items-center gap-2 text-xs text-indigo-300 py-2">
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Checking nutrition &amp; child profile for {evalChildName}...</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Input Row */}
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="text"
+                        value={foodLensChatInput}
+                        onChange={(e) => setFoodLensChatInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAskFoodLensFollowUp();
+                          }
+                        }}
+                        disabled={foodLensChatLoading}
+                        placeholder={`Ask about ${scanResult.name} for ${evalChildName}...`}
+                        className="flex-1 bg-black/50 border border-white/15 focus:border-indigo-400 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={foodLensChatLoading || !foodLensChatInput.trim()}
+                        onClick={() => handleAskFoodLensFollowUp()}
+                        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-emerald-500 hover:opacity-90 disabled:opacity-40 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all"
+                      >
+                        {foodLensChatLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )}
+                        <span>Ask</span>
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Actions footer */}
                   <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <span className="text-slate-400">
-                      Texture: <strong className="text-white">{scanResult.texture}</strong>
+                      Texture: <strong className="text-white">{scanResult.texture || 'Check label'}</strong>
                     </span>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
@@ -1528,6 +2002,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                         onClick={() => {
                           setShowScanPreview(false);
                           setScanResult(null);
+                          setFoodLensMessages([]);
                           if (!isCameraActive) handleStartCamera();
                         }}
                         className="text-emerald-400 font-bold hover:underline cursor-pointer"

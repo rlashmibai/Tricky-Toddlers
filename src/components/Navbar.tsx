@@ -408,8 +408,11 @@ export const Navbar: React.FC = () => {
     setLanguage('en');
     localStorage.setItem('tt_auth_mode', 'guest');
     localStorage.removeItem('user_logged_out');
-    localStorage.setItem('parent_name', 'Parent');
-    localStorage.setItem('baby_name', 'Child 1');
+    localStorage.setItem('parent_name', 'Lashmi');
+    localStorage.setItem('baby_name', 'Ashwath');
+    localStorage.setItem('child_1_name', 'Ashwath');
+    localStorage.setItem('child_2_name', 'Ananya');
+    localStorage.setItem('user_contact_email', 'lashmi****@gmail.com');
     setModePromptModal({ open: false });
 
     const destTab = targetTabAfter || 'ai';
@@ -426,7 +429,7 @@ export const Navbar: React.FC = () => {
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
 
-    triggerToast('You have now signed into Guest account.', 'success', 'Guest Session Active', 5000);
+    triggerToast('Signed into Guest account.', 'success', 'Guest Mode', 3500);
 
     try {
       await loginAsGuest();
@@ -439,8 +442,8 @@ export const Navbar: React.FC = () => {
       entryPoint: wasFromModal
         ? `Feature Popup Modal (${modalFeature || destTab})`
         : 'Top Navbar (Free Guest Access)',
-      personaName: 'Parent',
-      childProfile: 'Child 1 (2 Years 6 Months)',
+      personaName: 'Lashmi',
+      childProfile: 'Ashwath (2 Years 6 Months)',
       activeTab: destTab,
     });
   };
@@ -458,7 +461,7 @@ export const Navbar: React.FC = () => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-    triggerToast('You have been signed out safely.', 'info', 'Signed Out', 5000);
+    triggerToast('Signed out safely.', 'info', 'Signed Out', 3500);
 
     if (wasAccountUser && auth) {
       signOut(auth).catch((error) => {
@@ -509,7 +512,7 @@ export const Navbar: React.FC = () => {
                 >
                   <User className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
                   <span className="notranslate max-w-[78px] truncate" translate="no">
-                    {isGuestDemo ? 'Guest' : (profile?.parentName || profile?.firstName || 'Profile')}
+                    {isGuestDemo ? 'Lashmi' : (profile?.parentName || profile?.firstName || 'Profile')}
                   </span>
                 </Link>
               )}
@@ -792,7 +795,7 @@ export const Navbar: React.FC = () => {
                   >
                     <User className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
                     <span className="notranslate whitespace-nowrap max-w-[90px] truncate" translate="no">
-                      {isGuestDemo ? 'Guest' : (profile?.parentName?.split(' ')[0] || profile?.firstName || 'Account')}
+                      {isGuestDemo ? 'Lashmi' : (profile?.parentName?.split(' ')[0] || profile?.firstName || 'Account')}
                     </span>
                     <ChevronDown className={`w-3 h-3 text-white/60 shrink-0 transition-transform ${tabletAccountOpen ? 'rotate-180' : ''}`} />
                   </button>
@@ -828,7 +831,7 @@ export const Navbar: React.FC = () => {
                       {isSessionActive ? (
                         <>
                           <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-white/10">
-                            {isGuestDemo ? 'Guest Session Active' : 'Personal Account Active'}
+                            {isGuestDemo ? 'Guest: @Lashmi · lashmi****@gmail.com' : 'Personal Account Active'}
                           </div>
 
                           <Link
@@ -1570,7 +1573,7 @@ export const Navbar: React.FC = () => {
                         <p className="text-xs text-slate-400">
                           {isSessionActive
                             ? isGuestDemo
-                              ? 'Guest Session Active'
+                              ? 'Guest: @Lashmi · lashmi****@gmail.com'
                               : 'Personal Account Active'
                             : 'Sign in or explore site pages'}
                         </p>
@@ -1986,17 +1989,17 @@ export const Navbar: React.FC = () => {
                             </div>
 
                             <p className="text-[13px] sm:text-sm text-slate-200 leading-relaxed">
-                              Explore all features immediately with our pre-loaded demo family (<strong className="text-white">Parent</strong>) and switch anytime between:
+                              Explore all features immediately with our pre-loaded demo family (<strong className="text-white">Lashmi</strong>) and switch anytime between:
                             </p>
 
                             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
                                 <Baby className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                                <span>Child 1 (2y 6m · Toddler)</span>
+                                <span>Ashwath (2y 6m · Toddler)</span>
                               </span>
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-500/15 border border-teal-400/30 text-teal-200">
                                 <Baby className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-                                <span>Child 2 (3m · Infant)</span>
+                                <span>Ananya (3m · Infant)</span>
                               </span>
                             </div>
                           </div>

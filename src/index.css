@@ -147,6 +147,10 @@
   bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
   right: 0.875rem;
 }
+.mobile-toast-pos {
+  bottom: calc(4.85rem + env(safe-area-inset-bottom, 0px));
+  right: 0.75rem;
+}
 
 @media (min-width: 961px), (min-width: 768px) and (min-height: 541px) {
   .nav-desktop-only {
@@ -160,6 +164,10 @@
   }
   .mobile-scroll-top-pos {
     bottom: 1.5rem;
+    right: 1.5rem;
+  }
+  .mobile-toast-pos {
+    bottom: 1.25rem;
     right: 1.5rem;
   }
 }

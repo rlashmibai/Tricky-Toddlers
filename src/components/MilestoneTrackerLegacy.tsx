@@ -1195,7 +1195,7 @@ export const MilestoneTrackerLegacy: React.FC = () => {
     }
   }, [activeChildIndex]);
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
-  const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Child 2' : 'Child 1'));
+  const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath'));
   const [loggedMilestones, setLoggedMilestones] = useState<Record<string, LoggedMilestone>>({});
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);

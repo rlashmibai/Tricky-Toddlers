@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth, GUEST_DISPLAY_EMAIL } from '../lib/AuthContext';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { playSound } from '../lib/sounds';
 import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
 import { detectEmergencyCondition } from './SearchSection';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 import {
   APIProvider,
   Map as GoogleMap,
@@ -843,7 +844,7 @@ export const DEMO_LIVE_SESSIONS: DemoLiveSession[] = [
 
 export const ExpertPediatricianSection: React.FC = () => {
   const { language } = useLanguage();
-  const { user, profile, activeChild, isAccountUser } = useAuth();
+  const { user, profile, activeChild, activeChildIndex, isAccountUser } = useAuth();
   const navigate = useNavigate();
   const activePlan = profile?.plan || localStorage.getItem('user_plan') || 'free';
   
@@ -984,6 +985,9 @@ export const ExpertPediatricianSection: React.FC = () => {
   });
 
   const getProfileEmail = () => {
+    if (!isAccountUser) {
+      return GUEST_DISPLAY_EMAIL;
+    }
     const candidates = [
       profile?.contactEmail?.trim(),
       profile?.email?.trim(),
@@ -995,9 +999,11 @@ export const ExpertPediatricianSection: React.FC = () => {
         c &&
         !c.includes('securepass.internal') &&
         c.toLowerCase() !== 'lashm@gmail.com' &&
-        c.toLowerCase() !== 'lashmi@gmail.com'
+        c.toLowerCase() !== 'lashmi@gmail.com' &&
+        c.toLowerCase() !== 'ash****@gmail.com' &&
+        c.toLowerCase() !== GUEST_DISPLAY_EMAIL
     );
-    return valid || 'ash****@gmail.com';
+    return valid || '';
   };
 
   const [registeringSession, setRegisteringSession] = useState<DemoLiveSession | null>(null);
@@ -1024,7 +1030,7 @@ export const ExpertPediatricianSection: React.FC = () => {
     setRegisteredSessionIds(updated);
     try {
       localStorage.setItem('tt_registered_live_sessions', JSON.stringify(updated));
-      if (registerEmail.trim()) {
+      if (isAccountUser && registerEmail.trim()) {
         localStorage.setItem('user_contact_email', registerEmail.trim());
       }
     } catch (e) {
@@ -1698,22 +1704,24 @@ export const ExpertPediatricianSection: React.FC = () => {
   // Tab 4 Growth Reports states
   const parentName = isAccountUser
     ? (profile?.parentName || profile?.firstName || profile?.name || profile?.username || 'Parent')
-    : (profile?.parentName || profile?.firstName || profile?.name || localStorage.getItem('parent_name') || 'Parent');
+    : 'Lashmi';
   const [childName, setChildName] = useState(() => {
     const raw = activeChild?.name || profile?.babyName || profile?.childName || (!isAccountUser ? localStorage.getItem('baby_name') : null);
-    if (!isAccountUser && (!raw || raw.toLowerCase() === 'ashwath')) return 'Child 1';
-    if (!isAccountUser && raw.toLowerCase() === 'ananya') return 'Child 2';
-    return raw || (isAccountUser ? 'Child' : 'Child 1');
+    if (!isAccountUser) {
+      if (activeChild?.name) return activeChild.name;
+      return activeChildIndex === 2 ? 'Ananya' : 'Ashwath';
+    }
+    return raw || 'Child';
   });
 
   useEffect(() => {
     const nextName = activeChild?.name || profile?.babyName || profile?.childName;
-    if (nextName) {
-      if (!isAccountUser && nextName.toLowerCase() === 'ashwath') setChildName('Child 1');
-      else if (!isAccountUser && nextName.toLowerCase() === 'ananya') setChildName('Child 2');
-      else setChildName(nextName);
+    if (!isAccountUser) {
+      setChildName(activeChild?.name || (activeChildIndex === 2 ? 'Ananya' : 'Ashwath'));
+    } else if (nextName) {
+      setChildName(nextName);
     }
-  }, [activeChild?.name, profile?.babyName, profile?.childName, isAccountUser]);
+  }, [activeChild?.name, activeChildIndex, profile?.babyName, profile?.childName, isAccountUser]);
 
   const [childAge, setChildAge] = useState(12);
   const [childGender, setChildGender] = useState<"Boy" | "Girl">("Boy");
@@ -1910,7 +1918,7 @@ export const ExpertPediatricianSection: React.FC = () => {
     if (!liveUserQuestion.trim()) return;
 
     playSound('click');
-    setLiveChatMessages(prev => [...prev, { sender: "You (Parent)", text: liveUserQuestion, isUser: true }]);
+    setLiveChatMessages(prev => [...prev, { sender: `You (${parentName})`, text: liveUserQuestion, isUser: true }]);
     setLiveDoctorQueue(prev => [...prev, liveUserQuestion]);
     
     const userQ = liveUserQuestion;
@@ -4057,6 +4065,9 @@ export const ExpertPediatricianSection: React.FC = () => {
                             )}
                             <div className="space-y-3">
                               <div className={`p-4 sm:p-5 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap text-left ${isDoc ? 'bg-white/5 text-white/95 rounded-tl-none border border-white/10' : 'bg-indigo-600 text-white rounded-tr-none shadow-md'}`}>
+                                {!isDoc && (
+                                  <div className="text-[10px] font-bold text-indigo-200/80 mb-1">{parentName}</div>
+                                )}
                                 {msg.text}
                               </div>
 
@@ -4213,9 +4224,28 @@ export const ExpertPediatricianSection: React.FC = () => {
                     <input
                       type="text"
                       value={childName}
-                      onChange={(e) => setChildName(e.target.value)}
-                      placeholder="Child 1"
-                      className="w-full bg-[#141f38] border border-white/15 rounded-2xl px-4 py-3.5 text-base text-white focus:outline-none focus:border-amber-400 font-bold"
+                      readOnly={!isAccountUser}
+                      onMouseDown={(e) => {
+                        if (!isAccountUser) {
+                          e.preventDefault();
+                          triggerGuestAccountLockModal("Child's Name");
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (!isAccountUser && e.key !== 'Tab') {
+                          e.preventDefault();
+                          triggerGuestAccountLockModal("Child's Name");
+                        }
+                      }}
+                      onChange={(e) => {
+                        if (!isAccountUser) {
+                          triggerGuestAccountLockModal("Child's Name");
+                          return;
+                        }
+                        setChildName(e.target.value);
+                      }}
+                      placeholder={isAccountUser ? 'Child name' : 'Ashwath'}
+                      className={`w-full bg-[#141f38] border border-white/15 rounded-2xl px-4 py-3.5 text-base text-white focus:outline-none focus:border-amber-400 font-bold ${!isAccountUser ? 'cursor-not-allowed opacity-90' : ''}`}
                     />
                   </div>
 
@@ -4839,9 +4869,28 @@ export const ExpertPediatricianSection: React.FC = () => {
                   type="email"
                   required
                   value={registerEmail}
-                  onChange={(e) => setRegisterEmail(e.target.value)}
+                  readOnly={!isAccountUser}
+                  onMouseDown={(e) => {
+                    if (!isAccountUser) {
+                      e.preventDefault();
+                      triggerGuestAccountLockModal('Email Address / Mail ID');
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (!isAccountUser && e.key !== 'Tab') {
+                      e.preventDefault();
+                      triggerGuestAccountLockModal('Email Address / Mail ID');
+                    }
+                  }}
+                  onChange={(e) => {
+                    if (!isAccountUser) {
+                      triggerGuestAccountLockModal('Email Address / Mail ID');
+                      return;
+                    }
+                    setRegisterEmail(e.target.value);
+                  }}
                   placeholder="Enter your email address"
-                  className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 placeholder:text-white/30 font-medium"
+                  className={`w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 placeholder:text-white/30 font-medium ${!isAccountUser ? 'cursor-not-allowed opacity-90' : ''}`}
                 />
                 <p className="text-xs text-white/40">
                   We will send your webinar access link and session confirmation to this email address.

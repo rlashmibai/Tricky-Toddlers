@@ -36,6 +36,7 @@ import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
 import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
 import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 export const INDIAN_STATES_AND_UTS = [
   "Andaman and Nicobar Islands",
@@ -98,7 +99,35 @@ export const ProfilePage: React.FC = () => {
 
   const isMandatorySetup = Boolean(searchParams.get('mandatory') === 'true' || needsProfileSetup);
 
+  // Active guest account profile for Lashmi, Ashwath & Ananya (read-only in guest mode)
+  const isGuestAccount = !isAccountUser;
+
+  const guardGuestEdit = (attemptedField: string): boolean => {
+    if (isGuestAccount) {
+      triggerGuestAccountLockModal(attemptedField);
+      return true;
+    }
+    return false;
+  };
+
+  const handleGuestLockedInteract = (attemptedField: string) => (e: React.SyntheticEvent) => {
+    if (isGuestAccount) {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerGuestAccountLockModal(attemptedField);
+    }
+  };
+
+  const handleGuestLockedKeyDown = (attemptedField: string) => (e: React.KeyboardEvent) => {
+    if (isGuestAccount && e.key !== 'Tab') {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerGuestAccountLockModal(attemptedField);
+    }
+  };
+
   const [isChild2NotApplicable, setIsChild2NotApplicable] = useState<boolean>(() => {
+    if (!isAccountUser) return false;
     if (profile?.child2NotApplicable !== undefined) return Boolean(profile.child2NotApplicable);
     if (isAccountUser && !profile?.child2?.name) return false;
     return child2NotApplicable || (typeof window !== 'undefined' && localStorage.getItem('child_2_not_applicable') === 'true') || false;
@@ -114,32 +143,29 @@ export const ProfilePage: React.FC = () => {
     }
   }, [tabParam, navigate]);
 
-  // Active guest account profile for Parent, Child 1 & Child 2
-  const isGuestAccount = !isAccountUser;
-
-  // Profile fields: Guest Account uses Parent/Child 1/Child 2 demo defaults; Signed-in Account uses user's own settings
+  // Profile fields: Guest Account uses locked Lashmi/Ashwath/Ananya demo defaults; Signed-in Account uses user's own settings
   const [firstName, setFirstName] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.parentName || profile?.firstName || profile?.name || localStorage.getItem('parent_name') || profile?.username || '';
     }
-    return normalizeGuestParentName(profile?.firstName || profile?.parentName || profile?.name || localStorage.getItem('parent_name'));
+    return 'Lashmi';
   });
   const [lastName, setLastName] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.lastName || '';
     }
-    return (profile?.lastName && profile.lastName.toLowerCase() !== 'ashwath') ? profile.lastName : '';
+    return '';
   });
   const [contactEmail, setContactEmail] = useState<string>(() => {
+    if (!isAccountUser) {
+      if (typeof window !== 'undefined') localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
+      return GUEST_DISPLAY_EMAIL;
+    }
     const saved = localStorage.getItem('user_contact_email');
     if (saved && !saved.includes('securepass.internal') && !isLegacyGuestEmail(saved)) return saved;
     if (profile?.contactEmail && !isLegacyGuestEmail(profile.contactEmail) && !profile.contactEmail.includes('securepass.internal')) return profile.contactEmail;
     if (profile?.email && !profile.email.includes('securepass.internal') && !isLegacyGuestEmail(profile.email)) return profile.email;
     if (user?.email && !user.email.includes('securepass.internal') && !isLegacyGuestEmail(user.email)) return user.email;
-    if (!isAccountUser) {
-      localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
-      return GUEST_DISPLAY_EMAIL;
-    }
     return '';
   });
 
@@ -172,7 +198,7 @@ export const ProfilePage: React.FC = () => {
     if (isAccountUser) {
       return profile?.parentName || profile?.firstName || profile?.name || localStorage.getItem('parent_name') || profile?.username || '';
     }
-    return normalizeGuestParentName(profile?.parentName || localStorage.getItem('parent_name'));
+    return 'Lashmi';
   });
 
   // Child 1 Profile State
@@ -180,25 +206,27 @@ export const ProfilePage: React.FC = () => {
     if (isAccountUser) {
       return profile?.child1?.name || profile?.babyName || profile?.childName || localStorage.getItem('child_1_name') || localStorage.getItem('baby_name') || '';
     }
-    return normalizeGuestChild1Name(profile?.child1?.name || profile?.babyName || profile?.childName || localStorage.getItem('child_1_name') || localStorage.getItem('baby_name'));
+    return 'Ashwath';
   });
   const [child1DOB, setChild1DOB] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.child1?.birthDate || profile?.babyBirthDate || localStorage.getItem('child_1_dob') || localStorage.getItem('baby_birth_date') || '';
     }
-    return profile?.child1?.birthDate || profile?.babyBirthDate || localStorage.getItem('child_1_dob') || localStorage.getItem('baby_birth_date') || '2024-04-12';
+    return '2024-04-12';
   });
   const [child1Gender, setChild1Gender] = useState<string>(() => {
+    if (!isAccountUser) return 'Boy';
     return profile?.child1?.gender || localStorage.getItem('child_1_gender') || 'Boy';
   });
   const [child1BloodGroup, setChild1BloodGroup] = useState<string>(() => {
+    if (!isAccountUser) return 'O+';
     return profile?.child1?.bloodGroup || profile?.bloodGroup || localStorage.getItem('child_1_blood') || 'O+';
   });
   const [child1DietaryNotes, setChild1DietaryNotes] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.child1?.dietaryNotes || localStorage.getItem('child_1_dietary_notes') || '';
     }
-    return profile?.child1?.dietaryNotes || localStorage.getItem('child_1_dietary_notes') || 'Vegetarian, low salt, zero refined sugar';
+    return 'Vegetarian, low salt, zero refined sugar';
   });
 
   // Child 2 Profile State
@@ -206,25 +234,27 @@ export const ProfilePage: React.FC = () => {
     if (isAccountUser) {
       return profile?.child2?.name || localStorage.getItem('child_2_name') || '';
     }
-    return normalizeGuestChild2Name(profile?.child2?.name || localStorage.getItem('child_2_name'));
+    return 'Ananya';
   });
   const [child2DOB, setChild2DOB] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.child2?.birthDate || localStorage.getItem('child_2_dob') || '';
     }
-    return profile?.child2?.birthDate || localStorage.getItem('child_2_dob') || '2026-01-15';
+    return '2026-01-15';
   });
   const [child2Gender, setChild2Gender] = useState<string>(() => {
+    if (!isAccountUser) return 'Girl';
     return profile?.child2?.gender || localStorage.getItem('child_2_gender') || 'Girl';
   });
   const [child2BloodGroup, setChild2BloodGroup] = useState<string>(() => {
+    if (!isAccountUser) return 'B+';
     return profile?.child2?.bloodGroup || localStorage.getItem('child_2_blood') || 'B+';
   });
   const [child2DietaryNotes, setChild2DietaryNotes] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.child2?.dietaryNotes || localStorage.getItem('child_2_dietary_notes') || '';
     }
-    return profile?.child2?.dietaryNotes || localStorage.getItem('child_2_dietary_notes') || 'Mild lactose sensitivity, puree weaning stage';
+    return 'Mild lactose sensitivity, puree weaning stage';
   });
 
   // Active Child Index (1 or 2) - determines which child's profile is synced to health scans & guidance
@@ -330,10 +360,10 @@ export const ProfilePage: React.FC = () => {
       entryPoint: 'Profile Page',
       activeTab: 'profile',
     });
-    const childNameDisplay = child1Name || 'Child 1';
+    const childNameDisplay = child1Name || (isAccountUser ? 'Child 1' : 'Ashwath');
     const childAgeDisplay = calculateAge(child1DOB) || '2 Years';
     const childBloodDisplay = child1BloodGroup || 'O+';
-    const parentNameDisplay = parentName || 'Parent';
+    const parentNameDisplay = parentName || (isAccountUser ? 'Parent' : 'Lashmi');
     const contactEmailDisplay = contactEmail || 'Parent Contact';
     const locationDisplay = `${effectiveCity}, ${indianState}`;
     const printDate = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -507,6 +537,7 @@ export const ProfilePage: React.FC = () => {
 
   // 5. Data Retention Settings
   const handleDataRetentionChange = async (period: string) => {
+    if (guardGuestEdit('Data Retention Policy')) return;
     playSound('pop');
     setDataRetention(period);
     localStorage.setItem('data_retention_period', period);
@@ -549,50 +580,64 @@ export const ProfilePage: React.FC = () => {
 
   // Sync profile fields state when data loads
   useEffect(() => {
+    if (!isAccountUser) {
+      setFirstName('Lashmi');
+      setParentName('Lashmi');
+      setLastName('');
+      setContactEmail(GUEST_DISPLAY_EMAIL);
+      setChild1Name('Ashwath');
+      setChild1DOB('2024-04-12');
+      setChild1Gender('Boy');
+      setChild1BloodGroup('O+');
+      setChild1DietaryNotes('Vegetarian, low salt, zero refined sugar');
+      setChild2Name('Ananya');
+      setChild2DOB('2026-01-15');
+      setChild2Gender('Girl');
+      setChild2BloodGroup('B+');
+      setChild2DietaryNotes('Mild lactose sensitivity, puree weaning stage');
+      setIsChild2NotApplicable(false);
+      setIndianState('Karnataka');
+      setCity('Bengaluru (Bangalore)');
+      setIsCustomCity(false);
+      setCustomCityName('');
+      return;
+    }
+
     if (profile) {
       if (profile.parentName || profile.firstName || profile.name) {
-        const rawPName = profile.parentName || profile.firstName || profile.name;
-        const pName = isAccountUser ? rawPName : normalizeGuestParentName(rawPName);
+        const pName = profile.parentName || profile.firstName || profile.name;
         setFirstName(pName);
         setParentName(pName);
-      } else if (!isAccountUser) {
-        setFirstName('Parent');
-        setParentName('Parent');
       } else if (profile.username && !parentName) {
         setFirstName(profile.username);
         setParentName(profile.username);
       }
 
       if (profile.lastName !== undefined) {
-        setLastName(isAccountUser ? (profile.lastName || '') : ((profile.lastName && profile.lastName.toLowerCase() !== 'ashwath') ? profile.lastName : ''));
-      } else if (!isAccountUser) {
-        setLastName('');
+        setLastName(profile.lastName || '');
       }
 
-      if (profile.contactEmail && (isAccountUser || (!isLegacyGuestEmail(profile.contactEmail) && !profile.contactEmail.includes('securepass.internal')))) {
+      if (profile.contactEmail) {
         setContactEmail(profile.contactEmail);
         localStorage.setItem('user_contact_email', profile.contactEmail);
-      } else if (profile.email && !profile.email.includes('securepass.internal') && (isAccountUser || !isLegacyGuestEmail(profile.email))) {
+      } else if (profile.email && !profile.email.includes('securepass.internal')) {
         setContactEmail(profile.email);
         localStorage.setItem('user_contact_email', profile.email);
-      } else if (!isAccountUser) {
-        setContactEmail(GUEST_DISPLAY_EMAIL);
-        localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
       }
 
       if (profile.child1) {
-        if (profile.child1.name) setChild1Name(isAccountUser ? profile.child1.name : normalizeGuestChild1Name(profile.child1.name));
+        if (profile.child1.name) setChild1Name(profile.child1.name);
         if (profile.child1.birthDate) setChild1DOB(profile.child1.birthDate);
         if (profile.child1.gender) setChild1Gender(profile.child1.gender);
         if (profile.child1.bloodGroup) setChild1BloodGroup(profile.child1.bloodGroup);
         if (profile.child1.dietaryNotes !== undefined) setChild1DietaryNotes(profile.child1.dietaryNotes);
       } else if (profile.babyName || profile.childName) {
         const rawC1 = profile.babyName || profile.childName;
-        setChild1Name(isAccountUser ? rawC1 : normalizeGuestChild1Name(rawC1));
+        setChild1Name(rawC1);
         if (profile.babyBirthDate) setChild1DOB(profile.babyBirthDate);
       }
       if (profile.child2) {
-        if (profile.child2.name !== undefined) setChild2Name(isAccountUser ? profile.child2.name : normalizeGuestChild2Name(profile.child2.name));
+        if (profile.child2.name !== undefined) setChild2Name(profile.child2.name);
         if (profile.child2.birthDate !== undefined) setChild2DOB(profile.child2.birthDate);
         if (profile.child2.gender) setChild2Gender(profile.child2.gender);
         if (profile.child2.bloodGroup) setChild2BloodGroup(profile.child2.bloodGroup);
@@ -608,9 +653,6 @@ export const ProfilePage: React.FC = () => {
       if (profile.indianState) {
         setIndianState(profile.indianState);
         localStorage.setItem('user_indian_state', profile.indianState);
-      } else if (!isAccountUser) {
-        setIndianState('Karnataka');
-        localStorage.setItem('user_indian_state', 'Karnataka');
       }
 
       if (profile.city) {
@@ -625,11 +667,6 @@ export const ProfilePage: React.FC = () => {
             setIsCustomCity(false);
           }
         }
-      } else if (!isAccountUser) {
-        setCity('Bengaluru (Bangalore)');
-        localStorage.setItem('user_city', 'Bengaluru (Bangalore)');
-        setIsCustomCity(false);
-        setCustomCityName('');
       }
     }
   }, [profile, isGuestAccount, isAccountUser]);
@@ -646,7 +683,9 @@ export const ProfilePage: React.FC = () => {
   const isLanguageValid = Boolean(language && language.trim());
 
   // Child info from profile or Dietary Preferences
-  const savedChildName = profile?.childName || profile?.toddlerName || profile?.babyName || localStorage.getItem('baby_name') || 'Child 1';
+  const savedChildName = isAccountUser
+    ? (profile?.childName || profile?.toddlerName || profile?.babyName || localStorage.getItem('baby_name') || 'Child 1')
+    : 'Ashwath';
   const savedChildAge = profile?.toddlerAge || profile?.babyAge || localStorage.getItem('baby_age') || '1 Year';
 
   // Available cities computed for selected Indian state
@@ -658,6 +697,7 @@ export const ProfilePage: React.FC = () => {
 
   const handleUpdateProfile = async (e?: React.FormEvent | React.MouseEvent) => {
     if (e) e.preventDefault();
+    if (guardGuestEdit('Profile Settings')) return;
     if (!user || !db) return;
 
     // Strict validation: Required fields on General profile & Child 1
@@ -798,6 +838,7 @@ export const ProfilePage: React.FC = () => {
   };
 
   const handleStateSelect = async (stateVal: string) => {
+    if (guardGuestEdit('Indian State / UT')) return;
     playSound('glass');
     setIndianState(stateVal);
     localStorage.setItem('user_indian_state', stateVal);
@@ -827,6 +868,7 @@ export const ProfilePage: React.FC = () => {
   };
 
   const handleCitySelect = async (cityVal: string, isCustom = false) => {
+    if (guardGuestEdit('City / District')) return;
     if (!cityVal) return;
     playSound('glass');
     setCity(cityVal);
@@ -857,6 +899,7 @@ export const ProfilePage: React.FC = () => {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (guardGuestEdit('Account Password')) return;
     if (!user || !auth.currentUser) return;
     if (newPassword !== confirmPassword) {
       setError("New passwords do not match");
@@ -921,6 +964,37 @@ export const ProfilePage: React.FC = () => {
         {/* Top Save Changes Button Removed */}
       </div>
 
+      {/* Guest Read-Only Demo Banner */}
+      {isGuestAccount && (
+        <div className="mb-6 p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-indigo-950/80 via-[#0f172a] to-emerald-950/60 border border-indigo-400/35 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="p-2.5 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 shrink-0">
+              <Lock className="w-5 h-5 text-indigo-300" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                  Guest Account (Read-Only Demo)
+                </span>
+                <span className="text-[11px] font-mono text-indigo-200 bg-white/10 px-2 py-0.5 rounded-md">
+                  @Lashmi · lashmi****@gmail.com
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Profile details for <strong className="text-white">Lashmi</strong>, <strong className="text-white">Ashwath</strong>, and <strong className="text-white">Ananya</strong> are locked in Guest mode. Create a personal account to customize any details.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => triggerGuestAccountLockModal('Profile Settings')}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-black text-xs whitespace-nowrap shrink-0 shadow-lg shadow-indigo-500/25 cursor-pointer transition-all active:scale-95"
+          >
+            Create New Account
+          </button>
+        </div>
+      )}
+
       {/* Mandatory Profile Setup Welcome Banner */}
       {isMandatorySetup && (
         <div className="mb-8 p-6 sm:p-7 rounded-3xl bg-gradient-to-r from-amber-500/25 via-indigo-600/25 to-purple-600/25 border-2 border-amber-400/50 shadow-2xl backdrop-blur-xl">
@@ -962,11 +1036,20 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mb-6 p-4 bg-white/[0.02] rounded-2xl border border-white/5 flex items-center justify-between">
+              <div
+                onClick={isGuestAccount ? handleGuestLockedInteract('Username') : undefined}
+                className={`mb-6 p-4 bg-white/[0.02] rounded-2xl border border-white/5 flex items-center justify-between ${isGuestAccount ? 'cursor-pointer hover:border-indigo-400/30 transition-colors' : ''}`}
+              >
                 <div>
                   <label className="block text-[10px] font-bold text-white/40 uppercase tracking-widest mb-1">{t('username') || 'Username'}</label>
-                  <p className="font-mono text-lg text-white/90">@{isAccountUser ? (profile?.username || firstName || 'Parent') : normalizeGuestParentName(profile?.username || firstName)}</p>
+                  <p className="font-mono text-lg text-white/90">@{isAccountUser ? (profile?.username || firstName || 'Parent') : 'Lashmi'}</p>
                 </div>
+                {isGuestAccount && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-bold text-indigo-200">
+                    <Lock className="w-3 h-3" />
+                    <span>Locked</span>
+                  </span>
+                )}
               </div>
 
               <form onSubmit={handleUpdateProfile} className="space-y-6">
@@ -980,15 +1063,19 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="text"
                     required
+                    readOnly={isGuestAccount}
                     value={parentName}
+                    onClick={handleGuestLockedInteract('Parent Name')}
+                    onKeyDown={handleGuestLockedKeyDown('Parent Name')}
                     onChange={(e) => {
+                      if (guardGuestEdit('Parent Name')) return;
                       setParentName(e.target.value);
                       setFirstName(e.target.value);
                       localStorage.setItem('parent_name', e.target.value);
                     }}
-                    placeholder={isAccountUser ? "Enter your parent name" : "Enter parent name (e.g. Parent)"}
+                    placeholder={isAccountUser ? "Enter your parent name" : "Lashmi"}
                     className={`w-full bg-[#16223a] border rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-4 transition-all placeholder:text-white/20 ${
-                      !parentName.trim() ? 'border-rose-500/40 focus:border-rose-400 focus:ring-rose-500/10' : 'border-white/15 focus:border-indigo-400 focus:ring-indigo-500/10'
+                      isGuestAccount ? 'cursor-pointer border-white/15 opacity-95' : !parentName.trim() ? 'border-rose-500/40 focus:border-rose-400 focus:ring-rose-500/10' : 'border-white/15 focus:border-indigo-400 focus:ring-indigo-500/10'
                     }`}
                   />
                 </div>
@@ -1005,13 +1092,17 @@ export const ProfilePage: React.FC = () => {
                   </div>
                   <input
                     type="email"
+                    readOnly={isGuestAccount}
                     value={contactEmail}
+                    onClick={handleGuestLockedInteract('Email Address / Mail ID')}
+                    onKeyDown={handleGuestLockedKeyDown('Email Address / Mail ID')}
                     onChange={(e) => {
+                      if (guardGuestEdit('Email Address / Mail ID')) return;
                       setContactEmail(e.target.value);
                       localStorage.setItem('user_contact_email', e.target.value);
                     }}
                     placeholder={isAccountUser ? "parent@example.com" : GUEST_DISPLAY_EMAIL}
-                    className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 transition-all placeholder:text-white/20"
+                    className={`w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 transition-all placeholder:text-white/20 ${isGuestAccount ? 'cursor-pointer opacity-95' : ''}`}
                   />
                   <p className="text-[11px] text-white/40 ml-1">
                     Used for live webinar calendar invites, pediatric consultation appointment confirmations, and session updates.
@@ -1040,8 +1131,14 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="password"
                     required
+                    readOnly={isGuestAccount}
                     value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    onClick={handleGuestLockedInteract('Account Password')}
+                    onKeyDown={handleGuestLockedKeyDown('Account Password')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Account Password')) return;
+                      setCurrentPassword(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all"
                   />
                 </div>
@@ -1050,8 +1147,14 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="password"
                     required
+                    readOnly={isGuestAccount}
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onClick={handleGuestLockedInteract('Account Password')}
+                    onKeyDown={handleGuestLockedKeyDown('Account Password')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Account Password')) return;
+                      setNewPassword(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all"
                   />
                 </div>
@@ -1060,15 +1163,22 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="password"
                     required
+                    readOnly={isGuestAccount}
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onClick={handleGuestLockedInteract('Account Password')}
+                    onKeyDown={handleGuestLockedKeyDown('Account Password')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Account Password')) return;
+                      setConfirmPassword(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all"
                   />
                 </div>
 
                 <div className="pt-4 border-t border-white/5">
                   <button
-                    type="submit"
+                    type={isGuestAccount ? 'button' : 'submit'}
+                    onClick={isGuestAccount ? handleGuestLockedInteract('Account Password') : undefined}
                     disabled={loading}
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white/5 text-white/80 border border-white/15 rounded-xl font-bold hover:bg-white/10 hover:text-white transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
@@ -1118,7 +1228,7 @@ export const ProfilePage: React.FC = () => {
                   }`}
                 >
                   <Baby className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">Child 1: {child1Name || 'Child 1'}</span>
+                  <span className="whitespace-nowrap">Child 1: {child1Name || (isAccountUser ? 'Child 1' : 'Ashwath')}</span>
                 </button>
                 {!isChild2NotApplicable && (
                   <button
@@ -1131,7 +1241,7 @@ export const ProfilePage: React.FC = () => {
                     }`}
                   >
                     <Baby className="w-4 h-4 shrink-0" />
-                    <span className="whitespace-nowrap">Child 2: {child2Name || 'Child 2'}</span>
+                    <span className="whitespace-nowrap">Child 2: {child2Name || (isAccountUser ? 'Child 2' : 'Ananya')}</span>
                   </button>
                 )}
               </div>
@@ -1143,7 +1253,12 @@ export const ProfilePage: React.FC = () => {
                 <input
                   type="checkbox"
                   checked={isChild2NotApplicable}
+                  onClick={handleGuestLockedInteract('Child Profile 2')}
                   onChange={async (e) => {
+                    if (guardGuestEdit('Child Profile 2')) {
+                      e.preventDefault();
+                      return;
+                    }
                     const checked = e.target.checked;
                     playSound('pop');
                     setIsChild2NotApplicable(checked);
@@ -1190,9 +1305,15 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="text"
                     required
+                    readOnly={isGuestAccount}
                     value={child1Name}
-                    onChange={(e) => setChild1Name(e.target.value)}
-                    placeholder="e.g. Child 1"
+                    onClick={handleGuestLockedInteract('Child 1 Name')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 1 Name')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 1 Name')) return;
+                      setChild1Name(e.target.value);
+                    }}
+                    placeholder={isAccountUser ? "e.g. Child 1" : "Ashwath"}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 placeholder:text-slate-500 font-medium"
                   />
                 </div>
@@ -1210,8 +1331,15 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="date"
                     required
+                    readOnly={isGuestAccount}
                     value={child1DOB}
-                    onChange={(e) => setChild1DOB(e.target.value)}
+                    onMouseDown={handleGuestLockedInteract('Child 1 Date of Birth')}
+                    onClick={handleGuestLockedInteract('Child 1 Date of Birth')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 1 Date of Birth')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 1 Date of Birth')) return;
+                      setChild1DOB(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-emerald-400/40 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium cursor-pointer"
                   />
                 </div>
@@ -1222,7 +1350,12 @@ export const ProfilePage: React.FC = () => {
                   </label>
                   <select
                     value={child1Gender}
-                    onChange={(e) => setChild1Gender(e.target.value)}
+                    onMouseDown={handleGuestLockedInteract('Child 1 Gender')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 1 Gender')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 1 Gender')) return;
+                      setChild1Gender(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium cursor-pointer"
                   >
                     <option value="Boy">Boy</option>
@@ -1237,7 +1370,12 @@ export const ProfilePage: React.FC = () => {
                   </label>
                   <select
                     value={child1BloodGroup}
-                    onChange={(e) => setChild1BloodGroup(e.target.value)}
+                    onMouseDown={handleGuestLockedInteract('Child 1 Blood Group')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 1 Blood Group')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 1 Blood Group')) return;
+                      setChild1BloodGroup(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium cursor-pointer"
                   >
                     {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'Not Known'].map(bg => (
@@ -1259,9 +1397,15 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="text"
                     required
+                    readOnly={isGuestAccount}
                     value={child2Name}
-                    onChange={(e) => setChild2Name(e.target.value)}
-                    placeholder="e.g. Child 2"
+                    onClick={handleGuestLockedInteract('Child 2 Name')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 2 Name')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 2 Name')) return;
+                      setChild2Name(e.target.value);
+                    }}
+                    placeholder={isAccountUser ? "e.g. Child 2" : "Ananya"}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 placeholder:text-slate-500 font-medium"
                   />
                 </div>
@@ -1279,8 +1423,15 @@ export const ProfilePage: React.FC = () => {
                   <input
                     type="date"
                     required
+                    readOnly={isGuestAccount}
                     value={child2DOB}
-                    onChange={(e) => setChild2DOB(e.target.value)}
+                    onMouseDown={handleGuestLockedInteract('Child 2 Date of Birth')}
+                    onClick={handleGuestLockedInteract('Child 2 Date of Birth')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 2 Date of Birth')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 2 Date of Birth')) return;
+                      setChild2DOB(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-emerald-400/40 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium cursor-pointer"
                   />
                 </div>
@@ -1291,7 +1442,12 @@ export const ProfilePage: React.FC = () => {
                   </label>
                   <select
                     value={child2Gender}
-                    onChange={(e) => setChild2Gender(e.target.value)}
+                    onMouseDown={handleGuestLockedInteract('Child 2 Gender')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 2 Gender')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 2 Gender')) return;
+                      setChild2Gender(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium cursor-pointer"
                   >
                     <option value="Girl">Girl</option>
@@ -1306,7 +1462,12 @@ export const ProfilePage: React.FC = () => {
                   </label>
                   <select
                     value={child2BloodGroup}
-                    onChange={(e) => setChild2BloodGroup(e.target.value)}
+                    onMouseDown={handleGuestLockedInteract('Child 2 Blood Group')}
+                    onKeyDown={handleGuestLockedKeyDown('Child 2 Blood Group')}
+                    onChange={(e) => {
+                      if (guardGuestEdit('Child 2 Blood Group')) return;
+                      setChild2BloodGroup(e.target.value);
+                    }}
                     className="w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 font-medium cursor-pointer"
                   >
                     {['B+', 'B-', 'O+', 'O-', 'A+', 'A-', 'AB+', 'AB-', 'Not Known'].map(bg => (
@@ -1347,7 +1508,10 @@ export const ProfilePage: React.FC = () => {
                 <select
                   id="profile-state-select"
                   value={indianState}
+                  onMouseDown={handleGuestLockedInteract('Indian State / UT')}
+                  onKeyDown={handleGuestLockedKeyDown('Indian State / UT')}
                   onChange={(e) => {
+                    if (guardGuestEdit('Indian State / UT')) return;
                     const newState = e.target.value;
                     setIndianState(newState);
                     localStorage.setItem('user_indian_state', newState);
@@ -1387,7 +1551,10 @@ export const ProfilePage: React.FC = () => {
                   id="profile-city-select"
                   disabled={!indianState}
                   value={isCustomCity ? 'Custom City (Type name)...' : city}
+                  onMouseDown={handleGuestLockedInteract('City / District')}
+                  onKeyDown={handleGuestLockedKeyDown('City / District')}
                   onChange={(e) => {
+                    if (guardGuestEdit('City / District')) return;
                     const val = e.target.value;
                     if (val === 'Custom City (Type name)...') {
                       setIsCustomCity(true);
@@ -1418,8 +1585,12 @@ export const ProfilePage: React.FC = () => {
                   <div className="pt-2">
                     <input
                       type="text"
+                      readOnly={isGuestAccount}
                       value={customCityName}
+                      onClick={handleGuestLockedInteract('City / District')}
+                      onKeyDown={handleGuestLockedKeyDown('City / District')}
                       onChange={(e) => {
+                        if (guardGuestEdit('City / District')) return;
                         setCustomCityName(e.target.value);
                         localStorage.setItem('user_city', e.target.value.trim());
                       }}
@@ -1520,11 +1691,33 @@ export const ProfilePage: React.FC = () => {
                   <p className="text-xs text-white/50 mb-3">{option.description}</p>
                   <div className="flex gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-indigo-500/30 bg-indigo-500/10 text-indigo-500 focus:ring-indigo-500/20" />
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        onClick={handleGuestLockedInteract('Notification Settings')}
+                        onChange={(e) => {
+                          if (guardGuestEdit('Notification Settings')) {
+                            e.preventDefault();
+                            e.target.checked = true;
+                          }
+                        }}
+                        className="w-4 h-4 rounded border-indigo-500/30 bg-indigo-500/10 text-indigo-500 focus:ring-indigo-500/20"
+                      />
                       <span className="text-xs text-white/70">Email</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-indigo-500/30 bg-indigo-500/10 text-indigo-500 focus:ring-indigo-500/20" />
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        onClick={handleGuestLockedInteract('Notification Settings')}
+                        onChange={(e) => {
+                          if (guardGuestEdit('Notification Settings')) {
+                            e.preventDefault();
+                            e.target.checked = true;
+                          }
+                        }}
+                        className="w-4 h-4 rounded border-indigo-500/30 bg-indigo-500/10 text-indigo-500 focus:ring-indigo-500/20"
+                      />
                       <span className="text-xs text-white/70">Mobile App</span>
                     </label>
                   </div>
@@ -1565,7 +1758,12 @@ export const ProfilePage: React.FC = () => {
                 <input
                   type="checkbox"
                   checked={allowDirectMessages}
+                  onClick={handleGuestLockedInteract('1:1 Direct Messaging Setting')}
                   onChange={async (e) => {
+                    if (guardGuestEdit('1:1 Direct Messaging Setting')) {
+                      e.preventDefault();
+                      return;
+                    }
                     const checked = e.target.checked;
                     playSound('pop');
                     setAllowDirectMessages(checked);
@@ -1758,6 +1956,8 @@ export const ProfilePage: React.FC = () => {
                 </div>
                 <select
                   value={dataRetention}
+                  onMouseDown={handleGuestLockedInteract('Data Retention Policy')}
+                  onKeyDown={handleGuestLockedKeyDown('Data Retention Policy')}
                   onChange={(e) => handleDataRetentionChange(e.target.value)}
                   className="w-full bg-[#111c30] border border-white/15 rounded-xl px-3 py-2 text-white text-xs font-semibold focus:outline-none focus:border-emerald-400 cursor-pointer"
                 >

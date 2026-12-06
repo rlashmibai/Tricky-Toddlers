@@ -153,11 +153,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={{ showToast, dismissToast }}>
       {children}
 
-      {/* Global Glass-Card Toast Notification Stack */}
+      {/* Global Glass-Card Toast Notification Stack (Bottom-Right Corner, Responsive & Compact) */}
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="fixed top-20 right-3 sm:right-6 z-[250] flex flex-col gap-2.5 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none"
+        className="fixed mobile-toast-pos z-[250] flex flex-col-reverse items-end gap-2 max-w-[calc(100vw-1.5rem)] pointer-events-none"
       >
         <AnimatePresence>
           {toasts.map((toast) => {
@@ -167,26 +167,26 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             return (
               <motion.div
                 key={toast.id}
-                initial={{ opacity: 0, x: 30, scale: 0.96 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 30, scale: 0.96 }}
+                initial={{ opacity: 0, y: 16, x: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, x: 16, scale: 0.96 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                className={`pointer-events-auto relative overflow-hidden glass-card rounded-2xl border ${style.border} backdrop-blur-2xl shadow-2xl shadow-black/60 p-3.5 sm:p-4`}
+                className={`pointer-events-auto relative overflow-hidden glass-card w-auto max-w-[270px] sm:max-w-[310px] lg:max-w-[340px] rounded-xl border ${style.border} backdrop-blur-2xl shadow-2xl shadow-black/60 px-3 py-2 sm:px-3.5 sm:py-2.5`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-2.5">
                   <div
-                    className={`w-9 h-9 rounded-xl border ${style.iconBg} flex items-center justify-center shrink-0 shadow-inner`}
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border ${style.iconBg} flex items-center justify-center shrink-0 shadow-inner`}
                   >
-                    <IconComponent className="w-4.5 h-4.5" />
+                    <IconComponent className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
 
-                  <div className="flex-1 min-w-0 pr-1">
+                  <div className="flex-1 min-w-0 pr-0.5">
                     {toast.title && (
-                      <div className={`text-xs font-black uppercase tracking-wider ${style.titleColor}`}>
+                      <div className={`text-[10px] sm:text-[11px] font-black uppercase tracking-wider leading-tight ${style.titleColor}`}>
                         {toast.title}
                       </div>
                     )}
-                    <p className="text-xs sm:text-sm font-semibold text-white leading-snug mt-0.5 break-words">
+                    <p className="text-[11.5px] sm:text-xs font-semibold text-white leading-snug mt-0.5 break-words">
                       {toast.message}
                     </p>
                   </div>
@@ -198,9 +198,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                       dismissToast(toast.id);
                     }}
                     aria-label="Dismiss notification"
-                    className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer"
+                    className="w-6 h-6 rounded-md bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3 h-3" />
                   </button>
                 </div>
               </motion.div>

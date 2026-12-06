@@ -61,7 +61,7 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
                       accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
                       eventType: 'persona_switch',
                       entryPoint: `Persona Switch (${sectionContextName})`,
-                      personaName: isAccountUser ? (profile?.parentName || profile?.username || 'Parent') : 'Parent',
+                      personaName: isAccountUser ? (profile?.parentName || profile?.username || 'Parent') : 'Lashmi',
                       childProfile: 'General (All Ages)',
                       activeTab: sectionContextName,
                     });
@@ -132,7 +132,7 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
                       accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
                       eventType: 'persona_switch',
                       entryPoint: `Persona Switch (${sectionContextName})`,
-                      personaName: isAccountUser ? (profile?.parentName || profile?.username || 'Parent') : 'Parent',
+                      personaName: isAccountUser ? (profile?.parentName || profile?.username || 'Parent') : 'Lashmi',
                       childProfile: `${cp.name} (${cp.age})`,
                       activeTab: sectionContextName,
                     });

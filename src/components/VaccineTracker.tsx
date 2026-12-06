@@ -649,7 +649,7 @@ export const VaccineTracker: React.FC = () => {
     }
   }, [activeChildIndex]);
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
-  const childName = currentChild?.name || profile?.babyName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Child 2' : 'Child 1'));
+  const childName = currentChild?.name || profile?.babyName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath'));
 
   // Load vaccines from localStorage or profile or defaults - strictly 0% by default (all upcoming)
   const [vaccines, setVaccines] = useState<ComprehensiveVaccine[]>(() => {

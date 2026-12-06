@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { 
@@ -22,7 +22,8 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth, GUEST_DISPLAY_EMAIL } from '../lib/AuthContext';
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 type FeedbackCategory = 'feedback' | 'story' | 'suggestion' | 'help' | 'collaboration';
 
@@ -40,15 +41,33 @@ interface FeedbackSubmission {
 }
 
 export const ContactFeedbackPage: React.FC = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, isAccountUser } = useAuth();
   const [category, setCategory] = useState<FeedbackCategory>('feedback');
-  const [name, setName] = useState(profile?.parentName || profile?.name || user?.displayName || localStorage.getItem('parent_name') || 'Parent');
+  const [name, setName] = useState(
+    isAccountUser ? (profile?.parentName || profile?.name || user?.displayName || 'Parent') : 'Lashmi'
+  );
   
   // Do not pre-fill auto-generated internal guest email addresses
-  const cleanInitialEmail = (user?.email && !user.email.includes('guest_auto') && !user.email.includes('securepass.internal'))
+  const cleanInitialEmail = !isAccountUser
+    ? GUEST_DISPLAY_EMAIL
+    : (user?.email && !user.email.includes('guest_auto') && !user.email.includes('securepass.internal'))
     ? user.email
     : '';
   const [email, setEmail] = useState(cleanInitialEmail);
+
+  useEffect(() => {
+    if (!isAccountUser) {
+      setName('Lashmi');
+      setEmail(GUEST_DISPLAY_EMAIL);
+    } else {
+      if (profile?.parentName || profile?.name || user?.displayName) {
+        setName(profile?.parentName || profile?.name || user?.displayName || 'Parent');
+      }
+      if (user?.email && !user.email.includes('guest_auto') && !user.email.includes('securepass.internal')) {
+        setEmail(user.email);
+      }
+    }
+  }, [isAccountUser, profile?.parentName, profile?.name, user?.displayName, user?.email]);
   
   const [toddlerAge, setToddlerAge] = useState('1-2 years');
   const [message, setMessage] = useState('');
@@ -303,9 +322,28 @@ export const ContactFeedbackPage: React.FC = () => {
                       type="text"
                       required
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Parent"
-                      className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 text-sm transition-all"
+                      readOnly={!isAccountUser}
+                      onMouseDown={(e) => {
+                        if (!isAccountUser) {
+                          e.preventDefault();
+                          triggerGuestAccountLockModal('Parent Name');
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (!isAccountUser && e.key !== 'Tab') {
+                          e.preventDefault();
+                          triggerGuestAccountLockModal('Parent Name');
+                        }
+                      }}
+                      onChange={(e) => {
+                        if (!isAccountUser) {
+                          triggerGuestAccountLockModal('Parent Name');
+                          return;
+                        }
+                        setName(e.target.value);
+                      }}
+                      placeholder="e.g. Lashmi"
+                      className={`w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 text-sm transition-all ${!isAccountUser ? 'cursor-not-allowed opacity-90' : ''}`}
                     />
                   </div>
 
@@ -314,9 +352,28 @@ export const ContactFeedbackPage: React.FC = () => {
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      readOnly={!isAccountUser}
+                      onMouseDown={(e) => {
+                        if (!isAccountUser) {
+                          e.preventDefault();
+                          triggerGuestAccountLockModal('Email Address / Mail ID');
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (!isAccountUser && e.key !== 'Tab') {
+                          e.preventDefault();
+                          triggerGuestAccountLockModal('Email Address / Mail ID');
+                        }
+                      }}
+                      onChange={(e) => {
+                        if (!isAccountUser) {
+                          triggerGuestAccountLockModal('Email Address / Mail ID');
+                          return;
+                        }
+                        setEmail(e.target.value);
+                      }}
                       placeholder="eg abc@gmail.com"
-                      className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 text-sm transition-all"
+                      className={`w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 text-sm transition-all ${!isAccountUser ? 'cursor-not-allowed opacity-90' : ''}`}
                     />
                   </div>
                 </div>

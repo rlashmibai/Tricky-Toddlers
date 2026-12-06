@@ -375,10 +375,15 @@ export async function trackSiteAnalyticsEvent(input: SiteAnalyticsEventInput): P
       input.accountType === 'URL Visit'
         ? 'URL Visit'
         : input.accountType === 'Guest Account'
-        ? (activeIdx === 2 ? 'Child 2 (3 Months)' : 'Child 1 (2 Years 6 Months)')
+        ? (activeIdx === 2 ? 'Ananya (3 Months)' : 'Ashwath (2 Years 6 Months)')
         : (localStorage.getItem('baby_name') || 'Child 1');
 
-    const defaultPersona = input.accountType === 'URL Visit' ? 'Visitor' : (localStorage.getItem('parent_name') || 'Parent');
+    const defaultPersona =
+      input.accountType === 'URL Visit'
+        ? 'Visitor'
+        : input.accountType === 'Guest Account'
+        ? 'Lashmi'
+        : (localStorage.getItem('parent_name') || 'Parent');
     const personaName = (input.personaName || defaultPersona).trim().slice(0, 80) || 'Visitor';
     const childProfile = (input.childProfile || defaultChild).trim().slice(0, 80) || 'URL Visit';
     const activeTab = (input.activeTab || (input.accountType === 'URL Visit' ? 'landing' : 'ai')).trim().slice(0, 60) || 'ai';

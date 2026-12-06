@@ -75,8 +75,8 @@ export const cleanParentIndianUsername = (name?: string, idOrHint?: string): str
   }
 
   // Standardize demo accounts
-  if (lower === 'lakshmi') return 'Parent';
-  if (lower === 'lashmi') return 'Parent';
+  if (lower === 'lakshmi') return 'Lashmi';
+  if (lower === 'lashmi') return 'Lashmi';
   if (lower === 'parent') return 'Parent';
 
   // Map legacy usernames to Indian parent handles (mix of first name only & first + last name)
@@ -694,11 +694,9 @@ export const CommunityBoard: React.FC = () => {
   const [moderationSuccessMsg, setModerationSuccessMsg] = useState<string | null>(null);
   const [moderatingReplyId, setModeratingReplyId] = useState<string | null>(null);
   
-  const currentAuthorName = cleanParentIndianUsername(
-    isAccountUser
-      ? (profile?.parentName || profile?.name || profile?.firstName || profile?.username || 'Parent')
-      : (profile?.parentName || profile?.name || profile?.firstName || localStorage.getItem('parent_name') || 'Parent')
-  );
+  const currentAuthorName = isAccountUser
+    ? cleanParentIndianUsername(profile?.parentName || profile?.name || profile?.firstName || profile?.username || 'Parent')
+    : 'Lashmi';
   
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -1029,11 +1027,18 @@ export const CommunityBoard: React.FC = () => {
     };
 
     // Ensure all posts have appropriate, topic-matched conversations with Indian parent handles
+    const resolveCommunityAuthor = (rawName: string | undefined, docId: string, uid?: string) => {
+      if (!isAccountUser && ((uid && user?.uid && uid === user.uid) || (rawName || '').trim().toLowerCase() === 'parent')) {
+        return 'Lashmi';
+      }
+      return cleanParentIndianUsername(rawName, docId);
+    };
+
     const enrichedPosts = posts.map(p => {
-      const sanitizedUsername = cleanParentIndianUsername(p.username, p.id);
+      const sanitizedUsername = resolveCommunityAuthor(p.username, p.id, p.userId);
       const existingReplies = (p.replies || []).map(r => ({
         ...r,
-        username: cleanParentIndianUsername(r.username, r.id)
+        username: resolveCommunityAuthor(r.username, r.id, r.userId)
       }));
       if (existingReplies.length < 5) {
         const matchedReplies = findMatchingSeedOrReplies(p);
@@ -1044,7 +1049,7 @@ export const CommunityBoard: React.FC = () => {
             ...existingReplies,
             ...matchedReplies.slice(existingReplies.length).map(r => ({
               ...r,
-              username: cleanParentIndianUsername(r.username, r.id)
+              username: resolveCommunityAuthor(r.username, r.id, r.userId)
             }))
           ]
         };
@@ -1065,7 +1070,7 @@ export const CommunityBoard: React.FC = () => {
     });
 
     return combined;
-  }, [posts]);
+  }, [posts, isAccountUser, user?.uid]);
 
   const filteredPosts = React.useMemo(() => {
     if (!selectedHashtag) return displayPosts;

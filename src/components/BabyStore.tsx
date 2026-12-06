@@ -37,6 +37,8 @@ import { playSound } from '../lib/sounds';
 import { useLanguage } from '../lib/LanguageContext';
 import { triggerToast } from '../lib/ToastContext';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { useAuth } from '../lib/AuthContext';
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 import { Product, PRODUCTS } from "../data/storeProducts";
 export type { Product };
@@ -73,6 +75,7 @@ const CATEGORIES = [
 
 export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'catalog' }) => {
   const { t } = useLanguage();
+  const { isAccountUser, profile } = useAuth();
   const [selectedAge, setSelectedAge] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -116,10 +119,18 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
   const [orderId, setOrderId] = useState<string>('');
 
   // Checkout address form
-  const [addressName, setAddressName] = useState('Parent');
+  const [addressName, setAddressName] = useState(() => (isAccountUser ? (profile?.parentName || profile?.firstName || 'Parent') : 'Lashmi'));
   const [addressStreet, setAddressStreet] = useState('Flat 402, Lotus Heights, Bandra West');
   const [addressCity, setAddressCity] = useState('Mumbai, Maharashtra');
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'cod'>('upi');
+
+  useEffect(() => {
+    if (!isAccountUser) {
+      setAddressName('Lashmi');
+    } else if (profile?.parentName || profile?.firstName) {
+      setAddressName(profile?.parentName || profile?.firstName || 'Parent');
+    }
+  }, [isAccountUser, profile?.parentName, profile?.firstName]);
 
   useEffect(() => {
     localStorage.setItem('tricky_toddler_cart_v3', JSON.stringify(cart));
@@ -808,9 +819,28 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
                   <input
                     type="text"
                     value={addressName}
-                    onChange={(e) => setAddressName(e.target.value)}
+                    readOnly={!isAccountUser}
+                    onMouseDown={(e) => {
+                      if (!isAccountUser) {
+                        e.preventDefault();
+                        triggerGuestAccountLockModal('Recipient / Parent Name');
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (!isAccountUser && e.key !== 'Tab') {
+                        e.preventDefault();
+                        triggerGuestAccountLockModal('Recipient / Parent Name');
+                      }
+                    }}
+                    onChange={(e) => {
+                      if (!isAccountUser) {
+                        triggerGuestAccountLockModal('Recipient / Parent Name');
+                        return;
+                      }
+                      setAddressName(e.target.value);
+                    }}
                     placeholder="Recipient Full Name"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-xs text-white font-bold focus:border-cheerful-yellow outline-none"
+                    className={`w-full bg-white/5 border border-white/10 rounded-xl p-3 text-xs text-white font-bold focus:border-cheerful-yellow outline-none ${!isAccountUser ? 'cursor-not-allowed opacity-90' : ''}`}
                   />
                   <input
                     type="text"

@@ -30,20 +30,23 @@ export const LoginForm: React.FC = () => {
     try {
       localStorage.setItem('tt_auth_mode', 'guest');
       localStorage.removeItem('user_logged_out');
-      localStorage.setItem('parent_name', 'Parent');
-      localStorage.setItem('baby_name', 'Child 1');
+      localStorage.setItem('parent_name', 'Lashmi');
+      localStorage.setItem('baby_name', 'Ashwath');
+      localStorage.setItem('child_1_name', 'Ashwath');
+      localStorage.setItem('child_2_name', 'Ananya');
+      localStorage.setItem('user_contact_email', 'lashmi****@gmail.com');
       await loginAsGuest();
       setSessionActive(true);
       trackSiteAnalyticsEvent({
         accountType: 'Guest Account',
         entryPoint: 'Sign-In Page (Free Guest Access)',
-        personaName: 'Parent',
-        childProfile: 'Child 1 (2 Years 6 Months)',
+        personaName: 'Lashmi',
+        childProfile: 'Ashwath (2 Years 6 Months)',
         activeTab: 'ai',
       });
       window.dispatchEvent(new CustomEvent('nav-tab-refresh', { detail: { tab: 'ai' } }));
       navigate('/?tab=ai', { replace: true });
-      triggerToast('You have now signed into Guest account.', 'success', 'Guest Session Active', 5000);
+      triggerToast('Signed into Guest account.', 'success', 'Guest Mode', 3500);
     } catch (err: any) {
       setError("Could not launch guest mode. Please try signing in below.");
     } finally {

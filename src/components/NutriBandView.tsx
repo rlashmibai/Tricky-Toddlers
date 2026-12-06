@@ -110,7 +110,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
     profile?.babyName || 
     profile?.childName || 
     (!isAccountUser && typeof window !== 'undefined' ? localStorage.getItem('baby_name') : null) || 
-    (isAccountUser ? 'Child' : 'Child 1')
+    (isAccountUser ? 'Child' : 'Ashwath')
   ).trim();
 
   const birthDate = activeChild?.birthDate || profile?.babyBirthDate || (!isAccountUser && typeof window !== 'undefined' ? localStorage.getItem('baby_birthdate') : null);

@@ -24,7 +24,9 @@ import {
   MessageSquare,
   Home,
   Compass,
-  X
+  X,
+  ChevronDown,
+  AlertCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
@@ -34,6 +36,7 @@ import { useAuth } from '../lib/AuthContext';
 import { playSound } from '../lib/sounds';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { useLanguage } from '../lib/LanguageContext';
+import { getChildDietaryContext } from '../lib/childDietaryContext';
 import { ChildProfileSelector } from './ChildProfileSelector';
 
 const milestoneTranslations: Record<string, Record<string, { name: string; desc: string; tips: string }>> = {
@@ -480,7 +483,19 @@ const localT: Record<string, Record<string, string>> = {
     saveMemory: "Save Memory",
     sweetMemory: "Sweet Memory",
     sureDelete: "Are you sure you want to remove this logged milestone?",
-    loadingLogs: "Loading milestone logs..."
+    loadingLogs: "Loading milestone logs...",
+    confirmTitle: "Quick Milestone Check",
+    confirmQuestion: "Are all milestones updated as of today?",
+    confirmYes: "Yes, All Updated",
+    confirmNo: "No, Not Yet",
+    needsUpdateTitle: "Please Update Milestones First",
+    needsUpdateBody: "Please update the milestones below and click 'Analyze with AI Guide' again.",
+    gotItUpdate: "Update Milestones",
+    expandAll: "Expand all",
+    collapseAll: "Collapse all",
+    whatsWorking: "What's Working (Achieved)",
+    whatsNotWorking: "What's Not Working (Needs Attention)",
+    doctorCheckAdvised: "Pediatrician Check Recommended"
   },
   hi: {
     heroTitle: "मील का पत्थर ट्रैकर",
@@ -514,7 +529,19 @@ const localT: Record<string, Record<string, string>> = {
     saveMemory: "याद सहेजें",
     sweetMemory: "मीठी याद",
     sureDelete: "क्या आप वाकई इस रिकॉर्ड किए गए मील के पत्थर को हटाना चाहते हैं?",
-    loadingLogs: "मील का पत्थर लॉग लोड हो रहा है..."
+    loadingLogs: "मील का पत्थर लॉग लोड हो रहा है...",
+    confirmTitle: "त्वरित जांच",
+    confirmQuestion: "क्या आज तक के सभी मील के पत्थर अपडेट हैं?",
+    confirmYes: "हाँ, सब अपडेट हैं",
+    confirmNo: "नहीं, अभी नहीं",
+    needsUpdateTitle: "कृपया पहले मील के पत्थर अपडेट करें",
+    needsUpdateBody: "कृपया नीचे मील के पत्थर अपडेट करें और फिर 'एआई गाइड के साथ विश्लेषण करें' पर क्लिक करें।",
+    gotItUpdate: "मील के पत्थर अपडेट करें",
+    expandAll: "सभी खोलें",
+    collapseAll: "सभी बंद करें",
+    whatsWorking: "क्या सही चल रहा है (हासिल)",
+    whatsNotWorking: "क्या पिछड़ रहा है (ध्यान दें)",
+    doctorCheckAdvised: "डॉक्टर की सलाह लें"
   },
   ta: {
     heroTitle: "மைல்கல் ட்ராக்கர்",
@@ -548,7 +575,19 @@ const localT: Record<string, Record<string, string>> = {
     saveMemory: "நினைவைச் சேமி",
     sweetMemory: "இனிமையான நினைவு",
     sureDelete: "இந்தப் பதிவை நீக்க விரும்புகிறீர்களா?",
-    loadingLogs: "மைல்கல் பதிவுகள் ஏற்றப்படுகின்றன..."
+    loadingLogs: "மைல்கல் பதிவுகள் ஏற்றப்படுகின்றன...",
+    confirmTitle: "விரைவு சரிபார்ப்பு",
+    confirmQuestion: "இன்று வரையிலான அனைத்து மைல்கற்களும் புதுப்பிக்கப்பட்டுள்ளனவா?",
+    confirmYes: "ஆம், புதுப்பிக்கப்பட்டது",
+    confirmNo: "இல்லை, இன்னும் இல்லை",
+    needsUpdateTitle: "முதலில் மைல்கற்களைப் புதுப்பிக்கவும்",
+    needsUpdateBody: "கீழே உள்ள மைல்கற்களைப் புதுப்பித்து மீண்டும் 'AI வழிகாட்டியுடன் பகுப்பாய்வு செய்' என்பதைக் கிளிக் செய்யவும்.",
+    gotItUpdate: "மைல்கற்களைப் புதுப்பி",
+    expandAll: "அனைத்தையும் விரி",
+    collapseAll: "அனைத்தையும் சுருக்கு",
+    whatsWorking: "நன்றாக உள்ளவை (அடைந்தவை)",
+    whatsNotWorking: "கவனிக்க வேண்டியவை (பின்தங்கியவை)",
+    doctorCheckAdvised: "மருத்துவர் ஆலோசனை பரிந்துரை"
   },
   te: {
     heroTitle: "మైలురాళ్ళ ట్రాకర్",
@@ -582,7 +621,19 @@ const localT: Record<string, Record<string, string>> = {
     saveMemory: "జ్ఞాపకాన్ని సేవ్ చేయి",
     sweetMemory: "మధుర జ్ఞాపకం",
     sureDelete: "మీరు నిజంగా ఈ మైలురాయి రికార్డును తొలగించాలనుకుంటున్నారా?",
-    loadingLogs: "మైలురాయి లాగ్‌లను లోడ్ చేస్తోంది..."
+    loadingLogs: "మైలురాయి లాగ్‌లను లోడ్ చేస్తోంది...",
+    confirmTitle: "త్వరిత తనిఖీ",
+    confirmQuestion: "ఈరోజు వరకు ఉన్న అన్ని మైలురాళ్లు అప్‌డేట్ చేయబడ్డాయా?",
+    confirmYes: "అవును, అప్‌డేట్ అయ్యాయి",
+    confirmNo: "లేదు, ఇంకా లేదు",
+    needsUpdateTitle: "ముందుగా మైలురాళ్లను అప్‌డేట్ చేయండి",
+    needsUpdateBody: "దయచేసి క్రింద ఉన్న మైలురాళ్లను అప్‌డేట్ చేసి, మళ్లీ 'AI గైడ్‌తో విశ్లేషించండి' పై క్లిక్ చేయండి.",
+    gotItUpdate: "మైలురాళ్లను అప్‌డేట్ చేయి",
+    expandAll: "అన్నీ విస్తరించు",
+    collapseAll: "అన్నీ మూసివేయి",
+    whatsWorking: "బాగా ఉన్నవి (సాధించినవి)",
+    whatsNotWorking: "వెనుకబడినవి (శ్రద్ధ అవసరం)",
+    doctorCheckAdvised: "డాక్టర్ సలహా అవసరం"
   }
 };
 
@@ -1224,6 +1275,48 @@ const GUEST_DEFAULT_MILESTONES: Record<string, LoggedMilestone> = {
   }
 };
 
+const computeCurrentChildAgeMonths = (
+  dobString: string | undefined | null,
+  ageString: string | undefined | null
+): number | null => {
+  if (dobString) {
+    const computed = computeAgeMonthsAtDate(dobString, getTodayLocalDate(), -1);
+    if (computed >= 0) return computed;
+  }
+  if (ageString) {
+    const yearMatch = ageString.match(/(\d+)\s*(?:yr|year|y)/i);
+    const monthMatch = ageString.match(/(\d+)\s*(?:mo|month|m)/i);
+    if (yearMatch || monthMatch) {
+      const yrs = yearMatch ? parseInt(yearMatch[1], 10) : 0;
+      const mos = monthMatch ? parseInt(monthMatch[1], 10) : 0;
+      return yrs * 12 + mos;
+    }
+  }
+  return null;
+};
+
+interface MilestoneReportSubsection {
+  title: string;
+  points: string[];
+}
+
+interface MilestoneReportSection {
+  id: string;
+  heading: string;
+  subheading: string;
+  subsections: MilestoneReportSubsection[];
+}
+
+interface StructuredMilestoneReport {
+  statusLevel?: 'on_track' | 'watch_closely' | 'needs_attention' | string;
+  summaryHeadline: string;
+  quickOverview: string;
+  whatIsWorking?: string[];
+  whatIsNotWorking?: string[];
+  sections: MilestoneReportSection[];
+  parentNote: string;
+}
+
 export const MilestoneTracker: React.FC = () => {
   const { user, profile, childProfiles, activeChildIndex, isAccountUser, isGuestDemo } = useAuth();
   const [pageChildId, setPageChildId] = useState<1 | 2>(() => (activeChildIndex === 2 ? 2 : 1));
@@ -1234,7 +1327,8 @@ export const MilestoneTracker: React.FC = () => {
   }, [activeChildIndex]);
 
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
-  const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Child 2' : 'Child 1'));
+  const childName = currentChild?.name || profile?.babyName || profile?.childName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath'));
+  const childAge = currentChild?.age || profile?.babyAge || '';
   const childBirthDate = currentChild?.birthDate || profile?.babyBirthDate || profile?.birthDate || '';
 
   const [loggedMilestones, setLoggedMilestones] = useState<Record<string, LoggedMilestone>>({});
@@ -1251,7 +1345,24 @@ export const MilestoneTracker: React.FC = () => {
 
   // AI state
   const [aiReport, setAiReport] = useState<string>('');
+  const [structuredReport, setStructuredReport] = useState<StructuredMilestoneReport | null>(null);
+  const [aiError, setAiError] = useState<string>('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  // Pre-analysis confirmation modal state
+  const [showUpdatePromptModal, setShowUpdatePromptModal] = useState(false);
+  const [updatePromptStep, setUpdatePromptStep] = useState<'ask' | 'needs_update'>('ask');
+  const [needsUpdateNotice, setNeedsUpdateNotice] = useState(false);
+
+  // Clear stale AI report when switching child profiles
+  useEffect(() => {
+    setAiReport('');
+    setStructuredReport(null);
+    setAiError('');
+    setExpandedSections({});
+    setNeedsUpdateNotice(false);
+  }, [pageChildId]);
 
   const canUseFirestore = Boolean(user && db && user.uid !== 'guest_instant_user');
 
@@ -1498,8 +1609,36 @@ export const MilestoneTracker: React.FC = () => {
     }
   };
 
-  const handleAiAnalysis = async () => {
+  const currentChildAgeMonths = computeCurrentChildAgeMonths(childBirthDate, childAge);
+
+  const overdueMilestonesForChild = currentChildAgeMonths !== null
+    ? MILESTONES.filter(m => !loggedMilestones[m.id] && m.whoRangeEnd < currentChildAgeMonths).map(m => {
+        const mTrans = milestoneTranslations[currentL]?.[m.id] || milestoneTranslations['en']?.[m.id] || m;
+        return {
+          id: m.id,
+          name: mTrans.name,
+          expectedRange: `${m.whoRangeStart}-${m.whoRangeEnd} ${lt('months')}`,
+          monthsPastExpected: currentChildAgeMonths - m.whoRangeEnd
+        };
+      })
+    : [];
+
+  const inWindowMilestonesForChild = currentChildAgeMonths !== null
+    ? MILESTONES.filter(
+        m => !loggedMilestones[m.id] && m.whoRangeStart <= currentChildAgeMonths && currentChildAgeMonths <= m.whoRangeEnd
+      ).map(m => {
+        const mTrans = milestoneTranslations[currentL]?.[m.id] || milestoneTranslations['en']?.[m.id] || m;
+        return {
+          id: m.id,
+          name: mTrans.name,
+          expectedRange: `${m.whoRangeStart}-${m.whoRangeEnd} ${lt('months')}`
+        };
+      })
+    : [];
+
+  const runAiAnalysis = async () => {
     playSound('glass');
+    setNeedsUpdateNotice(false);
 
     const loggedArray = (Object.values(loggedMilestones) as LoggedMilestone[]).map(m => {
       const def = MILESTONES.find(d => d.id === m.milestoneId);
@@ -1512,31 +1651,91 @@ export const MilestoneTracker: React.FC = () => {
       };
     });
 
-    if (loggedArray.length === 0) {
-      setAiReport('**No milestones logged yet.**\n\nCheck off any milestone in the list below to record today\'s date and unlock your personalized Indian IAP, ICMR-NIN & FSSAI developmental assessment.');
+    if (loggedArray.length === 0 && (currentChildAgeMonths === null || currentChildAgeMonths < 4)) {
+      setStructuredReport(null);
+      setAiError('');
+      setAiReport('No milestones checked yet. Tick any milestone below to create your child\'s simple AI Guide.');
       return;
     }
 
     setAiLoading(true);
     setAiReport('');
+    setStructuredReport(null);
+    setAiError('');
 
     try {
+      const dietaryContext = getChildDietaryContext({
+        childId: pageChildId,
+        isAccountUser,
+        profile,
+        childName,
+        childAge
+      });
+
       const res = await fetch('/api/analyze-milestones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           loggedMilestones: loggedArray,
+          overdueMilestones: overdueMilestonesForChild,
+          inWindowMilestones: inWindowMilestonesForChild,
+          childName,
+          childAge,
+          childAgeMonths: currentChildAgeMonths,
+          dietaryContext,
           languagePromptModifier: getAIPromptModifier()
         })
       });
       const data = await res.json();
-      setAiReport(data.report || 'Milestone assessment generated.');
+      if (!res.ok) {
+        setAiError(data?.error || 'Could not reach the AI Milestone Guide right now. Please try again.');
+        return;
+      }
+
+      if (data?.structuredReport && Array.isArray(data.structuredReport.sections)) {
+        const parsedReport = data.structuredReport as StructuredMilestoneReport;
+        setStructuredReport(parsedReport);
+        const initialExpanded: Record<string, boolean> = {};
+        parsedReport.sections.forEach((sec, idx) => {
+          initialExpanded[sec.id] = idx === 0;
+        });
+        setExpandedSections(initialExpanded);
+      } else {
+        setAiReport(data.report || 'Milestone assessment generated.');
+      }
     } catch (err) {
       console.error('Error generating AI analysis:', err);
-      setAiReport('Oh! The AI Milestone Coach encountered an unexpected issue. Please try again in a moment.');
+      setAiError('Connection delay while generating your milestone guide. Please try again in a moment.');
     } finally {
       setAiLoading(false);
     }
+  };
+
+  const handleAnalyzeClick = () => {
+    playSound('click');
+    setUpdatePromptStep('ask');
+    setShowUpdatePromptModal(true);
+  };
+
+  const toggleReportSection = (sectionId: string) => {
+    playSound('click');
+    setExpandedSections(prev => ({ ...prev, [sectionId]: !prev[sectionId] }));
+  };
+
+  const allReportSectionsExpanded = Boolean(
+    structuredReport?.sections?.length &&
+    structuredReport.sections.every(s => Boolean(expandedSections[s.id]))
+  );
+
+  const handleToggleExpandAll = () => {
+    if (!structuredReport?.sections) return;
+    playSound('click');
+    const nextState = !allReportSectionsExpanded;
+    const nextMap: Record<string, boolean> = {};
+    structuredReport.sections.forEach(s => {
+      nextMap[s.id] = nextState;
+    });
+    setExpandedSections(nextMap);
   };
 
   const loggedCount = Object.keys(loggedMilestones).length;
@@ -1586,10 +1785,10 @@ export const MilestoneTracker: React.FC = () => {
       </div>
 
       {/* Compact AI Development Coach Panel */}
-      <section className="border border-white/10 bg-white/[0.025] rounded-2xl p-4 sm:p-5 mb-5">
+      <section className="border border-white/10 bg-white/[0.025] rounded-2xl p-4 sm:p-6 md:p-7 mb-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="text-left min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-cheerful-blue mb-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-cheerful-blue mb-1.5">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>{lt('aiCoach')}</span>
               <span aria-hidden="true" className="text-white/30">·</span>
@@ -1600,7 +1799,7 @@ export const MilestoneTracker: React.FC = () => {
             <h2 className="text-base sm:text-lg font-semibold text-white leading-snug">
               {lt('aiTitle')}
             </h2>
-            <p className="text-white/55 text-xs mt-1 max-w-2xl leading-relaxed">
+            <p className="text-white/55 text-xs sm:text-[13px] mt-1.5 max-w-2xl leading-relaxed">
               {loggedCount > 0 ? `${loggedCount} ${lt('loggedReady')}` : lt('logUnlock')}
             </p>
           </div>
@@ -1608,9 +1807,9 @@ export const MilestoneTracker: React.FC = () => {
           <div className="shrink-0">
             <button
               type="button"
-              onClick={handleAiAnalysis}
+              onClick={handleAnalyzeClick}
               disabled={aiLoading}
-              className="w-full md:w-auto px-5 py-2.5 bg-cheerful-blue hover:bg-cheerful-blue/90 text-slate-950 font-semibold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0"
+              className="w-full md:w-auto min-h-[44px] px-5 py-2.5 bg-cheerful-blue hover:bg-cheerful-blue/90 text-slate-950 font-semibold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0"
             >
               {aiLoading ? (
                 <>
@@ -1627,47 +1826,274 @@ export const MilestoneTracker: React.FC = () => {
           </div>
         </div>
 
+        {/* Friendly inline reminder if user selected "No, Not Yet" */}
+        {needsUpdateNotice && !aiLoading && (
+          <div className="mt-5 border border-amber-400/25 bg-amber-500/[0.06] rounded-xl px-4 py-3.5 flex items-start justify-between gap-3 text-left">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+                Please update {childName}&apos;s milestones in the checklist below and click <strong className="font-semibold text-white">Analyze with AI Guide</strong> again.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNeedsUpdateNotice(false)}
+              aria-label="Dismiss reminder"
+              className="p-1 rounded-lg text-white/45 hover:text-white transition-colors shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         <AnimatePresence>
-          {(aiReport || aiLoading) && (
+          {(structuredReport || aiReport || aiError || aiLoading) && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="mt-4 border-t border-white/10 pt-4 text-left overflow-hidden"
+              className="mt-6 border-t border-white/10 pt-6 text-left overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2 text-white font-semibold text-xs sm:text-sm">
+              {/* Report Top Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div className="flex flex-wrap items-center gap-2 text-white font-semibold text-xs sm:text-sm min-w-0">
                   <BookOpen className="w-4 h-4 text-cheerful-blue shrink-0" />
                   <span>{lt('reportTitle')}</span>
+                  <span aria-hidden="true" className="text-white/30">·</span>
+                  <span className="text-white/60 font-normal">
+                    {childName}{childAge ? ` (${childAge})` : ''}
+                  </span>
                 </div>
-                {!aiLoading && (
-                  <button
-                    type="button"
-                    onClick={() => setAiReport('')}
-                    aria-label="Close AI report"
-                    className="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {structuredReport && structuredReport.sections.length > 0 && !aiLoading && (
+                    <button
+                      type="button"
+                      onClick={handleToggleExpandAll}
+                      className="px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-medium text-cheerful-blue hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {allReportSectionsExpanded ? lt('collapseAll') : lt('expandAll')}
+                    </button>
+                  )}
+                  {!aiLoading && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiReport('');
+                        setStructuredReport(null);
+                        setAiError('');
+                      }}
+                      aria-label="Close AI report"
+                      className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-white/45 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
-              {aiLoading && !aiReport && (
-                <div className="flex items-center gap-2.5 text-white/60 py-2 text-xs sm:text-sm">
-                  <Loader2 className="w-4 h-4 animate-spin text-cheerful-blue" />
+
+              {aiLoading && (
+                <div className="flex items-center gap-3 text-white/70 py-4 text-sm">
+                  <Loader2 className="w-4 h-4 animate-spin text-cheerful-blue shrink-0" />
                   <span>{lt('reportLoading')}</span>
                 </div>
               )}
-              {aiReport && (
-                <div className="prose prose-invert max-w-none text-white/90 text-left">
+
+              {aiError && !aiLoading && (
+                <div className="border border-rose-400/25 bg-rose-500/[0.06] rounded-xl px-4 py-4 text-sm text-rose-200 leading-relaxed">
+                  {aiError}
+                </div>
+              )}
+
+              {structuredReport && !aiLoading && (() => {
+                const notWorkingPoints = Array.isArray(structuredReport.whatIsNotWorking)
+                  ? structuredReport.whatIsNotWorking.filter(Boolean)
+                  : [];
+                const showNotWorkingColumn = notWorkingPoints.length > 0 || overdueMilestonesForChild.length > 0;
+                const workingPoints = Array.isArray(structuredReport.whatIsWorking)
+                  ? structuredReport.whatIsWorking.filter(Boolean)
+                  : [];
+                const isNeedsAttention = structuredReport.statusLevel === 'needs_attention' || overdueMilestonesForChild.length >= 2;
+
+                return (
+                <div className="space-y-6">
+                  {/* Airy Summary Header */}
+                  <div className="space-y-2 max-w-3xl">
+                    {isNeedsAttention && (
+                      <div className="inline-flex items-center gap-2 text-xs font-medium text-amber-300 mb-1">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{lt('doctorCheckAdvised')}</span>
+                      </div>
+                    )}
+                    <h3 className="text-base sm:text-lg md:text-xl font-semibold text-white leading-snug [text-wrap:balance]">
+                      {structuredReport.summaryHeadline}
+                    </h3>
+                    <p className="text-sm sm:text-[15px] text-white/75 leading-relaxed">
+                      {structuredReport.quickOverview}
+                    </p>
+                  </div>
+
+                  {/* Doctor Snapshot: What's Working vs What's Not Working (as applicable) */}
+                  {(workingPoints.length > 0 || showNotWorkingColumn) && (
+                    <div className={`grid grid-cols-1 ${showNotWorkingColumn ? 'md:grid-cols-2' : ''} gap-4 sm:gap-5`}>
+                      {/* Column 1: What's Working */}
+                      <div className="border border-emerald-400/20 bg-emerald-500/[0.04] rounded-2xl p-4 sm:p-5 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <span>{lt('whatsWorking')}</span>
+                          </div>
+                          <span className="text-xs text-white/50 tabular-nums shrink-0">
+                            {loggedCount} checked
+                          </span>
+                        </div>
+                        {workingPoints.length > 0 ? (
+                          <ul className="space-y-2">
+                            {workingPoints.map((pt, i) => (
+                              <li key={i} className="flex items-start gap-2.5 text-sm text-white/85 leading-relaxed">
+                                <span aria-hidden="true" className="mt-2 w-1.5 h-1.5 rounded-full bg-emerald-400/70 shrink-0" />
+                                <span>{pt}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-white/60 leading-relaxed">
+                            No milestones checked yet for {childName}.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Column 2: What's Not Working (rendered only when milestones are behind / needs attention) */}
+                      {showNotWorkingColumn && (
+                        <div className="border border-amber-400/25 bg-amber-500/[0.05] rounded-2xl p-4 sm:p-5 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+                              <AlertCircle className="w-4 h-4 shrink-0" />
+                              <span>{lt('whatsNotWorking')}</span>
+                            </div>
+                            {overdueMilestonesForChild.length > 0 && (
+                              <span className="text-xs text-amber-200/75 tabular-nums shrink-0">
+                                {overdueMilestonesForChild.length} overdue
+                              </span>
+                            )}
+                          </div>
+
+                          {notWorkingPoints.length > 0 && (
+                            <ul className="space-y-2">
+                              {notWorkingPoints.map((pt, i) => (
+                                <li key={i} className="flex items-start gap-2.5 text-sm text-white/90 leading-relaxed">
+                                  <span aria-hidden="true" className="mt-2 w-1.5 h-1.5 rounded-full bg-amber-400/80 shrink-0" />
+                                  <span>{pt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          {overdueMilestonesForChild.length > 0 && (
+                            <p className="pt-2.5 border-t border-amber-400/15 text-xs text-amber-100/75 leading-relaxed">
+                              <span className="font-medium text-amber-200">Unchecked past expected age: </span>
+                              {overdueMilestonesForChild.slice(0, 6).map(m => `${m.name} (${m.expectedRange})`).join(' · ')}
+                              {overdueMilestonesForChild.length > 6 ? ` · +${overdueMilestonesForChild.length - 6} more` : ''}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Clean Expandable Sections */}
+                  <div className="space-y-3 sm:space-y-4">
+                    {structuredReport.sections.map((section, idx) => {
+                      const isOpen = Boolean(expandedSections[section.id]);
+                      const indexLabel = String(idx + 1).padStart(2, '0');
+
+                      return (
+                        <div
+                          key={section.id || idx}
+                          className="border border-white/10 bg-white/[0.02] rounded-2xl overflow-hidden transition-colors"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleReportSection(section.id)}
+                            aria-expanded={isOpen}
+                            className="w-full flex items-center justify-between gap-4 px-4 py-4 sm:px-6 sm:py-5 text-left hover:bg-white/[0.03] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cheerful-blue"
+                          >
+                            <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
+                              <span className="font-mono tabular-nums text-xs font-medium text-cheerful-blue pt-0.5 shrink-0">
+                                {indexLabel}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-sm sm:text-base font-semibold text-white leading-snug">
+                                  {section.heading}
+                                </div>
+                                {section.subheading && (
+                                  <p className="text-xs sm:text-[13px] text-white/55 mt-1 leading-relaxed">
+                                    {section.subheading}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <ChevronDown
+                              className={`w-4 h-4 text-white/50 shrink-0 transition-transform duration-200 ${
+                                isOpen ? 'rotate-180 text-cheerful-blue' : ''
+                              }`}
+                            />
+                          </button>
+
+                          {isOpen && (
+                            <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 border-t border-white/[0.08]">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+                                {(section.subsections || []).map((sub, subIdx) => (
+                                  <div key={subIdx} className="space-y-2.5">
+                                    <h4 className="text-xs sm:text-sm font-semibold text-emerald-300 tracking-wide">
+                                      {sub.title}
+                                    </h4>
+                                    <ul className="space-y-2.5">
+                                      {(sub.points || []).map((point, pIdx) => (
+                                        <li
+                                          key={pIdx}
+                                          className="flex items-start gap-2.5 text-sm sm:text-[15px] text-white/85 leading-relaxed"
+                                        >
+                                          <span
+                                            aria-hidden="true"
+                                            className="mt-2 w-1.5 h-1.5 rounded-full bg-white/35 shrink-0"
+                                          />
+                                          <span>{point}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Quiet Parent Reassurance Footer */}
+                  {structuredReport.parentNote && (
+                    <p className="pt-4 border-t border-white/[0.08] text-xs sm:text-[13px] text-white/55 leading-relaxed max-w-3xl">
+                      {structuredReport.parentNote}
+                    </p>
+                  )}
+                </div>
+                );
+              })()}
+
+              {!structuredReport && aiReport && !aiLoading && (
+                <div className="max-w-3xl space-y-4 text-white/85 text-sm sm:text-[15px] leading-relaxed">
                   <Markdown
                     components={{
-                      h1: ({ children }) => <h1 className="text-lg sm:text-xl font-bold text-white mt-4 mb-2 border-b border-white/10 pb-1.5">{children}</h1>,
-                      h2: ({ children }) => <h2 className="text-base sm:text-lg font-semibold text-cheerful-blue mt-4 mb-2">{children}</h2>,
-                      h3: ({ children }) => <h3 className="text-sm sm:text-base font-semibold text-emerald-400 mt-3 mb-1.5">{children}</h3>,
-                      p: ({ children }) => <p className="mb-3 text-white/80 leading-relaxed text-xs sm:text-sm">{children}</p>,
-                      ul: ({ children }) => <ul className="list-disc pl-5 mb-3 space-y-1.5">{children}</ul>,
-                      ol: ({ children }) => <ol className="list-decimal pl-5 mb-3 space-y-1.5">{children}</ol>,
-                      li: ({ children }) => <li className="text-xs sm:text-sm text-white/75 leading-relaxed">{children}</li>,
+                      h1: ({ children }) => <h1 className="text-lg font-semibold text-white mt-5 mb-2 pb-1.5 border-b border-white/10">{children}</h1>,
+                      h2: ({ children }) => <h2 className="text-base font-semibold text-cheerful-blue mt-5 mb-2">{children}</h2>,
+                      h3: ({ children }) => <h3 className="text-sm font-semibold text-emerald-300 mt-4 mb-2">{children}</h3>,
+                      p: ({ children }) => <p className="mb-3 text-white/80 leading-relaxed">{children}</p>,
+                      ul: ({ children }) => <ul className="list-disc pl-5 mb-4 space-y-2">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal pl-5 mb-4 space-y-2">{children}</ol>,
+                      li: ({ children }) => <li className="text-white/80 leading-relaxed">{children}</li>,
                       strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
                       em: ({ children }) => <em className="italic text-white/60">{children}</em>,
                     }}
@@ -1681,8 +2107,122 @@ export const MilestoneTracker: React.FC = () => {
         </AnimatePresence>
       </section>
 
+      {/* Pre-Analysis Confirmation Popup */}
+      <AnimatePresence>
+        {showUpdatePromptModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="milestone-confirm-title"
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0b1329] p-5 sm:p-6 shadow-2xl text-left"
+            >
+              {updatePromptStep === 'ask' ? (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-medium text-cheerful-blue mb-1">
+                        {lt('confirmTitle')}
+                      </p>
+                      <h3 id="milestone-confirm-title" className="text-base sm:text-lg font-semibold text-white leading-snug">
+                        {lt('confirmQuestion')}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowUpdatePromptModal(false)}
+                      aria-label="Close dialog"
+                      className="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <p className="mt-3 text-sm text-white/70 leading-relaxed">
+                    Please confirm that <strong className="font-semibold text-white">{childName}</strong>&apos;s milestones below are updated as of today so the AI Guide gives the most helpful advice.
+                  </p>
+
+                  <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        setUpdatePromptStep('needs_update');
+                      }}
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-white text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {lt('confirmNo')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowUpdatePromptModal(false);
+                        void runAiAnalysis();
+                      }}
+                      className="min-h-[44px] px-5 py-2.5 rounded-xl bg-cheerful-blue hover:bg-cheerful-blue/90 text-slate-950 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {lt('confirmYes')}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <AlertCircle className="w-5 h-5 text-amber-300 shrink-0" />
+                      <h3 id="milestone-confirm-title" className="text-base sm:text-lg font-semibold text-white leading-snug">
+                        {lt('needsUpdateTitle')}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowUpdatePromptModal(false)}
+                      aria-label="Close dialog"
+                      className="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <p className="mt-3 text-sm text-white/75 leading-relaxed">
+                    {lt('needsUpdateBody')}
+                  </p>
+
+                  <div className="mt-6 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('click');
+                        setShowUpdatePromptModal(false);
+                        setNeedsUpdateNotice(true);
+                        const checklistEl = document.getElementById('milestone-checklist-section');
+                        if (checklistEl) {
+                          checklistEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                      }}
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-cheerful-blue hover:bg-cheerful-blue/90 text-slate-950 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {lt('gotItUpdate')}
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Age Stage Filter Bar + Summary */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+      <div id="milestone-checklist-section" className="scroll-mt-24 flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
         {/* Mobile & Tablet (< lg): Age Filter Dropdown */}
         <div className="lg:hidden flex items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-white/60 shrink-0">

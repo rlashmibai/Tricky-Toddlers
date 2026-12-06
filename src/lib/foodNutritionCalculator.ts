@@ -54,24 +54,50 @@ export interface CompleteFoodAnalysis {
 // Helper to parse numbers from strings like "145 kcal", "6.2 g", "0.03 g"
 function parseNum(str?: string): number {
   if (!str) return 0;
+  const lower = String(str).toLowerCase();
+  if (lower.includes('uncertain') || lower.includes('unreadable') || lower === 'n/a' || lower === '-') return 0;
   const match = str.match(/[\d.]+/);
   return match ? parseFloat(match[0]) : 0;
 }
 
+function isProvidedMetric(val?: string): boolean {
+  if (!val) return false;
+  const t = val.trim();
+  return Boolean(t && t !== '-' && !/^n\/a$/i.test(t));
+}
+
 /**
- * Computes complete analysis for any food (sample food or live scanned/uploaded food)
+ * Computes complete analysis for any food (sample food or live scanned/verified label)
+ * without fabricating unreadable OCR metrics or penalizing NOVA Group 4 arbitrarily.
  */
 export function getCompleteFoodAnalysis(food: {
   name?: string;
+  scanType?: string;
+  verificationStatus?: string;
+  servingSize?: string;
+  valuesBasis?: string;
+  unreadableFields?: string[];
   calories?: string;
   protein?: string;
+  carbohydrates?: string;
+  totalSugars?: string;
+  addedSugars?: string;
+  fiber?: string;
   fat?: string;
+  saturatedFat?: string;
   sodium?: string;
+  vitaminsMinerals?: string;
   ingredients?: string[];
+  declaredAllergens?: string[];
   allergyCheck?: string;
   score?: string;
   scoreNumber?: number;
   novaLevel?: string;
+  novaGroup?: string;
+  novaClassificationName?: string;
+  novaReason?: string;
+  novaEvidence?: string;
+  novaConfidence?: string;
   isSafeForBaby?: boolean;
   safetyWarning?: string;
   blwStatus?: string;
@@ -82,40 +108,71 @@ export function getCompleteFoodAnalysis(food: {
 }): CompleteFoodAnalysis {
   const name = (food.name || '').toLowerCase();
   const ingJoined = (food.ingredients || []).join(' ').toLowerCase();
+  const isVerifiedOrOCR =
+    food.verificationStatus === 'label_ocr' ||
+    food.verificationStatus === 'web_verified' ||
+    food.verificationStatus === 'barcode_matched' ||
+    food.verificationStatus === 'database_estimate';
+
   const cals = parseNum(food.calories);
   const prot = parseNum(food.protein);
   const explicitFat = parseNum(food.fat);
-  const rawScore = food.scoreNumber != null 
-    ? (food.scoreNumber > 10 ? food.scoreNumber / 10 : food.scoreNumber) 
-    : (parseNum(food.score) > 10 ? parseNum(food.score) / 10 : parseNum(food.score));
-  const safeScore = rawScore > 0 ? Math.min(10, Number(rawScore.toFixed(1))) : (food.isSafeForBaby === false ? 2.0 : 9.4);
+  const explicitCarbs = parseNum(food.carbohydrates);
+  const explicitFiber = parseNum(food.fiber);
+  const explicitAddedSugar = parseNum(food.addedSugars);
+  const explicitTotalSugar = parseNum(food.totalSugars);
 
-  // 1. ALL NUTRIENTS DETAILED LIST
-  // Determine carbs, sugar, fiber, fat, sodium, iron, calcium from food type / profile
-  const isCerelacOrSugar = name.includes('cerelac') || name.includes('biscuit') || name.includes('cookie') || name.includes('chip') || name.includes('noodle');
+  const isFruitOrVeg = name.includes('apple') || name.includes('banana') || name.includes('puree') || name.includes('sweet potato') || name.includes('pumpkin') || name.includes('papaya') || name.includes('spinach') || name.includes('beetroot') || name.includes('water');
   const isMilletOrRagi = name.includes('ragi') || name.includes('millet') || name.includes('slurrp');
   const isKhichdiOrDal = name.includes('khichdi') || name.includes('dal') || name.includes('lentil') || name.includes('moong');
   const isDairyCurdPaneer = name.includes('curd') || name.includes('paneer') || name.includes('kheer') || name.includes('milk') || name.includes('formula');
   const isNutOrHalwaOrAvocado = name.includes('badam') || name.includes('almond') || name.includes('nut') || name.includes('halwa') || name.includes('avocado') || name.includes('egg') || name.includes('paratha') || ingJoined.includes('almond') || ingJoined.includes('cashew') || ingJoined.includes('walnut');
   const hasGheeOrCoconut = ingJoined.includes('ghee') || ingJoined.includes('coconut') || ingJoined.includes('butter') || name.includes('ghee');
-  const isFruitOrVeg = name.includes('apple') || name.includes('banana') || name.includes('puree') || name.includes('sweet potato') || name.includes('pumpkin') || name.includes('papaya') || name.includes('spinach') || name.includes('beetroot') || name.includes('water');
+  const isPackagedSweetSnack = name.includes('cerelac') || name.includes('biscuit') || name.includes('cookie') || name.includes('bournvita') || name.includes('chocolate');
 
-  // Estimate realistic nutrient values
-  let estCarbs = isFruitOrVeg ? 18.5 : isMilletOrRagi ? 28.0 : isKhichdiOrDal ? 24.5 : isCerelacOrSugar ? 42.0 : 22.0;
-  let estFiber = isFruitOrVeg ? 3.4 : isMilletOrRagi ? 5.2 : isKhichdiOrDal ? 3.8 : isCerelacOrSugar ? 1.2 : 2.5;
-  let estSugar = isCerelacOrSugar ? 16.5 : isFruitOrVeg ? 11.0 : isMilletOrRagi ? 0.0 : isKhichdiOrDal ? 0.0 : 1.5;
-  let isNaturalSugar = isFruitOrVeg && !isCerelacOrSugar;
-  let estAddedSugar = isCerelacOrSugar ? "12g – 18g (Added refined sugar)" : "0g (Zero Added Sugar · 100% Whole Food)";
-  let estFat = explicitFat > 0
+  // Prefer actual printed/verified label metrics whenever present
+  const estCarbsDisplay = isProvidedMetric(food.carbohydrates)
+    ? String(food.carbohydrates)
+    : isVerifiedOrOCR
+    ? 'Not listed / Uncertain'
+    : `${isFruitOrVeg ? 18.5 : isMilletOrRagi ? 28.0 : isKhichdiOrDal ? 24.5 : 22.0} g`;
+
+  const estFiberNum = isProvidedMetric(food.fiber)
+    ? explicitFiber
+    : isVerifiedOrOCR
+    ? 0
+    : (isFruitOrVeg ? 3.4 : isMilletOrRagi ? 5.2 : isKhichdiOrDal ? 3.8 : 2.5);
+
+  const estFiberDisplay = isProvidedMetric(food.fiber)
+    ? String(food.fiber)
+    : isVerifiedOrOCR
+    ? 'Not listed / Uncertain'
+    : `${estFiberNum} g`;
+
+  const hasAddedSugarText = isProvidedMetric(food.addedSugars);
+  const hasTotalSugarText = isProvidedMetric(food.totalSugars);
+  const estAddedSugarNum = hasAddedSugarText
+    ? explicitAddedSugar
+    : (hasTotalSugarText && !isFruitOrVeg ? explicitTotalSugar : 0);
+
+  const estAddedSugarDisplay = hasAddedSugarText
+    ? String(food.addedSugars)
+    : hasTotalSugarText
+    ? `Total Sugars: ${food.totalSugars}`
+    : isVerifiedOrOCR
+    ? 'Not specified / Uncertain'
+    : (isPackagedSweetSnack ? 'Contains added sugar' : '0 g (Zero Added Sugar)');
+
+  const estFatNum = explicitFat > 0
     ? explicitFat
+    : isVerifiedOrOCR
+    ? 0
     : isNutOrHalwaOrAvocado
     ? 6.4
     : isDairyCurdPaneer && isKhichdiOrDal
     ? 5.6
     : isDairyCurdPaneer
     ? 4.8
-    : isCerelacOrSugar
-    ? 7.5
     : isKhichdiOrDal || hasGheeOrCoconut
     ? 3.6
     : isMilletOrRagi
@@ -123,339 +180,314 @@ export function getCompleteFoodAnalysis(food: {
     : isFruitOrVeg
     ? 0.4
     : 2.5;
-  let estSatFat = Number((estFat * (isDairyCurdPaneer || hasGheeOrCoconut || isCerelacOrSugar ? 0.5 : 0.28)).toFixed(1));
-  let estSodiumMg = food.sodium && food.sodium.includes('mg') ? parseNum(food.sodium) : (isCerelacOrSugar ? 280 : isKhichdiOrDal ? 22 : 12);
-  let estIronMg = isMilletOrRagi ? "3.9 mg (58% RDA)" : isKhichdiOrDal ? "2.4 mg (35% RDA)" : isFruitOrVeg ? "1.2 mg (18% RDA)" : "1.8 mg (26% RDA)";
-  let estCalciumMg = isMilletOrRagi ? "180 mg (36% RDA)" : isDairyCurdPaneer ? "145 mg (29% RDA)" : "35 mg (7% RDA)";
-  let estZincMg = isMilletOrRagi || isKhichdiOrDal ? "1.1 mg (22% RDA)" : "0.6 mg (12% RDA)";
 
-  const estSaltG = Number((estSodiumMg * 2.5 / 1000).toFixed(2));
-  const estSaltMg = Math.round(estSodiumMg * 2.5);
+  const estFatDisplay = isProvidedMetric(food.fat)
+    ? (isProvidedMetric(food.saturatedFat) ? `${food.fat} (Sat: ${food.saturatedFat})` : String(food.fat))
+    : isVerifiedOrOCR
+    ? 'Not listed / Uncertain'
+    : `${estFatNum} g`;
+
+  // Normalize sodium to mg accurately whether input is "0.04 g" or "160 mg"
+  let estSodiumMg = 0;
+  let sodiumDisplay = food.sodium || '';
+  if (isProvidedMetric(food.sodium)) {
+    const lowerSod = String(food.sodium).toLowerCase();
+    const numSod = parseNum(food.sodium);
+    if (lowerSod.includes('mg')) {
+      estSodiumMg = numSod;
+      sodiumDisplay = `${numSod} mg`;
+    } else if (lowerSod.includes('g')) {
+      estSodiumMg = Math.round(numSod * 1000);
+      sodiumDisplay = `${food.sodium} (~${estSodiumMg} mg)`;
+    } else {
+      estSodiumMg = numSod;
+      sodiumDisplay = String(food.sodium);
+    }
+  } else if (!isVerifiedOrOCR) {
+    estSodiumMg = isKhichdiOrDal ? 22 : 12;
+    sodiumDisplay = `${estSodiumMg} mg`;
+  } else {
+    sodiumDisplay = 'Not listed / Uncertain';
+  }
 
   // 1. INGREDIENTS & ALLERGENS CLASSIFICATION
-  const rawIngs = food.ingredients && food.ingredients.length > 0
-    ? food.ingredients
-    : (name.includes('khichdi') 
-        ? ['Yellow Moong Dal', 'White Rice', 'Cow Desi Ghee', 'Cumin (Jeera)', 'Turmeric (Haldi)', 'Water']
-        : name.includes('ragi')
-        ? ['Sprouted Ragi Flour', 'Water / Milk', 'Cardamom', 'Pure Cow Ghee']
-        : ['Natural Whole Food Ingredients', 'Mineral Water']);
+  const rawIngs =
+    food.ingredients && food.ingredients.length > 0
+      ? food.ingredients
+      : isVerifiedOrOCR
+      ? ['Ingredients list not clearly visible on scanned side']
+      : name.includes('khichdi')
+      ? ['Yellow Moong Dal', 'White Rice', 'Cow Desi Ghee', 'Cumin (Jeera)', 'Turmeric (Haldi)', 'Water']
+      : name.includes('ragi')
+      ? ['Sprouted Ragi Flour', 'Water / Milk', 'Cardamom', 'Pure Cow Ghee']
+      : ['Natural Whole Food Ingredients'];
 
-  const ingredients: IngredientItem[] = rawIngs.map(ing => {
+  const ingredients: IngredientItem[] = rawIngs.map((ing) => {
     const lower = ing.toLowerCase();
-    const isAdditive = lower.includes('ins ') || lower.includes('e6') || lower.includes('maltodextrin') || lower.includes('preservative') || lower.includes('flavor');
-    const isProcessed = lower.includes('sugar') || lower.includes('palm') || lower.includes('syrup') || lower.includes('maida') || lower.includes('refined');
-    const isDairy = lower.includes('milk') || lower.includes('ghee') || lower.includes('curd') || lower.includes('paneer') || lower.includes('butter');
+    const isAdditive = lower.includes('ins ') || lower.includes('e6') || lower.includes('e1') || lower.includes('emulsifier') || lower.includes('preservative') || lower.includes('flavour') || lower.includes('flavor') || lower.includes('sweetener');
+    const isProcessed = lower.includes('sugar') || lower.includes('palm') || lower.includes('syrup') || lower.includes('maida') || lower.includes('refined') || lower.includes('maltodextrin');
+    const isDairy = lower.includes('milk') || lower.includes('ghee') || lower.includes('curd') || lower.includes('paneer') || lower.includes('butter') || lower.includes('whey') || lower.includes('lactose');
     const isFat = lower.includes('oil') || lower.includes('ghee');
-    const isGrain = lower.includes('rice') || lower.includes('ragi') || lower.includes('wheat') || lower.includes('oats') || lower.includes('dalia');
+    const isGrain = lower.includes('rice') || lower.includes('ragi') || lower.includes('wheat') || lower.includes('oats') || lower.includes('dalia') || lower.includes('barley') || lower.includes('malt');
 
     return {
       name: ing,
       type: isAdditive ? 'additive' : isProcessed ? 'processed' : isDairy ? 'dairy' : isFat ? 'fat' : isGrain ? 'grain' : 'whole',
-      isSafe: !isAdditive && !isProcessed
+      isSafe: !isAdditive && !isProcessed,
     };
   });
 
-  // Determine allergens
-  const detectedAllergens: string[] = [];
+  // Allergen screening combining declaredAllergens + ingredient text
+  const detectedAllergens: string[] = Array.isArray(food.declaredAllergens) && food.declaredAllergens.length > 0
+    ? [...food.declaredAllergens]
+    : [];
   const ingText = rawIngs.join(' ').toLowerCase() + ' ' + (food.allergyCheck || '').toLowerCase() + ' ' + name;
-  if (ingText.includes('milk') || ingText.includes('ghee') || ingText.includes('curd') || ingText.includes('paneer') || ingText.includes('dairy') || ingText.includes('lactose')) {
-    detectedAllergens.push('Cow Milk / Dairy (Lactose & Casein)');
-  }
-  if (ingText.includes('wheat') || ingText.includes('maida') || ingText.includes('sooji') || ingText.includes('dalia') || ingText.includes('gluten')) {
-    detectedAllergens.push('Wheat / Gluten');
-  }
-  if (ingText.includes('nut') || ingText.includes('almond') || ingText.includes('cashew') || ingText.includes('walnut') || ingText.includes('peanut')) {
-    detectedAllergens.push('Tree Nuts / Peanuts');
-  }
-  if (ingText.includes('soy')) {
-    detectedAllergens.push('Soy Protein');
-  }
-  if (ingText.includes('egg')) {
-    detectedAllergens.push('Egg Albumin');
-  }
+  const pushAllergenIfMissing = (label: string, test: boolean) => {
+    if (test && !detectedAllergens.some((a) => a.toLowerCase().includes(label.split(' ')[0].toLowerCase()))) {
+      detectedAllergens.push(label);
+    }
+  };
+  pushAllergenIfMissing('Cow Milk / Dairy', ingText.includes('milk') || ingText.includes('whey') || ingText.includes('ghee') || ingText.includes('curd') || ingText.includes('paneer') || ingText.includes('lactose'));
+  pushAllergenIfMissing('Wheat / Gluten', ingText.includes('wheat') || ingText.includes('maida') || ingText.includes('barley') || ingText.includes('gluten'));
+  pushAllergenIfMissing('Tree Nuts / Peanuts', ingText.includes('almond') || ingText.includes('cashew') || ingText.includes('walnut') || ingText.includes('peanut') || ingText.includes('hazelnut'));
+  pushAllergenIfMissing('Soy Protein / Lecithin', ingText.includes('soy'));
+  pushAllergenIfMissing('Egg Albumin', ingText.includes('egg'));
 
   const isHypoallergenic = detectedAllergens.length === 0;
-  const allergenRisk = detectedAllergens.length > 1 ? 'Moderate' : detectedAllergens.length === 1 ? 'Low' : 'Low';
+  const allergenRisk: 'Low' | 'Moderate' | 'High' =
+    food.isSafeForBaby === false && ingText.includes('allerg') ? 'High' : detectedAllergens.length > 1 ? 'Moderate' : 'Low';
   const allergens: AllergenProfile = {
-    detected: isHypoallergenic ? ['✓ Zero Common Allergens Detected (Naturally Hypoallergenic)'] : detectedAllergens,
+    detected: isHypoallergenic ? ['✓ Zero Common Allergens Listed / Detected'] : detectedAllergens,
     riskLevel: allergenRisk,
     isHypoallergenic,
-    advice: isHypoallergenic 
-      ? 'Extremely gentle on infant gut mucosa. Ideal as an introductory first solid food.'
-      : (detectedAllergens.includes('Cow Milk / Dairy (Lactose & Casein)') 
-          ? 'Contains dairy protein. Introduce following the standard 3-day wait rule; substitute if CMPA allergy exists.'
-          : 'Introduce single-ingredient first to monitor for rare mild sensitivity.')
+    advice:
+      food.allergyCheck ||
+      (isHypoallergenic
+        ? 'No major allergens listed in the detected ingredients.'
+        : 'Review declared allergens against your active child profile before serving.'),
   };
 
-  // 2. WHY THIS SCORE & SCORE CALCULATION BREAKDOWN
-  // Rule: Base score is 10.0. All deductions strictly subtract from 10.0 to equal finalScore.
+  // 2. TRANSPARENT NUTRITION-BASED SCORE CALCULATION (NOVA PROCESSING NEVER DEDUCTS POINTS ALONE)
   const isChipsOrSavorySnack = name.includes('chip') || name.includes('crisp') || name.includes('kurkure') || name.includes('namkeen') || name.includes('wafer') || name.includes('lays');
-  const isUnsafeFood = food.isSafeForBaby === false || isChipsOrSavorySnack || name.includes('chili') || name.includes('pepper') || name.includes('mirch');
+  const isUnsafeFood = food.isSafeForBaby === false || isChipsOrSavorySnack;
 
   const factors: ScoreFactor[] = [];
 
-  // Pillar 1: Added Sugar Level
+  // Pillar 1: Added Sugar Level (strictly nutrient-driven)
   let sugarDeduction = 0;
-  let sugarReason = "Zero added sugar · 100% natural whole ingredients.";
-  if (isCerelacOrSugar && !isChipsOrSavorySnack) {
-    sugarDeduction = 1.2;
-    sugarReason = "Contains added refined sugar/maltodextrin which exceeds safe daily limits.";
-  } else if (name.includes('biscuit') || name.includes('cookie') || name.includes('sweet') || name.includes('kheer')) {
-    sugarDeduction = 0.5;
-    sugarReason = "Contains sweetener or concentrated natural sugar.";
+  let sugarReason = 'Zero or low added sugar within pediatric daily caps.';
+  if (estAddedSugarNum >= 10 || (isPackagedSweetSnack && estAddedSugarNum === 0 && !isProvidedMetric(food.addedSugars))) {
+    sugarDeduction = estAddedSugarNum >= 15 ? 2.2 : 1.5;
+    sugarReason = `Elevated added sugar content (${estAddedSugarDisplay}) exceeds safe daily limits for young children.`;
+  } else if (estAddedSugarNum >= 4) {
+    sugarDeduction = 0.8;
+    sugarReason = `Moderate added sugar (${estAddedSugarDisplay}); limit frequency for toddlers.`;
   }
   factors.push({
     factor: 'Added Sugar Level',
     points: -sugarDeduction,
     category: 'sugar',
-    reason: sugarReason
+    reason: sugarReason,
   });
 
   // Pillar 2: Sodium & Salt Level
   let sodiumDeduction = 0;
-  let sodiumReason = "Low natural sodium and salt (<1g/day safe cap).";
-  if (isChipsOrSavorySnack || (estSodiumMg >= 140 && estSodiumMg <= 200)) {
-    sodiumDeduction = 0.4;
-    sodiumReason = "Moderate sodium (160mg) and salt level.";
-  } else if (estSodiumMg > 250) {
-    sodiumDeduction = 0.8;
-    sodiumReason = `Elevated sodium (${estSodiumMg}mg) and salt level exceed recommended daily cap.`;
-  } else if (estSodiumMg > 100) {
-    sodiumDeduction = 0.4;
-    sodiumReason = `Moderate sodium (${estSodiumMg}mg) and salt level.`;
-  } else if (estSodiumMg > 40) {
-    sodiumDeduction = 0.2;
-    sodiumReason = `Natural trace sodium (${estSodiumMg}mg) and salt within safe limits.`;
+  let sodiumReason = 'Sodium level aligns safely within infant/toddler renal guidelines (<1g salt/day).';
+  if (estSodiumMg > 300) {
+    sodiumDeduction = 1.4;
+    sodiumReason = `High sodium (${estSodiumMg} mg) puts extra load on developing kidneys.`;
+  } else if (estSodiumMg > 140) {
+    sodiumDeduction = 0.6;
+    sodiumReason = `Moderate sodium (${estSodiumMg} mg); balance with low-salt meals through the day.`;
   }
   factors.push({
     factor: 'Sodium & Salt Level',
     points: -sodiumDeduction,
     category: 'sodium',
-    reason: sodiumReason
+    reason: sodiumReason,
   });
 
-  // Pillar 3: Ingredients Quality & Additives
-  let ingredientsDeduction = 0;
-  let ingredientsReason = "100% wholesome natural ingredients with zero artificial additives or preservatives.";
-  const hasAdditives = rawIngs.some(ing => {
+  // Pillar 3: Artificial Additives & Oil Quality (evaluates actual harmful dyes/sweeteners/palm oil, NOT NOVA group membership alone)
+  let qualityDeduction = 0;
+  let qualityReason = 'Ingredients evaluated cleanly with no artificial colors, sweeteners, or high-risk additives flagged.';
+  const hasArtificialColorOrSweetener = rawIngs.some((ing) => {
     const l = ing.toLowerCase();
-    return l.includes('ins ') || l.includes('e6') || l.includes('preservative') || l.includes('maltodextrin') || l.includes('flavor');
+    return l.includes('aspartame') || l.includes('sucralose') || l.includes('acesulfame') || l.includes('artificial color') || l.includes('tartrazine') || l.includes('e102') || l.includes('e110') || l.includes('e129');
   });
-  const hasRefinedGrain = rawIngs.some(ing => {
+  const hasHeavyIndustrialAdditives = rawIngs.filter((ing) => {
     const l = ing.toLowerCase();
-    return l.includes('maida') || l.includes('refined') || l.includes('palm');
-  });
+    return l.includes('ins ') || l.includes('emulsifier') || l.includes('flavour') || l.includes('flavor') || l.includes('palm oil') || l.includes('hydrogenated');
+  }).length;
 
-  if (isChipsOrSavorySnack) {
-    ingredientsDeduction = 0.5;
-    ingredientsReason = "Processed ingredients or commercial thickeners detected.";
-  } else if (hasAdditives && hasRefinedGrain) {
-    ingredientsDeduction = 0.8;
-    ingredientsReason = "Contains refined flours, palm oil, or artificial additives/emulsifiers.";
-  } else if (hasAdditives || hasRefinedGrain || isCerelacOrSugar) {
-    ingredientsDeduction = 0.5;
-    ingredientsReason = "Processed ingredients or commercial thickeners detected.";
+  if (hasArtificialColorOrSweetener) {
+    qualityDeduction = 1.5;
+    qualityReason = 'Contains artificial sweeteners or synthetic food dyes not advised for young children.';
+  } else if (hasHeavyIndustrialAdditives >= 2) {
+    qualityDeduction = 0.6;
+    qualityReason = 'Contains refined oils/emulsifiers or flavorings; best kept as an occasional option.';
   }
   factors.push({
-    factor: 'Ingredients & Additives Quality',
-    points: -ingredientsDeduction,
-    category: 'processing',
-    reason: ingredientsReason
+    factor: 'Ingredients & Additive Profile',
+    points: -qualityDeduction,
+    category: 'nutrition',
+    reason: qualityReason,
   });
 
-  // Pillar 4: Fat & Oil Quality
+  // Pillar 4: Saturated Fat & Energy Balance
+  const satFatNum = parseNum(food.saturatedFat);
   let fatDeduction = 0;
-  let fatReason = "Healthy, digestible fats (pure desi cow ghee, milk lipids, or natural plant fats).";
-  if (!isChipsOrSavorySnack && (estFat > 8.0 || (isCerelacOrSugar && estFat > 5.0))) {
-    fatDeduction = 0.4;
-    fatReason = "Higher total fat density requires measured daily portion size.";
+  let fatReason = 'Fat & saturated fat profile is proportionate for growing children.';
+  if (satFatNum >= 6 || estFatNum >= 20) {
+    fatDeduction = 0.7;
+    fatReason = `Higher saturated/total fat (${estFatDisplay}) requires smaller child portion sizes.`;
   }
   factors.push({
-    factor: 'Fat & Oil Level',
+    factor: 'Fat & Saturated Fat Balance',
     points: -fatDeduction,
     category: 'nutrition',
-    reason: fatReason
+    reason: fatReason,
   });
 
-  // Pillar 5: Safety Overrides (Choking hazards, sharp edges, hot spices, mucosal irritants)
+  // Pillar 5: Child Safety / Texture / Declared Allergy Alert
   if (isUnsafeFood) {
-    const currentSubtotal = Number((sugarDeduction + sodiumDeduction + ingredientsDeduction + fatDeduction).toFixed(1));
-    const targetScore = isChipsOrSavorySnack ? 2.5 : (food.scoreNumber != null ? (food.scoreNumber > 10 ? food.scoreNumber / 10 : food.scoreNumber) : 2.5);
-    const targetTotalDeduction = Number((10.0 - targetScore).toFixed(1));
-    const safetyDeduction = Math.max(1.0, Number((targetTotalDeduction - currentSubtotal).toFixed(1)));
-
-    const safetyReason = isChipsOrSavorySnack
-      ? "Not suitable for infants or toddlers. The sharp, hard edges of broken chips pose a choking hazard. High sodium content is inappropriate for developing kidneys."
-      : (food.safetyWarning || "Raw hot spices or severe irritants causing acute mucosal burning, coughing, choking, and gastric distress.");
-
+    const currentSubtotal = Number((sugarDeduction + sodiumDeduction + qualityDeduction + fatDeduction).toFixed(1));
+    const llmScore =
+      food.scoreNumber != null && food.scoreNumber > 0
+        ? Math.min(10, food.scoreNumber > 10 ? food.scoreNumber / 10 : food.scoreNumber)
+        : 3.5;
+    const targetDeduction = Number((10.0 - llmScore).toFixed(1));
+    const safetyDeduction = Math.max(1.5, Number((targetDeduction - currentSubtotal).toFixed(1)));
     factors.push({
-      factor: 'Critical Safety Violation (Irritant / Hazard)',
+      factor: 'Child Safety / Allergen / Texture Match',
       points: -safetyDeduction,
       category: 'texture',
-      reason: safetyReason
+      reason: food.safetyWarning || 'Flagged for child age, choking hazard, or active profile allergen/diet rule.',
     });
   }
 
-  // Calculate final score: Base 10.0 minus sum of all deductions
   const totalDeductions = Number(factors.reduce((sum, f) => sum + Math.abs(f.points), 0).toFixed(1));
   const finalScore = Math.max(0.0, Math.min(10.0, Number((10.0 - totalDeductions).toFixed(1))));
 
-  const grade: 'A+' | 'A' | 'B' | 'C' | 'D' = 
-    isUnsafeFood || finalScore < 5.0 ? 'D' :
-    finalScore >= 9.0 ? 'A+' :
-    finalScore >= 8.0 ? 'A' :
-    finalScore >= 6.5 ? 'B' : 'C';
+  const grade: 'A+' | 'A' | 'B' | 'C' | 'D' =
+    isUnsafeFood || finalScore < 5.0
+      ? 'D'
+      : finalScore >= 9.0
+      ? 'A+'
+      : finalScore >= 8.0
+      ? 'A'
+      : finalScore >= 6.5
+      ? 'B'
+      : 'C';
 
-  const verdict = 
-    isUnsafeFood || finalScore < 5.0 ? 'Grade D · Avoid (Safety Alert)' :
-    finalScore >= 9.0 ? 'Grade A+ · Excellent Wholesome Score' :
-    finalScore >= 8.0 ? 'Grade A · Good Daily Choice' :
-    finalScore >= 6.5 ? 'Grade B · Moderate / Occasional Use' : 'Grade C · Use with Caution';
+  const verdict =
+    isUnsafeFood || finalScore < 5.0
+      ? 'Grade D · Child Safety / Nutrition Alert'
+      : finalScore >= 9.0
+      ? 'Grade A+ · Strong Pediatric Nutrition'
+      : finalScore >= 8.0
+      ? 'Grade A · Good Choice for Children'
+      : finalScore >= 6.5
+      ? 'Grade B · Moderate / Occasional Portion'
+      : 'Grade C · High Sugar/Sodium — Limit';
 
-  // Jargon-free pediatric rationale
-  let whyThisScore = "";
-  if (isChipsOrSavorySnack) {
-    whyThisScore = "Not suitable for infants or toddlers. The sharp, hard edges of broken chips pose a choking hazard. High sodium content is inappropriate for developing kidneys.";
-  } else if (isUnsafeFood) {
-    whyThisScore = food.safetyWarning || `Scored ${finalScore} / 10 due to critical safety hazards or digestive irritants.`;
-  } else if (finalScore >= 9.0) {
-    whyThisScore = `Rated ${finalScore} / 10 starting from a base score of 10.0 with minimal deductions due to zero added sugar, safe salt/sodium levels, and wholesome unrefined ingredients.`;
-  } else if (finalScore >= 7.0) {
-    whyThisScore = `Rated ${finalScore} / 10 starting from 10.0 with points deducted for moderate sodium, sugar, or fat content.`;
-  } else {
-    whyThisScore = `Rated ${finalScore} / 10 with significant points deducted for high added sugar, excess salt, or industrial additives.`;
-  }
+  const whyThisScore = isUnsafeFood
+    ? food.safetyWarning || `Scored ${finalScore} / 10 due to age, choking texture, or profile allergen alerts.`
+    : `Nutrition score ${finalScore} / 10 reflects printed/verified sugar, sodium, fat, and ingredient quality (evaluated independently from NOVA processing classification).`;
 
-  // 3. ALL NUTRIENTS DETAILED LIST (12 STANDARDIZED SIGNALS)
-  // Overall Score is strictly synced to finalScore so card badge and scorecard match 100%
+  const basisLabel = food.valuesBasis ? food.valuesBasis.replace(/_/g, ' ') : food.servingSize || 'per serving / 100g';
+
+  // 3. STANDARDIZED NUTRITIONAL SIGNALS
   const nutrients: DetailedNutrientItem[] = [
     {
       id: 'overall_score',
-      label: 'Overall Score',
+      label: 'Overall Nutrition Score',
       amount: `${finalScore.toFixed(1)} / 10`,
-      unit: 'Nutrition Safety Score',
-      rdaPercent: finalScore >= 8.5 ? 'Safe for Child' : finalScore >= 6.5 ? 'Moderate' : 'Caution Advised',
+      unit: 'Nutrient Quality Score',
+      rdaPercent: finalScore >= 8.5 ? 'Strong Fit' : finalScore >= 6.5 ? 'Moderate' : 'Caution',
       status: finalScore >= 8.5 ? 'excellent' : finalScore >= 6.5 ? 'caution' : 'warning',
-      badge: finalScore >= 8.5 ? 'Pediatric Safety Cap Met ✓' : finalScore >= 6.5 ? 'Measured Portion Advised' : 'Caution Advised ⚠️',
-      note: finalScore >= 8.5
-        ? 'Overall composite nutrition rating factoring zero added sugar, safe sodium ceiling, and wholesome ingredients.'
-        : 'Overall composite nutrition rating factoring sugar content, sodium, and processing level.'
+      badge: finalScore >= 8.5 ? 'Nutrition Standards Met ✓' : finalScore >= 6.5 ? 'Measured Portion Advised' : 'Caution Advised',
+      note: 'Derived solely from nutrients, added sugar, sodium, and child safety rules (NOVA class tracked separately).',
     },
     {
       id: 'calories',
-      label: 'Calories',
-      amount: food.calories || `${cals || 145} kcal`,
-      unit: 'kcal / 100g',
-      rdaPercent: `${Math.min(100, Math.round(((cals || 145) / 1000) * 100))}% Daily Need`,
-      status: (cals || 145) > 350 && isCerelacOrSugar ? 'warning' : 'safe',
-      badge: (cals || 145) > 350 && isCerelacOrSugar ? 'High Calorie Density' : 'Optimal Energy',
-      note: 'Meets pediatric metabolic baseline for active cognitive growth.'
+      label: 'Energy / Calories',
+      amount: isProvidedMetric(food.calories) ? String(food.calories) : isVerifiedOrOCR ? 'Not listed / Uncertain' : `${cals || 145} kcal`,
+      unit: basisLabel,
+      rdaPercent: food.servingSize ? `Serving: ${food.servingSize}` : basisLabel,
+      status: 'safe',
+      badge: isVerifiedOrOCR ? 'Extracted / Verified' : 'Reference Value',
+      note: `Energy reported ${basisLabel}.`,
     },
     {
       id: 'protein',
       label: 'Protein',
-      amount: food.protein || `${prot || 5.8} g`,
+      amount: isProvidedMetric(food.protein) ? String(food.protein) : isVerifiedOrOCR ? 'Not listed / Uncertain' : `${prot || 5.2} g`,
       unit: 'grams',
-      rdaPercent: `${Math.round(((prot || 5.8) / 13) * 100)}% RDA`,
-      status: (prot || 5.8) >= 4.0 ? 'excellent' : 'safe',
-      badge: (prot || 5.8) >= 4.0 ? 'High Growth Protein' : 'Gentle Protein',
-      note: 'Digestible amino acid profile supporting tissue development and muscle tone.'
+      rdaPercent: prot > 0 ? `${Math.round((prot / 13) * 100)}% Toddler RDA` : 'Check label',
+      status: prot >= 4.0 ? 'excellent' : 'safe',
+      badge: prot >= 4.0 ? 'Good Growth Protein' : 'Standard Protein',
+      note: 'Essential amino acids supporting physical growth and tissue repair.',
     },
     {
       id: 'carbs',
       label: 'Carbohydrates',
-      amount: `${estCarbs} g`,
+      amount: estCarbsDisplay,
       unit: 'grams',
-      rdaPercent: `${Math.round((estCarbs / 130) * 100)}% Daily Target`,
-      status: isCerelacOrSugar ? 'caution' : 'safe',
-      badge: isCerelacOrSugar ? 'Refined Carbs' : 'Complex Slow-Release',
-      note: isCerelacOrSugar ? 'Contains fast-absorbing refined starches.' : 'Unprocessed complex carbs providing sustained non-spike energy.'
+      rdaPercent: explicitCarbs > 0 ? `${Math.round((explicitCarbs / 130) * 100)}% Daily Target` : 'Energy fuel',
+      status: 'safe',
+      badge: 'Carbohydrate Profile',
+      note: 'Primary energy substrate for active play and brain metabolism.',
     },
     {
       id: 'added_sugar',
-      label: 'Added Sugar',
-      amount: estAddedSugar,
+      label: 'Sugars (Total & Added)',
+      amount: estAddedSugarDisplay,
       unit: 'grams',
-      rdaPercent: isCerelacOrSugar ? 'Exceeds Safe Limit' : '0% Added Sugars (Safe)',
-      status: isCerelacOrSugar ? 'warning' : 'excellent',
-      badge: isCerelacOrSugar ? 'High Alert Sugar' : 'Zero Added Sugar ✓',
-      note: isCerelacOrSugar 
-        ? 'Exceeds recommended safe added sugar limits.' 
-        : (isNaturalSugar ? '100% natural fructose from whole fruits with protective fiber.' : 'Pure whole grain recipe with zero refined sugar or syrups.')
+      rdaPercent: estAddedSugarNum >= 5 ? 'Watch Daily Limit' : 'Low / Safe',
+      status: estAddedSugarNum >= 5 ? 'warning' : 'excellent',
+      badge: estAddedSugarNum >= 5 ? 'Limit Added Sugar' : 'Low Added Sugar ✓',
+      note: hasTotalSugarText && !hasAddedSugarText ? `Total sugars listed: ${food.totalSugars}. Check ingredient list for free sugars.` : 'Evaluates added sugar separately from naturally occurring fruit/milk sugars.',
     },
     {
       id: 'fiber',
-      label: 'Gentle on Tummy (Fiber)',
-      amount: `${estFiber} g`,
+      label: 'Dietary Fiber',
+      amount: estFiberDisplay,
       unit: 'grams',
-      rdaPercent: 'Digestive Comfort',
-      status: estFiber >= 3.0 ? 'excellent' : 'safe',
-      badge: 'Gentle on Tummy ✓',
-      note: 'Soothing prebiotic fiber supporting smooth infant digestion, regular bowels, and gut comfort.'
+      rdaPercent: 'Digestive Support',
+      status: estFiberNum >= 3.0 ? 'excellent' : 'safe',
+      badge: estFiberNum >= 3.0 ? 'Prebiotic Fiber ✓' : 'Fiber Content',
+      note: 'Dietary fiber supports gut motility and steady glycemic release.',
     },
     {
       id: 'fats',
-      label: 'Healthy Fats / Lipids',
-      amount: `${estFat} g (Sat: ${estSatFat} g)`,
+      label: 'Total & Saturated Fat',
+      amount: estFatDisplay,
       unit: 'grams',
-      rdaPercent: 'Wholesome Energy',
-      status: isCerelacOrSugar ? 'caution' : 'safe',
-      badge: isDairyCurdPaneer || isKhichdiOrDal ? 'Desi Ghee / Milk Lipids' : 'Natural Plant Fats',
-      note: 'Wholesome fatty acids and desi ghee providing steady satiety and lipid absorption.'
-    },
-    {
-      id: 'vitamin_b12',
-      label: 'Brain Fuel (B12 & Neuro)',
-      amount: isDairyCurdPaneer ? '0.6 mcg' : '0.4 mcg',
-      unit: 'mcg',
-      rdaPercent: 'Neuro Vitality',
-      status: 'excellent',
-      badge: 'Brain Fuel ✓',
-      note: 'Essential micronutrient for neural myelination, cognitive processing speed, and brain development.'
+      rdaPercent: 'Lipid Profile',
+      status: satFatNum >= 6 ? 'caution' : 'safe',
+      badge: satFatNum >= 6 ? 'Higher Saturated Fat' : 'Balanced Lipids',
+      note: 'Essential lipids for brain development; saturated fat monitored against child daily intake.',
     },
     {
       id: 'sodium',
       label: 'Sodium & Salt',
-      amount: `${estSodiumMg} mg (Salt: ${estSaltG}g)`,
+      amount: sodiumDisplay,
       unit: 'milligrams',
-      rdaPercent: '<1000mg/Day Compliant',
+      rdaPercent: estSodiumMg > 250 ? 'Monitor Daily Cap' : '<1g Salt Safe Range',
       status: estSodiumMg > 250 ? 'warning' : 'safe',
-      badge: estSodiumMg > 250 ? 'Exceeds Sodium Cap' : 'Gentle on Kidneys ✓',
-      note: estSodiumMg > 250 
-        ? 'High sodium stresses undeveloped nephrons and kidneys.' 
-        : 'Safely within the <1000 mg/day safe sodium ceiling established by pediatric health standards.'
+      badge: estSodiumMg > 250 ? 'Elevated Sodium' : 'Renal-Safe Range ✓',
+      note: 'ICMR-NIN recommends limiting added salt (<1g/day for infants under 1y; low sodium for toddlers).',
     },
     {
-      id: 'iron',
-      label: 'Rich in Iron',
-      amount: estIronMg,
-      unit: 'mg',
-      rdaPercent: 'Brain & Blood Support',
+      id: 'vitamins_minerals',
+      label: 'Vitamins & Minerals',
+      amount: isProvidedMetric(food.vitaminsMinerals) ? String(food.vitaminsMinerals) : isVerifiedOrOCR ? 'See package micronutrient panel' : 'Iron, Calcium, B12, Zinc',
+      unit: 'Micronutrients',
+      rdaPercent: 'Growth Support',
       status: 'excellent',
-      badge: 'Rich in Iron ✓',
-      note: 'Crucial for hemoglobin synthesis, active physical stamina, and cognitive alertness.'
+      badge: 'Micronutrient Profile',
+      note: 'Iron, calcium, B-vitamins, and zinc support neurocognitive and skeletal growth.',
     },
-    {
-      id: 'calcium',
-      label: 'Strong Bones (Calcium)',
-      amount: estCalciumMg,
-      unit: 'mg',
-      rdaPercent: 'Skeletal Density',
-      status: isMilletOrRagi || isDairyCurdPaneer ? 'excellent' : 'safe',
-      badge: 'Strong Bones ✓',
-      note: 'Pure bioavailable calcium supporting rapid skeletal lengthening and early tooth enamel.'
-    },
-    {
-      id: 'zinc',
-      label: 'Immune Shield (Zinc)',
-      amount: estZincMg,
-      unit: 'mg',
-      rdaPercent: 'Daily Defense',
-      status: 'excellent',
-      badge: 'Immune Resilience ✓',
-      note: 'Natural immune support assisting tissue growth and daily pediatric resistance.'
-    }
   ];
 
   return {
@@ -468,8 +500,8 @@ export function getCompleteFoodAnalysis(food: {
       finalScore,
       grade,
       verdict,
-      whyThisScore
-    }
+      whyThisScore,
+    },
   };
 }
 

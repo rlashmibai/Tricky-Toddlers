@@ -23,7 +23,8 @@ import {
   ExternalLink,
   User,
   Award,
-  Bot
+  Bot,
+  Lock
 } from 'lucide-react';
 import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name } from '../lib/AuthContext';
 import { db, handleFirestoreError } from '../lib/firebase';
@@ -33,6 +34,7 @@ import { triggerToast } from '../lib/ToastContext';
 import { ALL_VACCINES } from './VaccineTracker';
 import { ChildProfileSelector } from './ChildProfileSelector';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 export interface VaccineRecord {
   id: string;
@@ -108,7 +110,7 @@ export const FEEDING_STYLE_OPTIONS = [
   'Mashed / soft foods'
 ] as const;
 
-export const ASHWATH_DEFAULT_PROMPT = "Child 1 is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.";
+export const ASHWATH_DEFAULT_PROMPT = "Ashwath is a healthy, active toddler who loves sensory play and outdoor exploration. Prefers nutritious, home-cooked vegetarian meals (khichdi, curd rice, steamed vegetables, and fruit slices) with low salt, zero refined sugar, and no artificial additives. Sensitive to loud noises, experiences teething discomfort, and thrives on a consistent afternoon nap and soothing bedtime routine. Please keep all advice gentle, actionable, and age-appropriate.";
 
 export interface ChildDietaryConfig {
   babyName: string;
@@ -126,7 +128,7 @@ export interface ChildDietaryConfig {
 }
 
 export const CHILD_1_DEMO: ChildDietaryConfig = {
-  babyName: 'Child 1',
+  babyName: 'Ashwath',
   babyBirthDate: '2024-04-12',
   dietType: 'Vegetarian',
   religiousCultural: ['No specific restrictions'],
@@ -141,7 +143,7 @@ export const CHILD_1_DEMO: ChildDietaryConfig = {
 };
 
 export const CHILD_2_DEMO: ChildDietaryConfig = {
-  babyName: 'Child 2',
+  babyName: 'Ananya',
   babyBirthDate: '2026-01-15',
   dietType: 'Vegetarian + Eggs',
   religiousCultural: ['Sattvic'],
@@ -152,35 +154,43 @@ export const CHILD_2_DEMO: ChildDietaryConfig = {
   allergiesIntolerances: ['Lactose', 'Milk / dairy'],
   otherAllergyIntolerance: 'Mild dairy sensitivity',
   feedingStyles: ['Mashed / soft foods', 'Spoon feeding'],
-  aiInstructions: "Child 2 is gentle and prefers pureed fruits, mashed dal/khichdi, and lactose-free soft foods. Avoid whole nuts, dairy, and strong spices.",
+  aiInstructions: "Ananya is gentle and prefers pureed fruits, mashed dal/khichdi, and lactose-free soft foods. Avoid whole nuts, dairy, and strong spices.",
 };
 
 export const BabyHealthSettings: React.FC = () => {
   const { user, profile, childProfiles, activeChild, activeChildIndex, switchActiveChild, refreshProfile, isAccountUser } = useAuth();
   const navigate = useNavigate();
+  const isGuestAccount = !isAccountUser;
   const [selectedChildId, setSelectedChildId] = useState<1 | 2>(() => activeChildIndex || 1);
+
+  const guardGuestDietaryEdit = (attemptedField: string): boolean => {
+    if (isGuestAccount) {
+      triggerGuestAccountLockModal(attemptedField);
+      return true;
+    }
+    return false;
+  };
 
   // Basic Info
   const [parentName, setParentName] = useState(() => {
     if (isAccountUser) {
       return profile?.parentName || profile?.name || profile?.firstName || localStorage.getItem('parent_name') || profile?.username || '';
     }
-    return normalizeGuestParentName(profile?.parentName || profile?.name || profile?.firstName || localStorage.getItem('parent_name'));
+    return 'Lashmi';
   });
 
   const [babyName, setBabyName] = useState(() => {
     if (isAccountUser) {
       return activeChild?.name || profile?.babyName || profile?.childName || localStorage.getItem('baby_name') || '';
     }
-    const rawName = activeChild?.name || profile?.babyName || profile?.childName || localStorage.getItem('baby_name');
-    return (activeChildIndex || 1) === 2 ? normalizeGuestChild2Name(rawName) : normalizeGuestChild1Name(rawName);
+    return (activeChildIndex || 1) === 2 ? 'Ananya' : 'Ashwath';
   });
 
   const [babyBirthDate, setBabyBirthDate] = useState(() => {
     if (isAccountUser) {
       return activeChild?.birthDate || profile?.babyBirthDate || localStorage.getItem('baby_birthdate') || '';
     }
-    return activeChild?.birthDate || profile?.babyBirthDate || localStorage.getItem('baby_birthdate') || '2024-04-12';
+    return (activeChildIndex || 1) === 2 ? '2026-01-15' : '2024-04-12';
   });
 
   const [aiInstructions, setAiInstructions] = useState(() => {
@@ -190,8 +200,11 @@ export const BabyHealthSettings: React.FC = () => {
       const cName = activeChild?.name || profile?.babyName || profile?.childName || 'our child';
       return `${cName} enjoys nutritious home-cooked meals and age-appropriate routines. Please keep all advice gentle, actionable, and tailored to ${cName}'s developmental stage.`;
     }
-    const rawPrompt = profile?.aiInstructions || localStorage.getItem('baby_ai_instructions') || ASHWATH_DEFAULT_PROMPT;
-    return rawPrompt.replace(/\bAshwath\b/g, 'Child 1').replace(/\bAnanya\b/g, 'Child 2');
+    if ((activeChildIndex || 1) === 2) {
+      return CHILD_2_DEMO.aiInstructions;
+    }
+    const rawPrompt = profile?.aiInstructions || ASHWATH_DEFAULT_PROMPT;
+    return rawPrompt.replace(/\bChild 1\b/g, 'Ashwath').replace(/\bChild 2\b/g, 'Ananya');
   });
 
   // Calculate baby age automatically from mandatory DOB
@@ -321,21 +334,34 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Sync with Firestore profile when profile updates
   useEffect(() => {
+    if (!isAccountUser) {
+      setParentName('Lashmi');
+      const demo = selectedChildId === 2 ? CHILD_2_DEMO : CHILD_1_DEMO;
+      setBabyName(demo.babyName);
+      setBabyBirthDate(demo.babyBirthDate);
+      setDietType(demo.dietType);
+      setReligiousCultural(demo.religiousCultural);
+      setOtherReligiousPreference(demo.otherReligiousPreference);
+      setCustomRestrictions(demo.customRestrictions);
+      setFoodsToAvoid(demo.foodsToAvoid);
+      setOtherFoodsToAvoid(demo.otherFoodsToAvoid);
+      setAllergiesIntolerances(demo.allergiesIntolerances);
+      setOtherAllergyIntolerance(demo.otherAllergyIntolerance);
+      setFeedingStyles(demo.feedingStyles);
+      setAiInstructions(demo.aiInstructions);
+      return;
+    }
+
     if (profile) {
       if (profile.parentName || profile.name || profile.firstName) {
         const rawP = profile.parentName || profile.name || profile.firstName;
-        setParentName(isAccountUser ? rawP : normalizeGuestParentName(rawP));
-      } else if (!isAccountUser && !parentName) {
-        setParentName('Parent');
+        setParentName(rawP);
       }
       const currentProfileChild = childProfiles.find(cp => cp.id === selectedChildId) || activeChild;
       if (currentProfileChild?.name) {
-        setBabyName(isAccountUser ? currentProfileChild.name : (selectedChildId === 2 ? normalizeGuestChild2Name(currentProfileChild.name) : normalizeGuestChild1Name(currentProfileChild.name)));
+        setBabyName(currentProfileChild.name);
       } else if (profile.babyName || profile.childName) {
-        const rawC = profile.babyName || profile.childName;
-        setBabyName(isAccountUser ? rawC : normalizeGuestChild1Name(rawC));
-      } else if (!isAccountUser && !babyName) {
-        setBabyName(selectedChildId === 2 ? 'Child 2' : 'Child 1');
+        setBabyName(profile.babyName || profile.childName);
       }
       if (currentProfileChild?.birthDate) {
         setBabyBirthDate(currentProfileChild.birthDate);
@@ -343,9 +369,7 @@ export const BabyHealthSettings: React.FC = () => {
         setBabyBirthDate(profile.babyBirthDate);
       }
       if (profile.aiInstructions) {
-        if (!isAccountUser) {
-          setAiInstructions(profile.aiInstructions.replace(/\bAshwath\b/g, 'Child 1').replace(/\bAnanya\b/g, 'Child 2'));
-        } else if (!profile.aiInstructions.startsWith('Ashwath is a healthy, active toddler') && !profile.aiInstructions.startsWith('Child 1 is a healthy, active toddler')) {
+        if (!profile.aiInstructions.startsWith('Ashwath is a healthy, active toddler') && !profile.aiInstructions.startsWith('Child 1 is a healthy, active toddler')) {
           setAiInstructions(profile.aiInstructions);
         }
       }
@@ -362,7 +386,7 @@ export const BabyHealthSettings: React.FC = () => {
         setVaccinations(profile.vaccinations);
       }
     }
-  }, [profile, isAccountUser]);
+  }, [profile, isAccountUser, selectedChildId]);
 
   // Listen for local changes from Dedicated Vaccine Tracker
   useEffect(() => {
@@ -385,24 +409,26 @@ export const BabyHealthSettings: React.FC = () => {
   const handleSwitchChild = (targetId: 1 | 2) => {
     playSound('pop');
     
-    // 1. Cache current selections for current child
-    const currentConfig: ChildDietaryConfig = {
-      babyName,
-      babyBirthDate,
-      dietType,
-      religiousCultural,
-      otherReligiousPreference,
-      customRestrictions,
-      foodsToAvoid,
-      otherFoodsToAvoid,
-      allergiesIntolerances,
-      otherAllergyIntolerance,
-      feedingStyles,
-      aiInstructions,
-    };
-    try {
-      localStorage.setItem(`child_${selectedChildId}_dietary_config`, JSON.stringify(currentConfig));
-    } catch {}
+    // 1. Cache current selections for current child (personal accounts only)
+    if (isAccountUser) {
+      const currentConfig: ChildDietaryConfig = {
+        babyName,
+        babyBirthDate,
+        dietType,
+        religiousCultural,
+        otherReligiousPreference,
+        customRestrictions,
+        foodsToAvoid,
+        otherFoodsToAvoid,
+        allergiesIntolerances,
+        otherAllergyIntolerance,
+        feedingStyles,
+        aiInstructions,
+      };
+      try {
+        localStorage.setItem(`child_${selectedChildId}_dietary_config`, JSON.stringify(currentConfig));
+      } catch {}
+    }
 
     // 2. Switch to target child and load distinct config
     setSelectedChildId(targetId);
@@ -425,23 +451,17 @@ export const BabyHealthSettings: React.FC = () => {
         }
       : (targetId === 1 ? { ...CHILD_1_DEMO } : { ...CHILD_2_DEMO });
 
-    try {
-      const saved = localStorage.getItem(`child_${targetId}_dietary_config`);
-      if (saved) {
-        targetConfig = { ...targetConfig, ...JSON.parse(saved) };
-      }
-    } catch {}
+    if (isAccountUser) {
+      try {
+        const saved = localStorage.getItem(`child_${targetId}_dietary_config`);
+        if (saved) {
+          targetConfig = { ...targetConfig, ...JSON.parse(saved) };
+        }
+      } catch {}
 
-    // Match real names from registered childProfiles if present
-    if (matchedProfile) {
-      if (matchedProfile.name) targetConfig.babyName = matchedProfile.name;
-      if (matchedProfile.birthDate) targetConfig.babyBirthDate = matchedProfile.birthDate;
-    }
-
-    if (!isAccountUser) {
-      targetConfig.babyName = targetId === 2 ? normalizeGuestChild2Name(targetConfig.babyName) : normalizeGuestChild1Name(targetConfig.babyName);
-      if (targetConfig.aiInstructions) {
-        targetConfig.aiInstructions = targetConfig.aiInstructions.replace(/\bAshwath\b/g, 'Child 1').replace(/\bAnanya\b/g, 'Child 2');
+      if (matchedProfile) {
+        if (matchedProfile.name) targetConfig.babyName = matchedProfile.name;
+        if (matchedProfile.birthDate) targetConfig.babyBirthDate = matchedProfile.birthDate;
       }
     }
 
@@ -464,6 +484,7 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Toggle Religious / Cultural
   const toggleReligiousCultural = (item: string) => {
+    if (guardGuestDietaryEdit('Religious & Cultural Dietary Customs')) return;
     playSound('pop');
     setReligiousCultural(prev => {
       if (item === 'No specific restrictions') {
@@ -481,6 +502,7 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Toggle Foods to Avoid
   const toggleFoodToAvoid = (item: string) => {
+    if (guardGuestDietaryEdit('Foods & Ingredients to Avoid')) return;
     playSound('pop');
     setFoodsToAvoid(prev => 
       prev.includes(item) ? prev.filter(f => f !== item) : [...prev, item]
@@ -489,6 +511,7 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Toggle Allergies / Intolerances
   const toggleAllergyIntolerance = (item: string) => {
+    if (guardGuestDietaryEdit('Allergies & Intolerances')) return;
     playSound('pop');
     setAllergiesIntolerances(prev => 
       prev.includes(item) ? prev.filter(a => a !== item) : [...prev, item]
@@ -497,6 +520,7 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Toggle Feeding Style
   const toggleFeedingStyle = (item: string) => {
+    if (guardGuestDietaryEdit('Feeding Style')) return;
     playSound('pop');
     setFeedingStyles(prev => 
       prev.includes(item) ? prev.filter(s => s !== item) : [...prev, item]
@@ -505,6 +529,7 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Vaccine status toggle
   const toggleVaccineStatus = (id: string) => {
+    if (guardGuestDietaryEdit('Immunization Records')) return;
     playSound('pop');
     setVaccinations(prev => prev.map(v => {
       if (v.id === id) {
@@ -520,11 +545,13 @@ export const BabyHealthSettings: React.FC = () => {
   };
 
   const handleVaccineDateChange = (id: string, newDate: string) => {
+    if (guardGuestDietaryEdit('Immunization Records')) return;
     setVaccinations(prev => prev.map(v => v.id === id ? { ...v, dateAdministered: newDate } : v));
   };
 
   const handleAddCustomVaccine = (e: React.FormEvent) => {
     e.preventDefault();
+    if (guardGuestDietaryEdit('Immunization Records')) return;
     if (!customVaccineName.trim()) return;
     playSound('glass');
     const newRecord: VaccineRecord = {
@@ -548,6 +575,7 @@ export const BabyHealthSettings: React.FC = () => {
 
   // Save baby profile to Firestore and LocalStorage, then redirect to Home AI Assistant
   const handleSaveAll = async () => {
+    if (guardGuestDietaryEdit('Dietary Preferences & Baby Profile')) return;
     setLoading(true);
     setError(null);
     setSuccess(null);
@@ -742,6 +770,37 @@ export const BabyHealthSettings: React.FC = () => {
         </p>
       </div>
 
+      {/* Guest Read-Only Demo Banner */}
+      {isGuestAccount && (
+        <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-indigo-950/80 via-[#0f172a] to-emerald-950/60 border border-indigo-400/35 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="p-2.5 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 shrink-0">
+              <Lock className="w-5 h-5 text-indigo-300" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                  Guest Account (Read-Only Demo)
+                </span>
+                <span className="text-[11px] font-mono text-indigo-200 bg-white/10 px-2 py-0.5 rounded-md">
+                  Lashmi · Ashwath &amp; Ananya
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Switch freely between <strong className="text-white">Ashwath</strong> and <strong className="text-white">Ananya</strong> to preview their settings. Editing is locked in Guest mode—create a personal account to customize dietary preferences.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => triggerGuestAccountLockModal('Dietary Preferences')}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-black text-xs whitespace-nowrap shrink-0 shadow-lg shadow-indigo-500/25 cursor-pointer transition-all active:scale-95"
+          >
+            Create New Account
+          </button>
+        </div>
+      )}
+
       {/* Quick Section Jump Navigation: Mobile & Tablet Dropdown (< lg) */}
       <div className="lg:hidden p-3 rounded-2xl bg-[#0c1424]/90 border border-white/10 shadow-lg flex items-center gap-3">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">Jump to:</span>
@@ -893,6 +952,7 @@ export const BabyHealthSettings: React.FC = () => {
                 key={type}
                 type="button"
                 onClick={() => {
+                  if (guardGuestDietaryEdit('Core Diet Type')) return;
                   playSound('pop');
                   setDietType(type);
                 }}
@@ -989,9 +1049,22 @@ export const BabyHealthSettings: React.FC = () => {
             </label>
             <textarea
               rows={2}
+              readOnly={isGuestAccount}
               value={otherReligiousPreference}
-              onChange={(e) => setOtherReligiousPreference(e.target.value)}
+              onClick={() => {
+                if (isGuestAccount) triggerGuestAccountLockModal('Religious & Cultural Dietary Customs');
+              }}
+              onChange={(e) => {
+                if (guardGuestDietaryEdit('Religious & Cultural Dietary Customs')) return;
+                setOtherReligiousPreference(e.target.value);
+              }}
               onKeyDown={(e) => {
+                if (isGuestAccount && e.key !== 'Tab') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  triggerGuestAccountLockModal('Religious & Cultural Dietary Customs');
+                  return;
+                }
                 if (e.key === 'Enter') {
                   e.stopPropagation();
                 }
@@ -1006,9 +1079,22 @@ export const BabyHealthSettings: React.FC = () => {
             </label>
             <textarea
               rows={2}
+              readOnly={isGuestAccount}
               value={customRestrictions}
-              onChange={(e) => setCustomRestrictions(e.target.value)}
+              onClick={() => {
+                if (isGuestAccount) triggerGuestAccountLockModal('Custom Dietary Restrictions');
+              }}
+              onChange={(e) => {
+                if (guardGuestDietaryEdit('Custom Dietary Restrictions')) return;
+                setCustomRestrictions(e.target.value);
+              }}
               onKeyDown={(e) => {
+                if (isGuestAccount && e.key !== 'Tab') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  triggerGuestAccountLockModal('Custom Dietary Restrictions');
+                  return;
+                }
                 if (e.key === 'Enter') {
                   e.stopPropagation();
                 }
@@ -1084,9 +1170,22 @@ export const BabyHealthSettings: React.FC = () => {
           </label>
           <textarea
             rows={2}
+            readOnly={isGuestAccount}
             value={otherFoodsToAvoid}
-            onChange={(e) => setOtherFoodsToAvoid(e.target.value)}
+            onClick={() => {
+              if (isGuestAccount) triggerGuestAccountLockModal('Foods to Avoid');
+            }}
+            onChange={(e) => {
+              if (guardGuestDietaryEdit('Foods to Avoid')) return;
+              setOtherFoodsToAvoid(e.target.value);
+            }}
             onKeyDown={(e) => {
+              if (isGuestAccount && e.key !== 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerGuestAccountLockModal('Foods to Avoid');
+                return;
+              }
               if (e.key === 'Enter') {
                 e.stopPropagation();
               }
@@ -1161,9 +1260,22 @@ export const BabyHealthSettings: React.FC = () => {
           </label>
           <textarea
             rows={2}
+            readOnly={isGuestAccount}
             value={otherAllergyIntolerance}
-            onChange={(e) => setOtherAllergyIntolerance(e.target.value)}
+            onClick={() => {
+              if (isGuestAccount) triggerGuestAccountLockModal('Allergies & Intolerances');
+            }}
+            onChange={(e) => {
+              if (guardGuestDietaryEdit('Allergies & Intolerances')) return;
+              setOtherAllergyIntolerance(e.target.value);
+            }}
             onKeyDown={(e) => {
+              if (isGuestAccount && e.key !== 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerGuestAccountLockModal('Allergies & Intolerances');
+                return;
+              }
               if (e.key === 'Enter') {
                 e.stopPropagation();
               }
@@ -1309,10 +1421,11 @@ export const BabyHealthSettings: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  if (guardGuestDietaryEdit('Custom AI Prompt Instructions')) return;
                   playSound('pop');
                   const defaultPromptForChild = isAccountUser
                     ? `${babyName || 'Our child'} enjoys nutritious home-cooked meals and age-appropriate routines. Please keep all advice gentle, actionable, and tailored to ${babyName || 'our child'}'s developmental stage.`
-                    : ASHWATH_DEFAULT_PROMPT;
+                    : (selectedChildId === 2 ? CHILD_2_DEMO.aiInstructions : ASHWATH_DEFAULT_PROMPT);
                   setAiInstructions(defaultPromptForChild);
                   localStorage.setItem('baby_ai_instructions', defaultPromptForChild);
                   setSuccess(`Loaded ${babyName || 'default'}'s complete default prompt!`);
@@ -1339,6 +1452,7 @@ export const BabyHealthSettings: React.FC = () => {
                 key={idx}
                 type="button"
                 onClick={() => {
+                  if (guardGuestDietaryEdit('Custom AI Prompt Instructions')) return;
                   playSound('click');
                   const newText = aiInstructions.includes(chip.text.trim()) 
                     ? aiInstructions 
@@ -1355,12 +1469,23 @@ export const BabyHealthSettings: React.FC = () => {
 
           <textarea
             rows={5}
+            readOnly={isGuestAccount}
             value={aiInstructions}
+            onClick={() => {
+              if (isGuestAccount) triggerGuestAccountLockModal('Custom AI Prompt Instructions');
+            }}
             onChange={(e) => {
+              if (guardGuestDietaryEdit('Custom AI Prompt Instructions')) return;
               setAiInstructions(e.target.value);
               localStorage.setItem('baby_ai_instructions', e.target.value);
             }}
             onKeyDown={(e) => {
+              if (isGuestAccount && e.key !== 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerGuestAccountLockModal('Custom AI Prompt Instructions');
+                return;
+              }
               if (e.key === 'Enter') {
                 e.stopPropagation();
               }
@@ -1376,6 +1501,7 @@ export const BabyHealthSettings: React.FC = () => {
             <button
               type="button"
               onClick={async () => {
+                if (guardGuestDietaryEdit('Custom AI Prompt Instructions')) return;
                 playSound('glass');
                 localStorage.setItem('baby_ai_instructions', aiInstructions);
                 if (user && db) {

@@ -44,6 +44,7 @@ import nutribandCaseImg from '../assets/images/storage_box_half_open.svg';
 import { useAuth } from '../lib/AuthContext';
 import { PremiumFeatureLock } from './PremiumFeatureLock';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 export interface CottonStrapOption {
   id: string;
@@ -118,7 +119,7 @@ interface NutriBandCartPageProps {
 
 export const NutriBandCartPage: React.FC<NutriBandCartPageProps> = ({ onBack }) => {
   const navigate = useNavigate();
-  const { isPremiumLocked } = useAuth();
+  const { isPremiumLocked, isAccountUser, profile } = useAuth();
   const [quantity, setQuantity] = useState<number>(1);
   const [selectedCottonStrap, setSelectedCottonStrap] = useState<string>('blush-stars');
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'networking' | 'card' | 'cod'>('upi');
@@ -128,8 +129,19 @@ export const NutriBandCartPage: React.FC<NutriBandCartPageProps> = ({ onBack }) 
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('Parent, Flat 402, Lotus Heights, Bandra West, Mumbai 400050');
+  const [deliveryAddress, setDeliveryAddress] = useState(() =>
+    isAccountUser
+      ? `${profile?.parentName || 'Parent'}, Flat 402, Lotus Heights, Bandra West, Mumbai 400050`
+      : 'Lashmi, Flat 402, Lotus Heights, Bandra West, Mumbai 400050'
+  );
   const [isEditingAddress, setIsEditingAddress] = useState(false);
+
+  useEffect(() => {
+    if (!isAccountUser) {
+      setDeliveryAddress('Lashmi, Flat 402, Lotus Heights, Bandra West, Mumbai 400050');
+      setIsEditingAddress(false);
+    }
+  }, [isAccountUser]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isOrderPlaced, setIsOrderPlaced] = useState(false);
   const [orderId, setOrderId] = useState('');
@@ -651,7 +663,13 @@ export const NutriBandCartPage: React.FC<NutriBandCartPageProps> = ({ onBack }) 
                   </span>
                   <button
                     type="button"
-                    onClick={() => setIsEditingAddress(!isEditingAddress)}
+                    onClick={() => {
+                      if (!isAccountUser) {
+                        triggerGuestAccountLockModal('Delivery Address & Account Name');
+                        return;
+                      }
+                      setIsEditingAddress(!isEditingAddress);
+                    }}
                     className="text-cyan-400 hover:text-cyan-300 font-bold underline cursor-pointer text-[11px]"
                   >
                     {isEditingAddress ? 'Save' : 'Change Address'}

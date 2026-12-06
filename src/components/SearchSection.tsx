@@ -22,6 +22,7 @@ import {
   getHowICanSupportYou 
 } from '../lib/aiHistory';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { getChildDietaryContext } from '../lib/childDietaryContext';
 
 interface ChatMessage {
   id: string;
@@ -181,11 +182,16 @@ function parseAIResponse(
       });
   }
 
-  // Extract Related Questions delimiter
+  // Extract Related Questions delimiter (and preserve any appended ### 🔗 Reference Links after it)
   if (text.includes('---RELATED_QUESTIONS---')) {
     const parts = text.split('---RELATED_QUESTIONS---');
     text = parts[0].trim();
-    const questionsBlock = parts[1] || '';
+    let questionsBlock = parts[1] || '';
+    const refLinkMarkerMatch = questionsBlock.match(/\n*(###\s*🔗\s*(?:Reference Links|Explainability & Reference Links)[\s\S]*)$/i);
+    if (refLinkMarkerMatch) {
+      text = `${text}\n\n${refLinkMarkerMatch[1].trim()}`;
+      questionsBlock = questionsBlock.slice(0, refLinkMarkerMatch.index).trim();
+    }
     relatedQuestions = questionsBlock
       .split('\n')
       .map(line => line.replace(/^[-*•\d.]+\s*/, '').replace(/[\[\]]/g, '').trim())
@@ -945,18 +951,30 @@ export const SearchSection: React.FC = () => {
       return;
     }
 
-    // Build multi-turn conversational array for Gemini
+    // Build multi-turn conversational array for Gemini (preserve full substance across recent turns)
     const conversationHistoryForApi = existingHistory
       .filter(m => !m.isError && m.content)
+      .slice(-9)
       .map(m => {
         if (m.role === 'assistant') {
-          // Keep summary/first 350 chars of previous assistant responses to avoid latency lag while preserving memory
-          const trimmed = m.content.length > 350 ? m.content.slice(0, 350) + '...' : m.content;
+          const cleanPrev = m.content
+            .split('---RELATED_QUESTIONS---')[0]
+            .split('---CLARIFICATION_OPTIONS---')[0]
+            .trim();
+          const trimmed = cleanPrev.length > 1600 ? cleanPrev.slice(0, 1600) + '...' : cleanPrev;
           return { role: m.role, content: trimmed };
         }
         return { role: m.role, content: m.content };
       });
     conversationHistoryForApi.push({ role: 'user', content: promptText });
+
+    const dietaryContext = getChildDietaryContext({
+      childId: pageChildId,
+      isAccountUser,
+      profile,
+      childName,
+      childAge,
+    });
 
     let accumulatedText = '';
     let lastUpdate = 0;
@@ -971,7 +989,7 @@ export const SearchSection: React.FC = () => {
     const abortController = new AbortController();
     const timeoutId = setTimeout(() => {
       abortController.abort();
-    }, 15000); // 15-second stream timeout
+    }, 30000); // 30-second stream budget for Search-grounded Gemini 4 responses
 
     try {
       const response = await fetch('/api/ai-assistant', {
@@ -986,6 +1004,8 @@ export const SearchSection: React.FC = () => {
           parentName,
           childName,
           childAge,
+          isGeneralMode,
+          dietaryContext,
           isFollowUp: existingHistory.length > 0,
           languagePromptModifier: getAIPromptModifier(),
         }),

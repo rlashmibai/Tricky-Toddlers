@@ -56,6 +56,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 import { OnboardingScreen } from './components/OnboardingScreen';
+import { GuestAccountLockModal } from './components/GuestAccountLockModal';
 
 const AppContent: React.FC = () => {
   const { user, profile, loading, needsProfileSetup } = useAuth();
@@ -413,6 +414,7 @@ const AppContent: React.FC = () => {
         onClose={() => setLegalModalOpen(false)}
         initialTab={legalPolicyTab}
       />
+      <GuestAccountLockModal />
     </div>
   );
 };

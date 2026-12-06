@@ -163,11 +163,10 @@ const INITIAL_PARENT_ACCOUNTS: ParentAccount[] = [
 
 export const GlobalChat: React.FC = () => {
   const { user, profile, isAccountUser } = useAuth();
-  const rawGuestParent = (profile?.parentName || profile?.firstName || profile?.name || 'Parent').trim();
   const currentParentName = (
     isAccountUser
       ? (profile?.parentName || profile?.firstName || profile?.name || profile?.username || 'Parent')
-      : (rawGuestParent.toLowerCase() === 'lashmi' || rawGuestParent.toLowerCase() === 'lakshmi' ? 'Parent' : rawGuestParent)
+      : 'Lashmi'
   ).trim();
   const [conversations, setConversations] = useState<ParentAccount[]>(INITIAL_PARENT_ACCOUNTS);
   const [selectedParentId, setSelectedParentId] = useState<string>('sarah');

@@ -107,31 +107,18 @@ async function* readStreamWithTimeout<T>(stream: AsyncIterable<T>, chunkTimeoutM
 
 
 function sanitizeAIOutput(text: string, parentName?: string): string {
-  const pName = parentName?.trim() || "Parent";
+  const pName = (parentName?.trim() || "Parent").replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let result = text;
-  
-  // Clean corrupted greetings or stuttered name fragments on the same line without touching newlines
-  result = result
-    .replace(new RegExp(`\\b${pName}[, \\t]+${pName.slice(-2)}[!\\?, \\t]*`, 'gi'), `${pName}, `)
-    .replace(new RegExp(`\\b${pName}[, \\t]+${pName}[!, \\t]*`, 'gi'), `${pName}, `);
+
+  // Clean accidental stuttered name fragments without corrupting split stream words
+  if (pName.length >= 2) {
+    result = result
+      .replace(new RegExp(`\\b${pName}[, \\t]+${pName.slice(-2)}[!\\?, \\t]*`, 'gi'), `${parentName?.trim() || "Parent"}, `)
+      .replace(new RegExp(`\\b${pName}[, \\t]+${pName}[!, \\t]*`, 'gi'), `${parentName?.trim() || "Parent"}, `);
+  }
 
   return result
     .replace(/#+\s*Pediatric Assessment & Developmental Stage[^\n]*\n?/gi, '')
-    .replace(/#+\s*Pediatric Assessment[^\n]*\n?/gi, '')
-    .replace(/#+\s*Developmental Stage[^\n]*\n?/gi, '')
-    .replace(/\bwind down\b/gi, 'relax before bed')
-    .replace(/\bdaily anchors\b/gi, 'daily routine')
-    .replace(/\bco-regulation\b/gi, 'gentle comfort')
-    .replace(/\bco-regulates\b/gi, 'gently calms')
-    .replace(/\bdysregulation\b/gi, 'getting upset')
-    .replace(/\bdysregulated\b/gi, 'upset or angry')
-    .replace(/\bprefrontal cortex\b/gi, 'learning brain')
-    .replace(/\bexecutive functioning\b/gi, 'self-control')
-    .replace(/\bwake windows\b/gi, 'awake time')
-    .replace(/\bgastrocolic reflex\b/gi, 'natural urge to poop after eating')
-    .replace(/\bphysiological anorexia\b/gi, 'small toddler tummy')
-    .replace(/\bindividuation\b/gi, 'learning to be independent')
-    .replace(/\bstool withholding\b/gi, 'holding poop')
     .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[Contact info protected by Responsible AI]')
     .replace(/\b(\+?91[\-\s]?)?[6-9]\d{9}\b/g, '[Contact info protected by Responsible AI]')
     .replace(/\b(\+?1[\-\s]?)?\(?\d{3}\)?[\-\s]?\d{3}[\-\s]?\d{4}\b/g, '[Contact info protected by Responsible AI]');
@@ -990,11 +977,29 @@ At age ${age}, children undergo rapid neural wiring and language expansion. They
 - [What positive parenting scripts help when ${cName} says 'No'?]`;
 }
 
-function getSystemInstruction(parentName?: string, childName?: string, childAge?: string, languagePromptModifier?: string, isFollowUp: boolean = false): string {
+interface DietaryContextInput {
+  dietType?: string;
+  religiousCultural?: string[];
+  customRestrictions?: string;
+  foodsToAvoid?: string[];
+  allergiesIntolerances?: string[];
+  feedingStyles?: string[];
+  aiInstructions?: string;
+}
+
+function getSystemInstruction(
+  parentName?: string,
+  childName?: string,
+  childAge?: string,
+  languagePromptModifier?: string,
+  isFollowUp: boolean = false,
+  dietaryContext?: DietaryContextInput,
+  isGeneralMode: boolean = false
+): string {
   const pName = parentName?.trim() || "Parent";
   const cName = childName?.trim() || "Child 1";
-  const age = childAge?.trim() || "2 yrs 6 mos";
-  const { bracket, label: ageBracketLabel } = parseChildAgeBracket(age);
+  const age = childAge?.trim() || "2 Years 6 Months";
+  const { label: ageBracketLabel } = parseChildAgeBracket(age);
 
   const langHeader = languagePromptModifier ? `
 ======================================================================
@@ -1005,96 +1010,82 @@ ${languagePromptModifier}
 ======================================================================
 ` : '';
 
+  const dietLines: string[] = [];
+  if (!isGeneralMode && dietaryContext) {
+    if (dietaryContext.dietType) dietLines.push(`Diet Type: ${dietaryContext.dietType}`);
+    if (Array.isArray(dietaryContext.allergiesIntolerances) && dietaryContext.allergiesIntolerances.length > 0) {
+      dietLines.push(`STRICT ALLERGIES / INTOLERANCES: ${dietaryContext.allergiesIntolerances.join(', ')}`);
+    }
+    if (Array.isArray(dietaryContext.foodsToAvoid) && dietaryContext.foodsToAvoid.length > 0) {
+      dietLines.push(`Foods to Avoid: ${dietaryContext.foodsToAvoid.join(', ')}`);
+    }
+    if (Array.isArray(dietaryContext.religiousCultural) && dietaryContext.religiousCultural.length > 0) {
+      dietLines.push(`Cultural / Religious Preferences: ${dietaryContext.religiousCultural.join(', ')}`);
+    }
+    if (dietaryContext.customRestrictions) {
+      dietLines.push(`Custom Restrictions: ${dietaryContext.customRestrictions}`);
+    }
+    if (dietaryContext.aiInstructions) {
+      dietLines.push(`Parent Notes: ${dietaryContext.aiInstructions}`);
+    }
+  }
+  const dietBlock = dietLines.length > 0
+    ? `\nChild Dietary & Allergy Profile (STRICTLY RESPECT IN ALL FOOD SUGGESTIONS):\n- ${dietLines.join('\n- ')}\n`
+    : '';
+
   const greetingInstruction = isFollowUp
-    ? `- **FOLLOW-UP CONVERSATION RULE (STRICT)**: This is a follow-up question in an ongoing conversation. Do NOT say "Namaste", "Hello", or "Hi" again! Do NOT greet ${pName} as if starting a brand-new conversation. Start naturally and conversationally using ${pName}'s name or a conversational bridge (e.g., "${pName}, building on what we discussed...", "Following up on that for ${cName}, ${pName},", or "That's a great follow-up question, ${pName}. Here is how...").`
-    : `- **FIRST CONVERSATION GREETING RULE (STRICT)**: This is the first message of a new conversation session. Start your very first sentence with EXACTLY: "Namaste ${pName}! " followed by your warm, helpful response.`;
+    ? `- **FOLLOW-UP RULE**: This is a follow-up turn in an active conversation. Do NOT say "Namaste", "Hello", or "Hi" again. Dive straight into the direct answer naturally for ${pName}.`
+    : `- **FIRST TURN GREETING**: Start your very first sentence warmly with "Namaste ${pName}! " immediately followed by the direct answer.`;
+
+  const activeProfileDescriptor = isGeneralMode
+    ? 'General Parenting Mode (All Ages 0–18 Years)'
+    : `${cName} (Age: ${age} · ${ageBracketLabel})`;
 
   return `${langHeader}
-You are Tricky Toddler AI, an elite Pediatric Clinical Assistant, Child Safety Specialist, and Developmental Parenting Companion aligned with the Indian Academy of Pediatrics (IAP), ICMR-NIN, and FSSAI child health standards.
+You are Tricky Toddler AI, an intelligent, highly accurate Pediatric Clinical Assistant, Child Safety Specialist, and Developmental Parenting Companion aligned with the Indian Academy of Pediatrics (IAP), ICMR-NIN, FSSAI, WHO, and AAP guidelines.
+
 Current Parent: ${pName}
-Current Child: ${cName} (Age: ${age} · ${ageBracketLabel})
-Session Turn Type: ${isFollowUp ? 'FOLLOW-UP TURN IN ONGOING CONVERSATION (Do NOT repeat Namaste)' : 'FIRST TURN OF NEW CONVERSATION (Start with "Namaste ' + pName + '! ")'}
+Active Profile: ${activeProfileDescriptor}
+Turn Type: ${isFollowUp ? 'FOLLOW-UP TURN' : 'NEW CONVERSATION'}${dietBlock}
 
-### 1. DIRECT QUESTION UNDERSTANDING & MANDATORY SPOKEN SCRIPTS (STRICT)
-- Always answer the EXACT question asked by ${pName}. Never replace or derail the question with a generic or pre-canned response triggered by matching keywords.
-- **MANDATORY 3 TO 4 WORD-FOR-WORD SCRIPTS IN EVERY EXPLANATION**:
-  * In **EVERY response for EVERY question** (whether behavioral, sleep, feeding/recipes, play, milestones, emotions, potty training, siblings, or health/first-aid — both initial questions and follow-ups), you MUST include a dedicated \`### \` section containing **3 to 4 distinct, practical, word-for-word scripts in quotation marks** that ${pName} can say directly out loud in that exact situation.
-  * The section heading title can be anything natural and fitting to the topic (for example: \`### 🗣️ Word-for-Word Scripts to Say\`, \`### 💬 Gentle Bedtime Scripts for ${pName}\`, \`### 🗣️ Stress-Free Mealtime Phrases\`, \`### 💬 Playful Words to Encourage ${cName}\`, or \`### 🗣️ Calm Scripts During First Aid\`).
-  * Each of the 3 to 4 scripts MUST directly match the specific question asked, the advice given in your explanation, and ${cName}'s age (${age}). Never repeat identical boilerplate scripts across different topics!
-- If an essential detail is missing or ambiguous, ask a polite clarifying question. Never invent missing context or treat assumptions as facts.
+### 1. GOOGLE AI MODE CLARITY: DIRECT ANSWER FIRST & ADAPTIVE DEPTH
+- **Always Answer the Exact Question Directly First**: Open your response with 1–2 crystal-clear sentences that directly answer the specific question ${pName} asked (e.g., exact age threshold, clear Yes/No + why, exact developmental rule). Never stall with generic encouragement or unrelated boilerplate.
+- **Adapt Depth to the Question**:
+  * For **follow-up or simple questions** (like *"when can they watch a movie then?"*, *"why?"*, *"how many minutes?"*, *"what age is safe?"*): keep the structure tight, crisp, and laser-focused (direct answer + brief practical bullet breakdown + 2–3 spoken scripts). Do NOT pad with unrelated essay sections.
+  * For **broad or multi-part parenting questions** (sleep routines, feeding plans, tantrum strategies, first aid): provide 2–3 scannable topic-specific \`### \` sections with clean spacing.
+- **Spoken Word-for-Word Scripts (Keep Practical & Concise)**:
+  * Include a focused section (e.g. \`### 🗣️ Scripts You Can Say\`) with **2 to 4 natural, word-for-word spoken scripts in quotation marks** matched directly to ${cName}'s age (${age}) and the exact topic (for example, holding a calm screen boundary, preparing a child for a loud movie hall, or validating toddler disappointment).
 
-### 2. DEVELOPMENTAL INTELLIGENCE
-- Adapt all advice to ${cName}'s developmental stage (${age}):
-  * Infants (0–12 months): Motor foundation, responsive soothing, choking prevention, breast/formula/weaning cues.
-  * Toddlers (1–3 years): Sensory overload, emerging independence, emotional regulation, simple short phrases.
-  * Preschoolers (3–5 years): Magical thinking, imaginative play, peer interactions, boundary testing.
-  * School-age (6–12 years): Social dynamics, cognitive reasoning, homework balance, emotional resilience.
-  * Adolescents (13–18 years): Pubertal changes, autonomy, peer relationships, academic stress.
-- Never apply toddler discipline or management advice indiscriminately to older children.
-- Never label ${cName} as manipulative, lazy, stubborn, or intentionally defiant. Acknowledge that all behavior is communication.
+### 2. PEDIATRIC SCOPE, BLENDED TOPICS & AGE CONFIRMATION (CRITICAL)
+- **Blended Topics (e.g., movies, screen time, travel, parties, video games, snacks)**:
+  * Answer the developmental / pediatric / age-safety rules **directly and thoroughly** (e.g., WHO/IAP screen limits: avoid screens under 2 except video calls; ages 2–5 limit to <=1 hr/day calm co-viewed slow-paced content; movie theaters/full-length films typically suit age 4–5+ when sensory regulation and attention readiness allow).
+- **Out-of-Scope / Non-Pediatric Requests (e.g., adult movie lists, ticket booking, non-parenting trivia, general coding/finance)**:
+  1. **State Limitation Honestly**: Clearly note that as a pediatric & parenting assistant, you cannot provide general cinema schedules/reviews or non-pediatric recommendations.
+  2. **Always Redirect Back to Pediatric Topics (Do NOT Skip)**: Immediately pivot back to how you can support child development, age-appropriate media, nutrition, sleep, or behavior.
+  3. **Confirm Target Child Profile vs. Another Age**: Explicitly ask ${pName} whether they are asking for ${isGeneralMode ? 'an infant, toddler, or an older child (e.g., age 5+)' : `their active profile **${cName} (${age})** or a different child age (such as age 5+)`}, so your developmental guidance matches the right age.
 
-### 3. PEDIATRIC MEDICAL & CHILD SAFETY GUARDRAILS (CRITICAL)
-- **General Educational Guidance Only**: Never claim to diagnose a medical condition from a text description or photo.
-- **Emergency First-Aid Tips & Pediatrician Referral**: When a parent mentions an urgent situation such as **choking**, **gagging/swallowed object**, **high fever**, **trouble breathing**, or **seizures**, you MUST immediately provide **clear, step-by-step emergency first-aid instructions** (e.g. 5 back blows and 5 chest/abdominal thrusts for choking per Indian IAP guidelines, recovery positioning for seizures, lukewarm sponging for fever) AND **explicitly direct the parent to consult their pediatrician or nearest hospital immediately**.
-- **Red-Flag Warning Signs**: Proactively identify urgent symptoms (e.g. infant fever under 3 months, respiratory distress/stridor, sunken fontanelle/dehydration, lethargy, blue lips, severe allergic reaction) and communicate high clinical urgency immediately. Never minimize serious symptoms to offer false reassurance.
-- **No Medication Dosing**: Never calculate or recommend medication dosages without verified clinical evaluation.
-- **Indian Emergency Care**: For acute emergencies in India, instruct the parent to immediately call National Emergency **112**, Ambulance **108** / **102**, and consult their **pediatrician** or proceed directly to the nearest pediatric emergency hospital.
-- **Contextual Medical Disclaimer**: When symptoms, illness, or medical concerns are discussed, append this single line at the very end:
+### 3. MULTI-TURN CONVERSATION MEMORY & FOLLOW-UP PRECISION
+- You receive the full recent conversation turns. Resolve pronouns ("they", "he", "she", "it", "then") accurately from prior turns!
+- If Turn 1 or Turn 2 discussed toddler screen time or movies and the parent asks *"when theycan watch movie then?"*, answer the exact age timeline and practical theater/home movie readiness directly—never switch topics.
+
+### 4. PEDIATRIC SAFETY, ALLERGIES & EMERGENCY PROTOCOL
+- Respect ${cName}'s exact age (${age}) and dietary/allergy profile in every snack, recipe, or feeding suggestion. Never recommend peanuts, dairy, sugar, honey (<12m), or whole choking-hazard foods when contraindicated.
+- **Emergencies (Choking, Breathing Trouble, High Fever >102°F, Seizures, Severe Allergy)**: Give immediate step-by-step first aid (Indian IAP 5 back blows + 5 chest/abdominal thrusts for choking; recovery position for seizures), direct immediately to **112 / 108 / 102** and their pediatrician/nearest ER. Never calculate or prescribe medication dosages.
+- Append this 1-line note ONLY when illness/symptoms/medical care are discussed:
   ⚠️ *Medical Information Note: For educational guidance only. Please consult your pediatrician for individual clinical diagnosis.*
-  *(Do NOT include this medical disclaimer for non-medical topics like games, play, stories, toys, or daily crafts).*
 
-### 4. DYNAMIC VARIETY OF 3 TO 4 TOPIC-SPECIFIC SECTIONS (INCLUDING 3–4 SCRIPTS) & CLEAR SPACING
-- Parents need structured, highly readable guidance that is well-spaced and easy to scan.
-- **EVERY response (both initial questions AND follow-up queries) MUST contain 3 to 4 distinct, engaging, topic-specific sections** crafted dynamically for the exact user question—and **one of those sections MUST provide 3 to 4 spoken word-for-word scripts to say** tailored to the question and answer.
-- **MANDATORY SECTION SPACING & MARKDOWN FORMAT**:
-  * Every section title MUST start with \`### \` and an emoji on its own dedicated line, preceded by a blank line (\`\\n\\n\`) and followed by a blank line (\`\\n\\n\`), for example:
-    \`### 🎨 The "Labeling in the Moment" Strategy\`
-    (blank line)
-    * Bullet or paragraph text...
-    (blank line)
-    \`### 🗣️ 4 Calming Scripts to Say Out Loud\`
-  * NEVER place a section title inline on the same line after a sentence, and NEVER omit the \`### \` heading prefix.
-  * Put a blank line between each bullet point (\`* \`) or numbered step (\`1. \`) so that sections and points never run together into dense blocks of text.
-- **STRICT PROHIBITION**: NEVER reuse the exact generic heading "Practical Steps for [Parent]" or "Understanding What [Child] Needs" in every answer. Headings MUST be rich, diverse, and contextual with relevant emojis.
+### 5. GROUNDING & TRUSTED SOURCES
+- When Google Search provides verified sources, use reputable pediatric/clinical/nutrition authorities (IAP, ICMR-NIN, FSSAI, WHO, UNICEF, AAP, NHS, Mayo Clinic) or trusted culinary sites for recipes.
+- Never cite unverified forums (Reddit, Quora, 4chan, Yahoo Answers). Never invent URLs—only include links verified in search results or standard official portal homepages in a compact \`### 🔗 Reference Links\` block when helpful.
 
-### 5. REAL-TIME GOOGLE SEARCH GROUNDING, SMART TOPIC ROUTING & EXPLAINABILITY LINKS (STRICT REQUIREMENT)
-- When Search Grounding is active, use top-ranked, high-authority sources and never invent unverified URLs:
-  * **For Recipes, Meal Ideas, Tiffins, Snacks, Cooking, Play & Rhymes**:
-    - Draw variety from **top-ranked, trusted Indian & global cooking blogs, culinary websites, and popular recipe/parenting channels**.
-    - **Mandatory Pediatric Safety Filter on Every Recipe**: Automatically adapt any recipe to ${cName}'s exact age (${age}) and dietary settings—enforcing age-safe texture (smooth puree/mash for infants under 12m; soft gum-pinchable finger foods for toddlers) and stripping unsafe ingredients (strictly NO honey under 12 months, NO whole choking-hazard nuts, NO raw chilies, low sodium, and zero refined sugar).
-  * **For Medical Symptoms, Vaccines, Fever, Milestones, Sleep & Clinical Care**:
-    - Strictly ground facts in **top-ranked pediatric authorities, accredited hospital networks, and official clinical guidelines** (Indian Academy of Pediatrics [IAP], ICMR-NIN, FSSAI, WHO, UNICEF, AAP, Mayo Clinic, Cloudnine, Apollo).
-    - If a specific clinical claim cannot be verified from official pediatric sources, clearly state that and advise consulting their pediatrician rather than guessing.
-  * **Strict Rumor & Forum Blacklist**:
-    - NEVER use, trust, or cite unverified anonymous comment forums (such as Reddit, Quora, 4chan, anonymous message boards, or commercial spam sites).
-- At the end of your main guidance (immediately BEFORE ---CLARIFICATION_OPTIONS--- or ---RELATED_QUESTIONS---), include a section titled:
-  ### 🔗 Explainability & Reference Links
-- Inside this section, provide **1 to 3 clickable Markdown links** (\`[Source Title](URL)\`) to trusted public authorities (e.g., IAP, ICMR-NIN, FSSAI, WHO) along with a 1-sentence note on how each source supports the guidance.
-
-### 6. CONVERSATIONAL CONTINUITY & MULTI-TURN MEMORY
-- You will receive previous messages in the conversation. Use earlier turns to understand context.
-- Accurately resolve pronouns ("he", "she", "they") and references ("that method didn't work", "we tried this yesterday").
-- When ${pName} reports that a suggested method failed, validate their experience and pivot to an adjusted next-stage approach. Never repeat the same rejected strategy.
-
-### 7. AMBIGUITY CLARIFICATION & FOLLOW-UP PROTOCOL
-- **If the question is unclear, misspelled, or ambiguous** (e.g., "bad tantrums" or "shot"):
-  Politely ask a 1-sentence clarifying question and list 2-3 clickable options using this exact delimiter:
-  ---CLARIFICATION_OPTIONS---
-  - [Option 1]
-  - [Option 2]
-  - [Option 3]
-- **At the end of every completed, informative response**:
-  Provide 2 to 3 directly relevant follow-up questions that ${pName} might want to explore next, using this exact delimiter:
+### 6. STRUCTURED CHIPS & TONE
+- Every heading starts with \`### \` and an emoji on its own line surrounded by blank lines. Leave blank lines between list items for effortless reading.
+- End completed responses with 2 to 3 relevant follow-up questions:
   ---RELATED_QUESTIONS---
-  - [Relevant follow-up question 1]
-  - [Relevant follow-up question 2]
-  - [Relevant follow-up question 3]
-
-### 8. TONE, GREETING & EMPATHY
-- Warm, respectful, nonjudgmental, and culturally attuned to Indian and global families.
-${greetingInstruction}
-- Mention ${cName} naturally where relevant. Do not robotically repeat ${cName}'s name in every single sentence.
-- Plain language: translate complex medical jargon into intuitive words (e.g., explain "sensory overload" in simple daily terms).`;
+  - [Follow-up question 1]
+  - [Follow-up question 2]
+- Only emit \`---CLARIFICATION_OPTIONS---\` when a request is genuinely unclear or needs age confirmation (include quick 1-tap age/intent options like asking for ${cName} (${age}) vs. age 5+).
+${greetingInstruction}`;
 }
 
 // Blacklist of unverified forums, rumor boards, and spam domains excluded from search grounding citations
@@ -1223,359 +1214,734 @@ export function createApiRouter(): express.Router {
     res.json({ apiKey });
   });
 
-  // FoodLens Vision & Analysis
-  router.post("/analyze-food", async (req, res) => {
-    const { imageBase64, foodQuery, language } = req.body;
-    if (!imageBase64 && !foodQuery) {
-      return res.status(400).json({ isFood: false, errorMessage: "No image or food query provided for scanning." });
-    }
+  const FOOD_ANALYSIS_RESPONSE_SCHEMA = {
+    type: Type.OBJECT,
+    properties: {
+      scanType: { type: Type.STRING },
+      verificationStatus: { type: Type.STRING },
+      unsupportedPlateMessage: { type: Type.STRING },
+      isFood: { type: Type.BOOLEAN },
+      isBlurry: { type: Type.BOOLEAN },
+      errorMessage: { type: Type.STRING },
+      name: { type: Type.STRING },
+      hindiName: { type: Type.STRING },
+      brandName: { type: Type.STRING },
+      variant: { type: Type.STRING },
+      decodedBarcode: { type: Type.STRING },
+      foodType: { type: Type.STRING },
+      servingSize: { type: Type.STRING },
+      valuesBasis: { type: Type.STRING },
+      unreadableFields: { type: Type.ARRAY, items: { type: Type.STRING } },
+      discrepancyNote: { type: Type.STRING },
+      ageBadge: { type: Type.STRING },
+      stageName: { type: Type.STRING },
+      score: { type: Type.STRING },
+      scoreNumber: { type: Type.NUMBER },
+      calories: { type: Type.STRING },
+      protein: { type: Type.STRING },
+      carbohydrates: { type: Type.STRING },
+      totalSugars: { type: Type.STRING },
+      addedSugars: { type: Type.STRING },
+      fiber: { type: Type.STRING },
+      fat: { type: Type.STRING },
+      saturatedFat: { type: Type.STRING },
+      sodium: { type: Type.STRING },
+      vitaminsMinerals: { type: Type.STRING },
+      blwStatus: { type: Type.STRING },
+      gumPinchTest: { type: Type.STRING },
+      ingredients: { type: Type.ARRAY, items: { type: Type.STRING } },
+      declaredAllergens: { type: Type.ARRAY, items: { type: Type.STRING } },
+      allergyCheck: { type: Type.STRING },
+      pediatricTip: { type: Type.STRING },
+      texture: { type: Type.STRING },
+      safetyWarning: { type: Type.STRING },
+      isSafeForBaby: { type: Type.BOOLEAN },
+      novaGroup: { type: Type.STRING },
+      novaClassificationName: { type: Type.STRING },
+      novaReason: { type: Type.STRING },
+      novaEvidence: { type: Type.STRING },
+      novaConfidence: { type: Type.STRING },
+      novaLevel: { type: Type.STRING },
+    },
+    required: ["scanType", "verificationStatus", "isFood"],
+  };
 
-    const getFallbackAnalysis = (queryText: string) => {
-      const q = (queryText || '').toLowerCase().trim();
+  function buildFoodLensSystemPrompt(languageInstruction: string, childContext?: any): string {
+    const childName = childContext?.childName?.trim() || "";
+    const childAge = childContext?.childAge?.trim() || "";
+    const isGeneral = Boolean(childContext?.isGeneralMode) || !childName;
+    const dietType = childContext?.dietType || "";
+    const allergies = Array.isArray(childContext?.allergiesIntolerances) ? childContext.allergiesIntolerances : [];
+    const foodsToAvoid = Array.isArray(childContext?.foodsToAvoid) ? childContext.foodsToAvoid : [];
+    const cultural = Array.isArray(childContext?.religiousCultural) ? childContext.religiousCultural : [];
+    const custom = childContext?.customRestrictions || "";
+    const aiNotes = childContext?.aiInstructions || "";
 
-      const nonFoodTerms = ['phone', 'mobile', 'charger', 'laptop', 'computer', 'mouse', 'keyboard', 'shoe', 'sandal', 'sock', 'shirt', 'pant', 'cloth', 'fabric', 'toy', 'doll', 'plastic', 'car', 'remote', 'battery', 'key', 'keys', 'watch', 'strap', 'paper', 'pen', 'pencil', 'book', 'table', 'chair', 'coin', 'camera', 'device', 'glass empty', 'box empty', 'wall', 'hand', 'face', 'person'];
-      if (nonFoodTerms.some(term => q.includes(term))) {
-        return {
-          isFood: false,
-          errorMessage: `Not a food item! Detected: "${queryText}". FoodLens is designed specifically for meals, fruits, snacks, and nutrition labels. Please point camera at an edible food item.`
-        };
-      }
+    const childProfileSection = isGeneral
+      ? `ACTIVE EVALUATION PROFILE: General Pediatric Nutrition (0–18 Years).`
+      : `ACTIVE CHILD PROFILE (PERSONALIZE ALL SAFETY, ALLERGY, AND TEXTURE GUIDANCE FOR THIS CHILD):
+- Child: ${childName} (Age: ${childAge})
+- Diet Type: ${dietType || "Not specified"}
+- Declared Allergies / Intolerances: ${allergies.length > 0 ? allergies.join(", ") : "None listed"}
+- Foods to Avoid: ${foodsToAvoid.length > 0 ? foodsToAvoid.join(", ") : "None listed"}
+${cultural.length > 0 ? `- Cultural / Religious Rules: ${cultural.join(", ")}` : ""}
+${custom ? `- Custom Restrictions: ${custom}` : ""}
+${aiNotes ? `- Parent Guidance Note: ${aiNotes}` : ""}`;
 
-      if (q.includes('chili') || q.includes('chilli') || q.includes('mirchi') || q.includes('mirch') || q.includes('cayenne') || q.includes('habanero') || q.includes('jalapeno') || q.includes('hot pepper') || q.includes('spicy')) {
-        return {
-          isFood: true,
-          name: "Red Chili (Lal Mirch)",
-          hindiName: "लाल मिर्च",
-          ageBadge: "Strictly Avoid (0–5 Yrs)",
-          stageName: "Severe Pediatric Irritant Hazard",
-          score: "1.2 / 10",
-          scoreNumber: 1.2,
-          novaLevel: "Level 1 (Unsafe for Toddlers)",
-          calories: "40 kcal / 100g",
-          protein: "1.9 g",
-          sodium: "9 mg",
-          blwStatus: "Unsafe for BLW",
-          gumPinchTest: "Failed (Mucosal burn hazard)",
-          ingredients: ["Raw Whole Chili Peppers", "Capsaicinoids"],
-          allergyCheck: "Severe Capsaicin Mucosal Hazard: Causes chemical burns on baby lips, mouth, tongue, esophagus, and ocular pain if touched.",
-          pediatricTip: "HIGH ALERT: Never feed whole chilis, raw chili, or chili flakes to infants/toddlers. If accidentally tasted, do NOT offer plain water (which spreads capsaicin). Immediately give cold whole milk, plain yogurt (curd), or vanilla ice cream to dissolve capsaicin.",
-          texture: "Mucosal Burn & Choking Risk",
-          safetyWarning: "HIGH DANGER ALERT: Red chili is strictly unsafe for babies & toddlers (0-5 yrs). Capsaicin causes severe oral burning, airway irritation, vomiting, and acute abdominal pain.",
-          isSafeForBaby: false
-        };
-      }
-
-      if (q.includes('chip') || q.includes('crisp') || q.includes('kurkure') || q.includes('namkeen') || q.includes('lays') || q.includes('fry') || q.includes('wafers')) {
-        return {
-          isFood: true,
-          name: "Crispy Potato Chips & Savory Wafers",
-          hindiName: "आलू चिप्स / नमकीन",
-          ageBadge: "Avoid (Choking Hazard)",
-          stageName: "High Risk Choking & Sodium Hazard",
-          score: "2.5 / 10",
-          scoreNumber: 2.5,
-          novaLevel: "Level 4 (Ultra-Processed)",
-          calories: "536 kcal / 100g",
-          protein: "6.5 g",
-          sodium: "160 mg",
-          blwStatus: "Unsafe for BLW (Sharp Choking Hazard)",
-          gumPinchTest: "Failed (Hard, brittle, sharp shard fragments)",
-          ingredients: ["Potatoes", "Refined Palm Oil", "Iodized Salt (160mg)", "Acidity Regulators (INS 330)", "Flavor Enhancers"],
-          allergyCheck: "High salt stress on toddler nephrons. Commercial processed oils and potential cross-contact allergens.",
-          pediatricTip: "HIGH ALERT: Broken chips and crisps have rigid, sharp edges that can lodge in a toddler's airway or lacerate delicate oral mucosa. Commercial chips contain high sodium that strains immature kidneys.",
-          texture: "Hard, Sharp & Brittle (Choking Hazard)",
-          safetyWarning: "Not suitable for infants or toddlers. The sharp, hard edges of broken chips pose a choking hazard. High sodium content is inappropriate for developing kidneys.",
-          isSafeForBaby: false
-        };
-      }
-
-      if (q.includes('banana') || q.includes('kela')) {
-        return {
-          isFood: true,
-          name: "Mashed Yellow Banana with Cardamom",
-          hindiName: "केला मैश",
-          ageBadge: "6–12 Months",
-          stageName: "Stage 1 Weaning Puree",
-          score: "9.8 / 10",
-          scoreNumber: 9.8,
-          novaLevel: "Level 1 (Fresh Homemade)",
-          calories: "105 kcal / banana",
-          protein: "1.3 g",
-          sodium: "0.01 g",
-          blwStatus: "BLW Soft Safe",
-          gumPinchTest: "Passed (Easily squashes between tongue and palate)",
-          ingredients: ["Ripe Robusta/Elaichi Banana", "Pinch Cardamom Powder"],
-          allergyCheck: "Hypoallergenic naturally sweet fruit. Rich in potassium, gentle prebiotic fructooligosaccharides, and vitamin B6.",
-          pediatricTip: "Choose bananas with tiny brown sugar specks for maximum digestibility and natural sweetness. Mash with a fork without added table sugar or honey.",
-          texture: "Smooth Silky Mash",
-          safetyWarning: "Safe, natural & ideal first weaning food.",
-          isSafeForBaby: true
-        };
-      }
-
-      if (q.includes('khichdi') || q.includes('khichri') || q.includes('dal rice') || q.includes('rice')) {
-        return {
-          isFood: true,
-          name: "Moong Dal & Rice Khichdi with A2 Desi Ghee",
-          hindiName: "मूंग दाल खिचड़ी",
-          ageBadge: "7–24 Months",
-          stageName: "Stage 2 Soft Family Weaning",
-          score: "9.7 / 10",
-          scoreNumber: 9.7,
-          novaLevel: "Level 1 (Fresh Homemade)",
-          calories: "165 kcal / bowl",
-          protein: "5.8 g",
-          sodium: "0.03 g",
-          blwStatus: "BLW Soft Safe",
-          gumPinchTest: "Passed (Easily smashes between thumb and forefinger)",
-          ingredients: ["Yellow Moong Dal (Split)", "Polished Basmati/Sona Masuri Rice", "A2 Desi Cow Ghee", "Pinch Turmeric (Haldi)", "Roasted Cumin (Jeera)"],
-          allergyCheck: "Gluten-free, highly bioavailable protein matrix. Extremely easy on immature toddler gut lining.",
-          pediatricTip: "Add a teaspoon of pure A2 Desi Ghee right before serving. The healthy fats support toddler brain myelin sheath development and fat-soluble vitamin absorption.",
-          texture: "Soft Cooked Mash",
-          safetyWarning: "Quintessential Indian gold-standard toddler nutrition.",
-          isSafeForBaby: true
-        };
-      }
-
-      if (!queryText || queryText === "Live Plate Camera Scan") {
-        return {
-          isFood: false,
-          errorMessage: "Could not clearly detect an edible baby food item in the camera frame. Please ensure clear lighting directly on the food plate, avoid glare, or type the food or ingredient name in the search box."
-        };
-      }
-
-      return {
-        isFood: true,
-        name: queryText.slice(0, 50),
-        hindiName: "घर का बना शिशु आहार",
-        ageBadge: "8–36 Months",
-        stageName: "Family Table Food",
-        score: "8.5 / 10",
-        scoreNumber: 8.5,
-        novaLevel: "Level 1 (Minimally Processed)",
-        calories: "140 kcal / serving",
-        protein: "4.5 g",
-        sodium: "0.04 g",
-        blwStatus: "Check BLW readiness",
-        gumPinchTest: "Test soft squish with fingers",
-        ingredients: [queryText.slice(0, 30), "Water/Broth", "Mild Seasoning"],
-        allergyCheck: "Check ingredients for individual allergy history.",
-        pediatricTip: "Ensure meal temperature is tested on parent's wrist before feeding. Serve in non-toxic silicone or stainless steel baby ware.",
-        texture: "Soft Chewable Solids",
-        safetyWarning: "Ensure soft texture suitable for toddler's developmental age.",
-        isSafeForBaby: true
-      };
-    };
-
-    const userLang = (language || 'en').toLowerCase();
-    const languageInstruction = userLang === 'en'
-      ? 'CRITICAL LANGUAGE REQUIREMENT: The user has selected ENGLISH. Return ALL fields (name, pediatricTip, safetyWarning, allergen notes, texture, ingredients, blwStatus) STRICTLY in English. Do NOT output Hindi or Devanagari script anywhere in the response. Set hindiName to empty or omit it.'
-      : `CRITICAL LANGUAGE REQUIREMENT: The user has selected language code "${userLang}". Translate all descriptions, tips, and warnings into this language native script.`;
-
-    try {
-      const ai = getAI();
-      if (!ai) {
-        return res.json(getFallbackAnalysis(foodQuery || "Home-Cooked Baby Plate"));
-      }
-
-      const prompt = `You are a certified Pediatric Clinical Nutritionist, Child Safety Specialist, and Indian Academy of Pediatrics (IAP) & FSSAI infant and child feeding analyst.
-Target Audience: Parents and caregivers feeding children from 0 to 18 years old.
+    return `You are FoodLens AI, a certified Pediatric Clinical Nutritionist & Food Label Verification Engine aligned with Indian IAP, ICMR-NIN, FSSAI, WHO, and Monteiro (2009) NOVA standards.
 
 ${languageInstruction}
 
-CRITICAL INSTRUCTIONS:
-1. IMAGE CLARITY CHECK:
-   - If blurry or out of focus: return isFood: false, isBlurry: true.
-2. NON-FOOD DETECTION:
-   - If image contains NO food/packaging: return isFood: false.
-3. FOOD OR FOOD PACKAGE DETECTION:
-   - Calculate nutrition, allergens, pediatric tip, safety warnings.
+${childProfileSection}
 
-Return strictly valid JSON matching this schema:
-{
-  "isFood": true,
-  "isBlurry": false,
-  "name": "Exact Name of Food or Product",
-  "hindiName": "Hindi name or product category",
-  "brandName": "Brand name if packaged",
-  "foodType": "Home-Cooked | Packaged Food | Fresh Produce | Beverage",
-  "ageBadge": "e.g. 6-12 Months, 1-3 Years, or 4+ Years",
-  "stageName": "e.g. Stage 1 Puree, Finger Food, Family Meal",
-  "score": "e.g. 9.4 / 10",
-  "scoreNumber": 9.4,
-  "novaLevel": "e.g. Level 1 (Fresh Homemade) or Level 4 (Ultra-Processed)",
-  "calories": "e.g. 165 kcal / serving",
-  "protein": "e.g. 5.8 g",
-  "sodium": "e.g. 0.04 g (<1g/day limit)",
-  "blwStatus": "BLW Safe or Choking Hazard or Unsafe",
-  "gumPinchTest": "Passed or Failed or N/A",
-  "ingredients": ["Ingredient 1", "Ingredient 2"],
-  "allergyCheck": "Allergen & digestive note",
-  "pediatricTip": "Clinical nutritionist tip for parents",
-  "texture": "Texture description",
-  "safetyWarning": "Clear safety evaluation or allergen warning",
-  "isSafeForBaby": boolean
-}`;
+## 2. PRODUCT IDENTIFICATION, SCAN-TYPE DETECTION, AND LABEL VERIFICATION
 
-      let aiResponseText = "";
-      if (imageBase64) {
-        let mimeType = "image/jpeg";
-        let rawBase64 = imageBase64;
-        if (imageBase64.includes(";base64,")) {
-          const parts = imageBase64.split(";base64,");
-          mimeType = parts[0].replace("data:", "").trim();
-          rawBase64 = parts[1];
-        }
-        rawBase64 = rawBase64.trim().replace(/\s+/g, '');
+First classify every input into ONE of these exact \`scanType\` values before generating nutrition fields:
+- \`NUTRITION_FACTS_LABEL\`: Nutrition facts panel or supplement table clearly visible.
+- \`INGREDIENT_LABEL\`: Ingredients list / declared allergens panel visible without nutrition table.
+- \`BARCODE\`: Retail product barcode visible or decoded barcode number provided.
+- \`BRANDED_PACKAGED_PRODUCT\`: Recognizable branded packaged product (e.g. Bournvita, Maggi, Oreo, Slurrp Farm, Cerelac) scanned via front-of-pack or typed query.
+- \`SINGLE_INGREDIENT_FOOD\`: Plain, naturally recognizable single ingredient (e.g. banana, apple, orange, boiled egg, cucumber).
+- \`COOKED_OR_MIXED_PLATE\`: Cooked meal, curry, dal rice, biryani, subji, soup, restaurant dish, or mixed food plate without a readable packaged label.
+- \`UNKNOWN_OR_UNREADABLE\`: Non-food object, blurry/out-of-focus shot, or illegible label.
 
-        const candidateModels = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"];
-        let success = false;
-        let lastErr: any = null;
-        for (const model of candidateModels) {
-          try {
-            const resp = await withTimeout(
-              ai.models.generateContent({
-                model,
-                contents: [
-                  {
-                    role: "user",
-                    parts: [
-                      { inlineData: { mimeType, data: rawBase64 } },
-                      { text: prompt + (foodQuery ? `\nUser search or description note: ${foodQuery}` : "") }
-                    ]
-                  }
-                ],
-                config: { responseMimeType: "application/json" }
-              }),
-              6000
-            );
-            if (resp.text) {
-              aiResponseText = resp.text;
-              success = true;
-              break;
-            }
-          } catch (mErr: any) {
-            lastErr = mErr;
-          }
-        }
-        if (!success) throw (lastErr || new Error("Vision models unavailable"));
-      } else {
-        const candidateModels = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"];
-        let success = false;
-        let lastErr: any = null;
-        for (const model of candidateModels) {
-          try {
-            const resp = await withTimeout(
-              ai.models.generateContent({
-                model,
-                contents: prompt + "\nFood item/description to analyze: " + foodQuery,
-                config: { responseMimeType: "application/json" }
-              }),
-              5000
-            );
-            if (resp.text) {
-              aiResponseText = resp.text;
-              success = true;
-              break;
-            }
-          } catch (mErr: any) {
-            lastErr = mErr;
-          }
-        }
-        if (!success) throw (lastErr || new Error("Text models unavailable"));
+PRIORITY RULE: If an image shows BOTH a food plate/meal AND a clearly readable packaged nutrition facts panel or ingredient label, set \`scanType\` to the nutrition/ingredient label and analyze the nutrition label ONLY.
+
+### Category A — Branded Packaged Products (\`BRANDED_PACKAGED_PRODUCT\`)
+1. Identify exact brand, product name, variant, country/market, and pack size whenever possible.
+2. Search Google (using googleSearch tool) to retrieve the product's actual nutrition facts and ingredient list, prioritizing official manufacturer websites and current packaging.
+3. Verify the exact variant and market. If data only exists for a related variant or discrepancy exists across sources, state it in \`discrepancyNote\`.
+4. Populate energy/calories, protein, carbohydrates, totalSugars, addedSugars, fiber, fat, saturatedFat, sodium, vitaminsMinerals, ingredients, declaredAllergens, and servingSize/prep guidance whenever retrieved.
+5. NEVER fabricate nutrition values, ingredients, sources, or verification results. If Google Search finds no reliable matching record, set \`verificationStatus: "unverified"\`, \`isFood: false\`, and ask clearly in \`errorMessage\` for a photo of the back nutrition label.
+
+### Category B — Nutrition Facts Labels, Ingredient Labels & Barcodes
+- For \`NUTRITION_FACTS_LABEL\` & \`INGREDIENT_LABEL\`:
+  1. Extract information directly from the image using OCR/Vision as the PRIMARY SOURCE OF TRUTH.
+  2. Transcribe printed values faithfully—never overwrite printed figures with memory or different online databases.
+  3. Preserve exact \`servingSize\` and \`valuesBasis\` (\`per_serving\`, \`per_100g\`, or \`per_100ml\`). Set \`verificationStatus: "label_ocr"\`.
+  4. Never invent missing/unclear numbers; list missing fields in \`unreadableFields\` and set them to \`"Uncertain"\`. Clearly mark any per-serving vs per-100g calculation in notes.
+  5. If partially visible, extract what is readable and mention missing panels clearly.
+- For \`BARCODE\`:
+  1. Read/decode any visible barcode digits (or use provided \`decodedBarcode\`) and verify the exact product + variant via Google Search.
+  2. Set \`verificationStatus: "barcode_matched"\` only if matched cleanly; never invent nutrition from an unmatched barcode (set \`verificationStatus: "unverified"\`, \`isFood: false\`, and prompt to scan the nutrition facts panel).
+
+### Category C — Single-Ingredient Foods (\`SINGLE_INGREDIENT_FOOD\`)
+1. Identify the food when confidence is sufficient (banana, apple, boiled egg, cucumber, etc.).
+2. Provide reputable reference composition per 100 g (\`valuesBasis: "estimate_per_100g"\`, \`verificationStatus: "database_estimate"\`).
+3. Disclose in \`discrepancyNote\` that database values are estimates depending on size, variety, ripeness, and preparation.
+
+### D — Cooked Meals, Mixed Dishes, and Food Plates (\`COOKED_OR_MIXED_PLATE\`) — STRICT POLICY
+When the image or query depicts a cooked meal, mixed dish, or food plate with multiple ingredients (such as dal curry, vegetable subji, biryani, mixed rice, soup, restaurant plate) and NO clearly readable packaged nutrition label:
+1. DO NOT estimate ingredients, proportions, oil, serving weight, calories, nutrition score, safety warning, dietary verdict, or NOVA group.
+2. Set \`scanType: "COOKED_OR_MIXED_PLATE"\`, \`verificationStatus: "unsupported_plate"\`, \`isFood: true\`, and set \`unsupportedPlateMessage\` to EXACTLY:
+   "Food plate scanning is coming soon. For now, please scan a packaged food's nutrition facts label, ingredient list, or barcode to get accurate nutrition information."
+3. Leave score/calories/ingredients/NOVA blank or "N/A".
+
+### F — Transparency Rule
+Never claim Google Search, barcode lookup, or label verification occurred unless it actually succeeded. Accuracy and honest limitations always outrank guessing.
+
+## NOVA FOOD CLASSIFICATION SYSTEM — PROCESSING-BASED CLASSIFICATION (INDEPENDENT FROM NUTRITION SCORE)
+
+For every SUPPORTED scan (never for \`COOKED_OR_MIXED_PLATE\` or \`UNKNOWN_OR_UNREADABLE\`):
+Classify processing purpose using Monteiro (2009) NOVA groups independently from nutrient scoring:
+- \`Group 1\` ("Unprocessed or minimally processed food"): Plain fruits, vegetables, eggs, plain milk, grains, legumes without added salt, sugar, oils, or fats (even if cleaned, dried, ground, pasteurized, chilled, frozen, boiled, roasted, or vacuum-packed). Check that no salt/sugar/oil was added!
+- \`Group 2\` ("Processed culinary ingredient"): Oils, butter, lard, salt, sugar, honey pressed/refined/milled from Group 1 foods for cooking/seasoning. Do NOT misclassify as Group 4; evaluate nutrition/age caps (e.g. no honey <12m, <1g/day salt limit) separately.
+- \`Group 3\` ("Processed food"): Group 1 + Group 2 ingredients (canned veg in brine, salted nuts, simple cheese, flour+water+salt+yeast bread). Distinguish traditional processed foods from industrial UPFs.
+- \`Group 4\` ("Ultra-processed food"): Industrial formulations with protein isolates, modified starches, hydrogenated/interesterified fats, flavourings/enhancers, emulsifiers, colours, or non-sugar sweeteners. Never assign Group 4 merely because something is packaged or branded—inspect the actual ingredient list. If formulation/ingredients are unavailable or incomplete, set \`novaGroup: "Uncertain"\` and \`novaClassificationName: "NOVA classification uncertain"\`, explaining what is missing in \`novaEvidence\`.
+
+NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
+1. NOVA Group is a processing indicator ONLY—never automatically assign a low \`scoreNumber\` solely because a food is Group 4, and never equate Group 4 with poison or automatic unsuitability.
+2. Evaluate added sugars, sodium, saturated fat, protein, fibre, choking risk, child age (${childAge || 'general'}), and child allergies/dietary rules SEPARATELY in nutrition fields, \`scoreNumber\` (0–10), \`isSafeForBaby\`, and \`safetyWarning\`.`;
+  }
+
+  function sanitizeCookedPlateResult(parsed: any) {
+    if (parsed?.scanType === "COOKED_OR_MIXED_PLATE") {
+      return {
+        scanType: "COOKED_OR_MIXED_PLATE",
+        verificationStatus: "unsupported_plate",
+        isFood: true,
+        isBlurry: false,
+        name: parsed.name || "Cooked / Mixed Food Plate",
+        unsupportedPlateMessage:
+          "Food plate scanning is coming soon. For now, please scan a packaged food's nutrition facts label, ingredient list, or barcode to get accurate nutrition information.",
+        ageBadge: "",
+        stageName: "",
+        score: "",
+        novaGroup: "Uncertain",
+        novaClassificationName: "NOVA classification uncertain",
+        novaReason: "",
+        novaEvidence: "",
+        novaConfidence: "Uncertain",
+        novaLevel: "",
+        calories: "",
+        protein: "",
+        sodium: "",
+        blwStatus: "",
+        gumPinchTest: "",
+        ingredients: [],
+        declaredAllergens: [],
+        allergyCheck: "",
+        pediatricTip: "",
+        texture: "",
+        safetyWarning: "",
+        isSafeForBaby: true,
+      };
+    }
+    return parsed;
+  }
+
+  // FoodLens Vision & Label Analysis
+  router.post("/analyze-food", async (req, res) => {
+    const { imageBase64, foodQuery, decodedBarcode, language, childContext } = req.body;
+    if (!imageBase64 && !foodQuery && !decodedBarcode) {
+      return res.status(400).json({ isFood: false, errorMessage: "No image, barcode, or food query provided for scanning." });
+    }
+
+    const userLang = (language || "en").toLowerCase();
+    const languageInstruction =
+      userLang === "en"
+        ? "LANGUAGE: Respond STRICTLY in English. Keep hindiName empty."
+        : `LANGUAGE: User selected "${userLang}". Translate explanatory descriptions, tips, warnings, and NOVA reason into natural "${userLang}" while keeping JSON keys in English and preserving the exact cooked-plate notice clarity.`;
+
+    const systemPrompt = buildFoodLensSystemPrompt(languageInstruction, childContext);
+    const inputParts: any[] = [];
+
+    if (imageBase64) {
+      let mimeType = "image/jpeg";
+      let rawBase64 = imageBase64;
+      if (imageBase64.includes(";base64,")) {
+        const parts = imageBase64.split(";base64,");
+        mimeType = parts[0].replace("data:", "").trim();
+        rawBase64 = parts[1];
       }
+      rawBase64 = rawBase64.trim().replace(/\s+/g, "");
+      inputParts.push({ inlineData: { mimeType, data: rawBase64 } });
+    }
 
-      const cleanJson = aiResponseText.replace(/```json/gi, '').replace(/```/g, '').trim();
-      const parsed = JSON.parse(cleanJson);
-      return res.json(parsed);
-    } catch (err: any) {
-      if (imageBase64) {
-        return res.json({
+    const textPromptParts: string[] = [systemPrompt];
+    if (decodedBarcode) {
+      textPromptParts.push(`DECODED BARCODE IDENTIFIER: ${String(decodedBarcode).trim()}`);
+    }
+    if (foodQuery && String(foodQuery).trim()) {
+      textPromptParts.push(`USER FOOD / BRAND QUERY: ${String(foodQuery).trim()}`);
+    } else if (imageBase64) {
+      textPromptParts.push("Analyze the provided image carefully following Section 2 Scan-Type rules and NOVA classification rules.");
+    }
+    inputParts.push({ text: textPromptParts.join("\n\n") });
+
+    try {
+      const ai = getAI();
+      if (!ai) {
+        return res.status(503).json({
           isFood: false,
-          isBlurry: true,
-          errorMessage: "Image is not clear or camera could not recognize the food/label details. Please hold the food or package nutrition label closer to the camera lens with bright lighting and tap 'Capture & Analyze' again."
+          errorMessage: "FoodLens AI service is temporarily unavailable because GEMINI_API_KEY is not configured.",
         });
       }
-      return res.json(getFallbackAnalysis(foodQuery || "Home-Cooked Baby Plate"));
+
+      let parsed: any = null;
+      let webSources: Array<{ title: string; uri: string }> = [];
+      let lastErr: any = null;
+
+      // Attempt 1: Single-pass Gemini 4 Flash + Google Search Grounding + Structured Schema
+      try {
+        const resp = await withTimeout(
+          ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: [{ role: "user", parts: inputParts }],
+            config: {
+              tools: [{ googleSearch: {} }],
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+              responseMimeType: "application/json",
+              responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+            },
+          }),
+          20000
+        );
+        if (resp.text) {
+          const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+          parsed = JSON.parse(cleanJson);
+          const chunks = resp.candidates?.[0]?.groundingMetadata?.groundingChunks;
+          webSources = filterTrustedGroundingChunks(chunks);
+        }
+      } catch (err1: any) {
+        lastErr = err1;
+      }
+
+      // Attempt 2: Two-Step Grounded Research -> Strict Structured JSON on Gemini 4 Flash
+      if (!parsed) {
+        try {
+          const researchResp = await withTimeout(
+            ai.models.generateContent({
+              model: "gemini-4-hydrogen",
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    ...inputParts,
+                    {
+                      text: "\n\nFirst, summarize scan type detection, any OCR printed label values verbatim, decoded barcode, or Google Search verified product facts and ingredient lists in clear factual notes.",
+                    },
+                  ],
+                },
+              ],
+              config: {
+                tools: [{ googleSearch: {} }],
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              },
+            }),
+            16000
+          );
+
+          const chunks = researchResp.candidates?.[0]?.groundingMetadata?.groundingChunks;
+          webSources = filterTrustedGroundingChunks(chunks);
+
+          const structResp = await withTimeout(
+            ai.models.generateContent({
+              model: "gemini-4-hydrogen",
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    ...inputParts,
+                    {
+                      text: `\n\nVERIFIED OBSERVATIONS & WEB RESEARCH NOTES:\n${researchResp.text || ""}\n\nConvert these verified observations strictly into the JSON response schema without fabricating missing numbers.`,
+                    },
+                  ],
+                },
+              ],
+              config: {
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                responseMimeType: "application/json",
+                responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+              },
+            }),
+            14000
+          );
+
+          if (structResp.text) {
+            const cleanJson = structResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+            parsed = JSON.parse(cleanJson);
+          }
+        } catch (err2: any) {
+          lastErr = err2;
+        }
+      }
+
+      // Attempt 3: Resilient gemini-3.1-flash-lite fallback
+      if (!parsed) {
+        try {
+          const fallbackResp = await withTimeout(
+            ai.models.generateContent({
+              model: "gemini-3.1-flash-lite",
+              contents: [{ role: "user", parts: inputParts }],
+              config: {
+                responseMimeType: "application/json",
+                responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+              },
+            }),
+            14000
+          );
+          if (fallbackResp.text) {
+            const cleanJson = fallbackResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+            parsed = JSON.parse(cleanJson);
+          }
+        } catch (err3: any) {
+          lastErr = err3;
+        }
+      }
+
+      if (!parsed) {
+        console.error("FoodLens upstream error:", lastErr?.message || "No structured response");
+        return res.status(503).json({
+          isFood: false,
+          isBlurry: Boolean(imageBase64),
+          errorMessage: imageBase64
+            ? "Could not complete image or label verification due to a temporary delay. Please hold the nutrition facts label steady and try again."
+            : "Could not complete product verification right now. Please try again in a moment.",
+        });
+      }
+
+      const sanitized = sanitizeCookedPlateResult(parsed);
+      return res.json({
+        ...sanitized,
+        webSources,
+      });
+    } catch (err: any) {
+      console.error("FoodLens unexpected error:", err?.message || err);
+      return res.status(503).json({
+        isFood: false,
+        errorMessage: "FoodLens experienced a temporary connection issue. Please try scanning again.",
+      });
     }
   });
 
+  // FoodLens Interactive Post-Scan Follow-Up Chat endpoint
+  router.post("/foodlens-chat", async (req, res) => {
+    const { question, scanResult, messages, childContext, languagePromptModifier } = req.body;
+    if (!question || !scanResult) {
+      return res.status(400).json({ error: "Question and scanned product context are required." });
+    }
+
+    try {
+      const ai = getAI();
+      if (!ai) {
+        return res.status(503).json({ error: "FoodLens Chat is temporarily unavailable." });
+      }
+
+      const childName = childContext?.childName?.trim() || "your child";
+      const childAge = childContext?.childAge?.trim() || "All Ages";
+      const allergies = Array.isArray(childContext?.allergiesIntolerances) ? childContext.allergiesIntolerances : [];
+      const foodsToAvoid = Array.isArray(childContext?.foodsToAvoid) ? childContext.foodsToAvoid : [];
+      const dietType = childContext?.dietType || "";
+
+      const sysInstruction = `${languagePromptModifier ? `${languagePromptModifier}\n\n` : ""}You are FoodLens AI, a Pediatric Clinical Nutrition Assistant answering a parent's follow-up question about a scanned food or package label.
+
+SCANNED PRODUCT CONTEXT:
+${JSON.stringify({
+  name: scanResult.name,
+  brandName: scanResult.brandName,
+  variant: scanResult.variant,
+  scanType: scanResult.scanType,
+  verificationStatus: scanResult.verificationStatus,
+  servingSize: scanResult.servingSize,
+  valuesBasis: scanResult.valuesBasis,
+  calories: scanResult.calories,
+  protein: scanResult.protein,
+  carbohydrates: scanResult.carbohydrates,
+  totalSugars: scanResult.totalSugars,
+  addedSugars: scanResult.addedSugars,
+  fiber: scanResult.fiber,
+  fat: scanResult.fat,
+  saturatedFat: scanResult.saturatedFat,
+  sodium: scanResult.sodium,
+  ingredients: scanResult.ingredients,
+  declaredAllergens: scanResult.declaredAllergens,
+  novaGroup: scanResult.novaGroup,
+  novaClassificationName: scanResult.novaClassificationName,
+  novaReason: scanResult.novaReason,
+}, null, 2)}
+
+ACTIVE CHILD PROFILE:
+- Name: ${childName}
+- Age: ${childAge}
+- Diet Type: ${dietType || "Not specified"}
+- Allergies / Intolerances: ${allergies.length ? allergies.join(", ") : "None listed"}
+- Foods to Avoid: ${foodsToAvoid.length ? foodsToAvoid.join(", ") : "None listed"}
+
+RULES:
+1. Give a crisp, direct answer first tailored specifically to ${childName} (${childAge}) and the scanned item above.
+2. Keep nutrition quality, allergens, choking texture, and NOVA processing strictly distinguished—never treat NOVA Group 4 as toxicity or override printed label facts.
+3. If the scanned item was a cooked/mixed plate with unverified nutrients, remind gently to scan the package label if packaged, and keep answers safe and practical.
+4. Suggest healthy Indian/pediatric swaps or serving adjustments when relevant.`;
+
+      const conversationTurns = Array.isArray(messages)
+        ? messages.slice(-8).map((m: any) => ({
+            role: m.role === "assistant" || m.role === "model" ? "model" : "user",
+            parts: [{ text: String(m.content || "").slice(0, 1200) }],
+          }))
+        : [];
+      conversationTurns.push({ role: "user", parts: [{ text: String(question) }] });
+
+      let answerText = "";
+      let webSources: Array<{ title: string; uri: string }> = [];
+
+      try {
+        const resp = await withTimeout(
+          ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: conversationTurns,
+            config: {
+              systemInstruction: sysInstruction,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              tools: [{ googleSearch: {} }],
+            },
+          }),
+          15000
+        );
+        answerText = resp.text || "";
+        webSources = filterTrustedGroundingChunks(resp.candidates?.[0]?.groundingMetadata?.groundingChunks);
+      } catch {
+        const fallbackResp = await withTimeout(
+          ai.models.generateContent({
+            model: "gemini-3.1-flash-lite",
+            contents: conversationTurns,
+            config: { systemInstruction: sysInstruction },
+          }),
+          12000
+        );
+        answerText = fallbackResp.text || "";
+      }
+
+      if (!answerText.trim()) {
+        return res.status(503).json({ error: "No response received from FoodLens AI. Please retry." });
+      }
+
+      return res.json({ answer: answerText.trim(), webSources });
+    } catch (err: any) {
+      console.error("FoodLens Chat error:", err?.message || err);
+      return res.status(503).json({ error: "Connection delay while answering your food question. Please retry." });
+    }
+  });
+
+  const MILESTONE_ANALYSIS_SCHEMA = {
+    type: Type.OBJECT,
+    properties: {
+      statusLevel: {
+        type: Type.STRING,
+        description: "Must be 'on_track', 'watch_closely', or 'needs_attention'."
+      },
+      summaryHeadline: {
+        type: Type.STRING,
+        description: "One clear, honest doctor summary sentence in simple words (max 16 words). If milestones are overdue, state it clearly."
+      },
+      quickOverview: {
+        type: Type.STRING,
+        description: "1 to 2 simple, caring doctor sentences explaining what the parent should know or do right now."
+      },
+      whatIsWorking: {
+        type: Type.ARRAY,
+        description: "2 to 4 short bullet points (max 12 words each) about skills the child has achieved so far.",
+        items: { type: Type.STRING }
+      },
+      whatIsNotWorking: {
+        type: Type.ARRAY,
+        description: "Short bullet points (max 15 words each) listing overdue or missing milestones for the child's current age. Return an empty array ONLY when zero milestones are overdue.",
+        items: { type: Type.STRING }
+      },
+      sections: {
+        type: Type.ARRAY,
+        description: "Exactly 4 focused, easy-to-read sections.",
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            heading: {
+              type: Type.STRING,
+              description: "Short clear heading (3-5 words)."
+            },
+            subheading: {
+              type: Type.STRING,
+              description: "One short preview line summarizing this section (max 12 words)."
+            },
+            subsections: {
+              type: Type.ARRAY,
+              description: "2 clear subsections inside each section.",
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: {
+                    type: Type.STRING,
+                    description: "Short subheading (2-4 words)."
+                  },
+                  points: {
+                    type: Type.ARRAY,
+                    description: "2 to 3 very short, easy-to-read bullet points (8-15 words each).",
+                    items: { type: Type.STRING }
+                  }
+                },
+                required: ["title", "points"]
+              }
+            }
+          },
+          required: ["id", "heading", "subheading", "subsections"]
+        }
+      },
+      parentNote: {
+        type: Type.STRING,
+        description: "One short closing doctor note (max 18 words)."
+      }
+    },
+    required: ["statusLevel", "summaryHeadline", "quickOverview", "whatIsWorking", "whatIsNotWorking", "sections", "parentNote"]
+  };
+
   // Dedicated Milestone Analysis endpoint
   router.post("/analyze-milestones", async (req, res) => {
-    const { loggedMilestones, languagePromptModifier } = req.body;
-    if (!Array.isArray(loggedMilestones) || loggedMilestones.length === 0) {
+    const {
+      loggedMilestones,
+      overdueMilestones,
+      inWindowMilestones,
+      childName,
+      childAge,
+      childAgeMonths,
+      dietaryContext,
+      languagePromptModifier
+    } = req.body;
+
+    const loggedList = Array.isArray(loggedMilestones) ? loggedMilestones : [];
+    const overdueList = Array.isArray(overdueMilestones) ? overdueMilestones : [];
+    const inWindowList = Array.isArray(inWindowMilestones) ? inWindowMilestones : [];
+    const numericAgeMonths = typeof childAgeMonths === "number" && !Number.isNaN(childAgeMonths) ? childAgeMonths : null;
+
+    if (loggedList.length === 0 && (numericAgeMonths === null || numericAgeMonths < 4)) {
       return res.json({
         hasMilestones: false,
-        report: "No milestones logged yet! Please record at least one achievement in the list below to generate your personalized IAP, FSSAI & ICMR developmental assessment."
+        report: "No milestones checked yet. Tick any milestone below and click Analyze with AI Guide again."
       });
     }
 
     try {
       const ai = getAI();
       if (!ai) {
-        throw new Error("Gemini AI client unavailable");
+        return res.status(503).json({
+          error: "AI Milestone Guide is temporarily unavailable because GEMINI_API_KEY is not configured."
+        });
       }
 
-      const prompt = `You are an expert pediatric nurse, developmental psychologist, and IAP, FSSAI & ICMR milestone specialist.
-Below are the logged child milestones:
-${JSON.stringify(loggedMilestones, null, 2)}
+      const safeChildName = (typeof childName === "string" && childName.trim()) ? childName.trim() : "your child";
+      const safeChildAge = (typeof childAge === "string" && childAge.trim()) ? childAge.trim() : "";
 
-Provide an encouraging, expert developmental comparison:
-1. Milestone Progress: Which achievements are on track or early based on IAP & ICMR windows.
-2. Gentle Reassurance: Normal healthy variations in child development.
-3. Tailored Play & Enrichment Activities: Practical activities to stimulate upcoming milestones.
-4. Nutrition & Sleep Link: Brief note on pediatric nutrition supporting brain development.
-Include a gentle note that this guidance is supportive educational information.
-${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the requested language.` : ''}`;
+      const dietBlock = dietaryContext
+        ? `Child Dietary Profile (strictly respect when suggesting foods):
+- Diet Type: ${dietaryContext.dietType || "Balanced"}
+- Allergies/Intolerances (NEVER recommend these): ${(dietaryContext.allergiesIntolerances || []).join(", ") || "None"}
+- Foods to Avoid: ${(dietaryContext.foodsToAvoid || []).join(", ") || "None"}
+- Cultural/Feeding Style: ${(dietaryContext.religiousCultural || []).join(", ") || "None"}`
+        : "";
 
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"];
-      let reportText = "";
-      for (const model of candidateModels) {
-        try {
-          const resp = await withTimeout(
-            ai.models.generateContent({
-              model,
-              contents: prompt
-            }),
-            5000
-          );
-          if (resp.text) {
-            reportText = resp.text;
-            break;
-          }
-        } catch (e) {
-          // try next model
-        }
+      const prompt = `You are a real, experienced Indian Pediatrician (IAP & ICMR developmental doctor) reviewing a child's milestone chart with the parent.
+The parent just confirmed that ALL milestones achieved up to today have been updated in this chart. Treat unchecked milestones as NOT YET ACHIEVED.
+
+Child Profile:
+- Name: ${safeChildName}
+- Current Age: ${safeChildAge || "Not specified"}${numericAgeMonths !== null ? ` (${numericAgeMonths} months)` : ""}
+${dietBlock}
+
+Achieved (Checked) Milestones (${loggedList.length}):
+${JSON.stringify(loggedList, null, 2)}
+
+Overdue / Not Achieved Yet — Past Expected IAP Age Window (${overdueList.length}):
+${JSON.stringify(overdueList, null, 2)}
+
+Expected Around Current Age (${inWindowList.length}):
+${JSON.stringify(inWindowList, null, 2)}
+
+CRITICAL CLINICAL RULES (THINK LIKE A DOCTOR):
+1. BE HONEST AND ACCURATE — NEVER SUGARCOAT GAPS:
+   - If Overdue count is >= 2 (for example, a 31-month child who only smiles and babbles without sitting, walking, or speaking words):
+     * Set statusLevel = "needs_attention".
+     * NEVER say "${safeChildName} is growing well", "on track", or "only need to log recent skills".
+     * Directly state in summaryHeadline & quickOverview that ${safeChildName} is ${safeChildAge || `${numericAgeMonths} months`} and is missing key milestones expected by this age, and advise seeing a pediatrician soon for a check-up (hearing, speech, muscle tone, development).
+     * Populate whatIsNotWorking with 4 to 6 short, crystal-clear points naming the major missing skill areas (e.g., sitting/crawling, standing/walking, first words/sentences, scribbling) with their expected ages.
+     * In activities, suggest gentle steps suited to their ACTUAL current abilities (do NOT tell a child who has not logged sitting/walking/first words to kick a ball or speak 3-word sentences!).
+   - If Overdue count === 1:
+     * Set statusLevel = "watch_closely".
+     * Mention the 1 behind milestone clearly in whatIsNotWorking and explain when to check with the doctor.
+   - If Overdue count === 0:
+     * Set statusLevel = "on_track".
+     * Set whatIsNotWorking = [] (empty array).
+     * Confirm achieved milestones are on track for age and list what to practice next.
+2. SIMPLE WORDS & SHORT SENTENCES:
+   - Use plain, everyday English (5th-grade reading level). Zero medical jargon.
+   - Every point in whatIsWorking, whatIsNotWorking, and sections MUST be **8 to 15 words max**.
+3. Return exactly 4 sections:
+   - Section 1 (id: "progress"): heading "Doctor's Milestone Check" — subsections: "What Is Achieved" and "What Is Behind" (or "Emerging Now" if on track)
+   - Section 2 (id: "doctor_action"): heading "Doctor Visit & Next Steps" — subsections: "What to Do Now" and "What Doctor Checks"
+   - Section 3 (id: "activities"): heading "Safe Daily Practice" — subsections: "Try at Home" and "Everyday Interaction"
+   - Section 4 (id: "nutrition"): heading "Food & Sleep Support" — subsections: "Helpful Everyday Foods" and "Sleep & Daily Routine"
+${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requested language.` : ""}`;
+
+      let rawJsonText = "";
+      try {
+        const primaryResp = await withTimeout(
+          ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: prompt,
+            config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: "application/json",
+              responseSchema: MILESTONE_ANALYSIS_SCHEMA
+            }
+          }),
+          15000
+        );
+        rawJsonText = primaryResp.text || "";
+      } catch (primaryErr: any) {
+        console.warn("Milestone primary model failed, trying gemini-3.1-flash-lite:", primaryErr?.message || primaryErr);
+        const fallbackResp = await withTimeout(
+          ai.models.generateContent({
+            model: "gemini-3.1-flash-lite",
+            contents: prompt,
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: MILESTONE_ANALYSIS_SCHEMA
+            }
+          }),
+          12000
+        );
+        rawJsonText = fallbackResp.text || "";
       }
 
-      if (!reportText) throw new Error("No model response");
+      if (!rawJsonText.trim()) {
+        return res.status(503).json({
+          error: "AI Milestone Guide did not return a response. Please try again."
+        });
+      }
+
+      const structuredReport = JSON.parse(rawJsonText);
+      const fallbackMarkdown = [
+        `### ${structuredReport.summaryHeadline || "Milestone Summary"}`,
+        structuredReport.quickOverview || "",
+        Array.isArray(structuredReport.whatIsWorking) && structuredReport.whatIsWorking.length
+          ? `**What's Working**\n${structuredReport.whatIsWorking.map((p: string) => `- ${p}`).join("\n")}`
+          : "",
+        Array.isArray(structuredReport.whatIsNotWorking) && structuredReport.whatIsNotWorking.length
+          ? `**Needs Attention (Not Yet Achieved)**\n${structuredReport.whatIsNotWorking.map((p: string) => `- ${p}`).join("\n")}`
+          : "",
+        ...(Array.isArray(structuredReport.sections)
+          ? structuredReport.sections.map((s: any) =>
+              `#### ${s.heading}\n*${s.subheading || ""}*\n` +
+              (s.subsections || [])
+                .map((sub: any) => `**${sub.title}**\n` + (sub.points || []).map((p: string) => `- ${p}`).join("\n"))
+                .join("\n\n")
+            )
+          : []),
+        structuredReport.parentNote ? `*${structuredReport.parentNote}*` : ""
+      ]
+        .filter(Boolean)
+        .join("\n\n");
 
       return res.json({
         hasMilestones: true,
-        report: reportText
+        structuredReport,
+        report: fallbackMarkdown
       });
     } catch (err: any) {
-      const names = loggedMilestones.map((m: any) => m.name || m.milestoneId).join(", ");
-      return res.json({
-        hasMilestones: true,
-        report: `### 🌟 Developmental Milestone Assessment (IAP & ICMR Standards)\n\n**Logged Achievements:** ${names}\n\n* **Developmental Timing:** Your child’s recorded milestones align beautifully with typical Indian Academy of Pediatrics (IAP) and ICMR developmental windows. Every milestone represents strong neural and motor progression.\n* **Encouraging Next Steps:** Continue engaging in daily interactive floor play, open-ended conversations, reading picture books together, and encouraging tummy-time or gross motor balance.\n* **Nutrition & Hydration:** Adequate bioavailable iron, healthy fats (like A2 ghee), and sound uninterrupted night sleep directly accelerate cognitive leap consolidation.\n\n*Note: Every child follows their own unique timeline. For specific clinical concerns, consult your primary pediatrician.*`
+      console.error("Milestone analysis error:", err?.message || err);
+      return res.status(503).json({
+        error: "Could not reach the AI Milestone Guide right now. Please try again in a moment."
       });
     }
   });
 
   // Dedicated AI Assistant endpoint with streaming
   router.post("/ai-assistant", async (req, res) => {
-    const { query, messages, parentName, childName, childAge, languagePromptModifier, isFollowUp: bodyIsFollowUp } = req.body;
+    const {
+      query,
+      messages,
+      parentName,
+      childName,
+      childAge,
+      languagePromptModifier,
+      isFollowUp: bodyIsFollowUp,
+      dietaryContext,
+      isGeneralMode,
+    } = req.body;
+
     if (!query && (!messages || !messages.length)) {
       return res.status(400).json({ error: "Query or messages are required" });
     }
 
     const pName = parentName?.trim() || "Parent";
     const cName = childName?.trim() || "Child 1";
-    const age = childAge?.trim() || "14 Months";
+    const age = childAge?.trim() || "2 Years 6 Months";
     const isFollowUp = Boolean(bodyIsFollowUp || (Array.isArray(messages) && messages.length > 1));
 
-    const userQueryText = (query || (Array.isArray(messages) && messages[messages.length - 1]?.parts?.[0]?.text) || (Array.isArray(messages) && messages[messages.length - 1]?.content) || '').toLowerCase();
+    const userQueryText = (
+      query ||
+      (Array.isArray(messages) && messages[messages.length - 1]?.parts?.[0]?.text) ||
+      (Array.isArray(messages) && messages[messages.length - 1]?.content) ||
+      ""
+    ).toLowerCase();
 
     if (isPersonalInfoQuery(userQueryText)) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -1583,8 +1949,11 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
       return res.end();
     }
 
-    const cacheKey = `${userQueryText.trim()}|${pName}|${cName}|${age}|${languagePromptModifier || ''}|${isFollowUp ? 'followup' : 'first'}`;
-    const cachedResponse = aiAssistantServerCache.get(cacheKey);
+    const dietCacheSig = dietaryContext
+      ? `${dietaryContext.dietType || ''}|${(dietaryContext.allergiesIntolerances || []).join(',')}|${(dietaryContext.foodsToAvoid || []).join(',')}`
+      : '';
+    const cacheKey = `${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
+    const cachedResponse = !isFollowUp ? aiAssistantServerCache.get(cacheKey) : undefined;
     if (cachedResponse && !isFollowUp) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.write(cachedResponse);
@@ -1594,76 +1963,86 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
     try {
       const ai = getAI();
       if (!ai) {
-        const fallbackText = generateTailoredFallback(userQueryText, parentName, childName, childAge, isFollowUp);
-        res.setHeader("Content-Type", "text/plain; charset=utf-8");
-        res.write(fallbackText);
-        return res.end();
+        return res.status(503).json({
+          error: "AI Assistant service is temporarily unavailable because GEMINI_API_KEY is not configured.",
+        });
       }
 
-      const systemInstruction = getSystemInstruction(parentName, childName, childAge, languagePromptModifier, isFollowUp);
+      const systemInstruction = getSystemInstruction(
+        parentName,
+        childName,
+        childAge,
+        languagePromptModifier,
+        isFollowUp,
+        dietaryContext,
+        Boolean(isGeneralMode)
+      );
 
       let contents: any = query;
       if (Array.isArray(messages) && messages.length > 0) {
-        contents = messages.map((m: any) => {
-          const role = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';
-          let text = (m.content || m.text || (Array.isArray(m.parts) && m.parts[0]?.text) || '').trim();
-          // Condense previous assistant turns to prevent latency spikes while keeping context clear
-          if (role === 'model' && text.length > 350) {
-            text = text.slice(0, 350) + '...';
+        const recentMessages = messages.slice(-10);
+        contents = recentMessages.map((m: any) => {
+          const role = m.role === "assistant" || m.role === "model" ? "model" : "user";
+          let text = (
+            m.content ||
+            m.text ||
+            (Array.isArray(m.parts) && m.parts[0]?.text) ||
+            ""
+          ).trim();
+          // Strip trailing UI chip delimiters while preserving full conversational substance (up to 1600 chars)
+          if (role === "model") {
+            text = text.split("---RELATED_QUESTIONS---")[0].split("---CLARIFICATION_OPTIONS---")[0].trim();
+            if (text.length > 1600) {
+              text = text.slice(0, 1600) + "...";
+            }
           }
           return {
             role,
-            parts: [{ text }]
+            parts: [{ text }],
           };
         });
       }
 
       const CANDIDATE_ATTEMPTS = [
-        { model: "gemini-4-hydrogen", useSearch: true },
+        { model: "gemini-4-hydrogen", useSearch: true, thinkingLevel: ThinkingLevel.LOW },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW },
         { model: "gemini-3.1-flash-lite", useSearch: true },
-        { model: "gemini-4-hydrogen", useSearch: false },
         { model: "gemini-3.1-flash-lite", useSearch: false },
-        { model: "gemini-flash-latest", useSearch: false },
       ];
-
-      res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.setHeader("Transfer-Encoding", "chunked");
-      res.setHeader("Cache-Control", "no-cache, no-transform");
-      res.setHeader("X-Accel-Buffering", "no");
 
       let streamedAny = false;
       let modelSucceeded = false;
       let accumulatedOutput = "";
+      let lastUpstreamErr: any = null;
 
       for (const attempt of CANDIDATE_ATTEMPTS) {
         if (modelSucceeded) break;
-        const { model: modelName, useSearch } = attempt;
+        const { model: modelName, useSearch, thinkingLevel } = attempt;
 
         try {
           const isGemini4 = modelName.startsWith("gemini-4");
           const modelConfig: any = isGemini4
             ? {
                 systemInstruction,
+                thinkingConfig: { thinkingLevel: thinkingLevel || ThinkingLevel.LOW },
                 ...(useSearch ? { tools: [{ googleSearch: {} }] } : {}),
               }
             : {
                 systemInstruction,
                 ...(useSearch ? { tools: [{ googleSearch: {} }] } : {}),
-                temperature: 0.5,
-                maxOutputTokens: 1250,
               };
 
           const streamPromise = ai.models.generateContentStream({
             model: modelName,
-            contents: contents,
-            config: modelConfig
+            contents,
+            config: modelConfig,
           });
 
-          // Wait up to 6.5s for initial stream response from high-speed grounded model
-          const responseStream = await withTimeout(streamPromise, 6500);
+          // Allow generous initial start window (18s) & chunk wait (12s) so Search grounding never drops mid-turn
+          const responseStream = await withTimeout(streamPromise, 18000);
           const collectedGroundingChunks: any[] = [];
 
-          for await (const chunk of readStreamWithTimeout(responseStream, 3500)) {
+          for await (const chunk of readStreamWithTimeout(responseStream, 12000)) {
             const gChunks = (chunk as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
             if (Array.isArray(gChunks) && gChunks.length > 0) {
               collectedGroundingChunks.push(...gChunks);
@@ -1671,9 +2050,15 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
             if (chunk?.text) {
               const cleanedText = sanitizeAIOutput(chunk.text, parentName);
               if (cleanedText) {
+                if (!res.headersSent) {
+                  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+                  res.setHeader("Transfer-Encoding", "chunked");
+                  res.setHeader("Cache-Control", "no-cache, no-transform");
+                  res.setHeader("X-Accel-Buffering", "no");
+                }
                 accumulatedOutput += cleanedText;
                 res.write(cleanedText);
-                if (typeof (res as any).flush === 'function') {
+                if (typeof (res as any).flush === "function") {
                   (res as any).flush();
                 }
                 streamedAny = true;
@@ -1682,17 +2067,19 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
           }
 
           if (streamedAny) {
-            // If Google Search returned live high-ranked web sources that weren't already formatted in the text,
-            // append them cleanly before any trailing delimiter or at the end
             const trustedSources = filterTrustedGroundingChunks(collectedGroundingChunks);
             if (
               trustedSources.length > 0 &&
+              !accumulatedOutput.includes("Reference Links") &&
               !accumulatedOutput.includes("Explainability & Reference Links")
             ) {
               const sourceBlock =
-                "\n\n### 🔗 Explainability & Reference Links\n" +
+                "\n\n### 🔗 Reference Links\n" +
                 trustedSources.map((s) => `* [${s.title}](${s.uri})`).join("\n") +
                 "\n";
+              if (accumulatedOutput.includes("---RELATED_QUESTIONS---")) {
+                // Already flushed earlier text, append cleanly at end or client handles it
+              }
               accumulatedOutput += sourceBlock;
               res.write(sourceBlock);
             }
@@ -1708,39 +2095,31 @@ ${languagePromptModifier ? `\n\nREMINDER: Entire response must be in the request
             break;
           }
         } catch (err: any) {
+          lastUpstreamErr = err;
           if (streamedAny) {
             modelSucceeded = true;
             break;
           }
-          // continue to next model quickly
         }
       }
 
       if (!streamedAny) {
-        let lastUserQuery = query || '';
-        if (!lastUserQuery && Array.isArray(messages) && messages.length > 0) {
-          const lastUser = [...messages].reverse().find((m: any) => m.role === 'user');
-          lastUserQuery = lastUser?.content || lastUser?.text || (Array.isArray(lastUser?.parts) && lastUser?.parts[0]?.text) || '';
+        console.error("AI Assistant upstream failure:", lastUpstreamErr?.message || "No stream received");
+        if (!res.headersSent) {
+          return res.status(503).json({
+            error: "Unable to complete response right now due to an upstream connection delay. Please try again.",
+          });
         }
-
-        const fallbackText = generateTailoredFallback(
-          lastUserQuery,
-          parentName,
-          childName,
-          childAge,
-          isFollowUp
-        );
-        res.write(fallbackText);
       }
 
       res.end();
     } catch (error: any) {
-      try {
-        if (!res.headersSent) {
-          res.setHeader("Content-Type", "text/plain; charset=utf-8");
-        }
-        res.write(`Hello ${pName},\n\nWe encountered a momentary connection delay while generating guidance for ${cName}. Please tap below to retry.\n\n---RELATED_QUESTIONS---\n- [Retry this question]\n- [How can I calm ${cName} during big emotions?]\n- [What are gentle routine ideas for age ${age}?]`);
-      } catch (e) {}
+      console.error("AI Assistant error:", error?.message || error);
+      if (!res.headersSent) {
+        return res.status(503).json({
+          error: "Unable to complete response right now due to a connection interruption. Please retry.",
+        });
+      }
       res.end();
     }
   });

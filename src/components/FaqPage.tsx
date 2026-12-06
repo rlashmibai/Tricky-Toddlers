@@ -364,7 +364,7 @@ export const ALL_FAQ_ITEMS: FaqQuestionItem[] = [
     category: 'plans-settings',
     question: 'How does Free Guest Access differ from creating a personal account?',
     answer:
-      'Clicking Free Guest Access lets you explore all features immediately—including previews of FoodLens AI and NutriBand™—with a pre-configured sample family profile (Parent, Child 1 & Child 2) and no email required. Creating a personal account via Create Account saves your own private family profiles, tracks your personal Free or Premium plan, and enables email password recovery.'
+      'Clicking Free Guest Access lets you explore all features immediately—including previews of FoodLens AI and NutriBand™—with a pre-configured sample family profile (Lashmi · lashmi****@gmail.com, Ashwath & Ananya) and no email required. Creating a personal account via Create Account saves your own private family profiles, tracks your personal Free or Premium plan, and enables email password recovery.'
   },
   {
     id: 'ps-3',

@@ -23,10 +23,12 @@ import { useAuth } from '../lib/AuthContext';
 import { db } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 
+import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
+
 export const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, isAccountUser } = useAuth();
 
   const billingPeriod = searchParams.get('period') === 'yearly' ? 'yearly' : 'monthly';
   const planName = 'Comprehensive Premium';
@@ -40,7 +42,15 @@ export const CheckoutPage: React.FC = () => {
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
-  const [cardHolder, setCardHolder] = useState(profile?.parentName || profile?.name || user?.displayName || 'Parent');
+  const [cardHolder, setCardHolder] = useState(
+    isAccountUser ? (profile?.parentName || profile?.name || user?.displayName || 'Parent') : 'Lashmi'
+  );
+
+  React.useEffect(() => {
+    if (!isAccountUser) {
+      setCardHolder('Lashmi');
+    }
+  }, [isAccountUser]);
   
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -363,9 +373,28 @@ export const CheckoutPage: React.FC = () => {
                         <input
                           type="text"
                           value={cardHolder}
-                          onChange={(e) => setCardHolder(e.target.value)}
-                          placeholder="e.g. Parent"
-                          className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-sm"
+                          readOnly={!isAccountUser}
+                          onMouseDown={(e) => {
+                            if (!isAccountUser) {
+                              e.preventDefault();
+                              triggerGuestAccountLockModal('Account / Cardholder Name');
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (!isAccountUser && e.key !== 'Tab') {
+                              e.preventDefault();
+                              triggerGuestAccountLockModal('Account / Cardholder Name');
+                            }
+                          }}
+                          onChange={(e) => {
+                            if (!isAccountUser) {
+                              triggerGuestAccountLockModal('Account / Cardholder Name');
+                              return;
+                            }
+                            setCardHolder(e.target.value);
+                          }}
+                          placeholder="e.g. Lashmi"
+                          className={`w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-sm ${!isAccountUser ? 'cursor-not-allowed opacity-90' : ''}`}
                         />
                       </div>
 

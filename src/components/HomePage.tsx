@@ -67,8 +67,11 @@ export const HomePage: React.FC<HomePageProps> = ({
     localStorage.setItem('tt_auth_mode', 'guest');
     setSessionActive(true);
     localStorage.removeItem('user_logged_out');
-    localStorage.setItem('parent_name', 'Parent');
-    localStorage.setItem('baby_name', 'Child 1');
+    localStorage.setItem('parent_name', 'Lashmi');
+    localStorage.setItem('baby_name', 'Ashwath');
+    localStorage.setItem('child_1_name', 'Ashwath');
+    localStorage.setItem('child_2_name', 'Ananya');
+    localStorage.setItem('user_contact_email', 'lashmi****@gmail.com');
     try {
       await loginAsGuest();
     } catch (err) {
@@ -77,8 +80,8 @@ export const HomePage: React.FC<HomePageProps> = ({
     trackSiteAnalyticsEvent({
       accountType: 'Guest Account',
       entryPoint: 'Landing Page Hero (Free Guest Access)',
-      personaName: 'Parent',
-      childProfile: 'Child 1 (2 Years 6 Months)',
+      personaName: 'Lashmi',
+      childProfile: 'Ashwath (2 Years 6 Months)',
       activeTab: 'ai',
     });
     onNavigate('ai');

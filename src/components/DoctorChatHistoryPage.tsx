@@ -17,6 +17,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
+import { useAuth } from '../lib/AuthContext';
 
 interface ChatHistoryRecord {
   id: string;
@@ -155,9 +156,12 @@ const SAMPLE_CHAT_HISTORY: ChatHistoryRecord[] = [
 
 export const DoctorChatHistoryPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isAccountUser, profile, childProfiles } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecord, setSelectedRecord] = useState<ChatHistoryRecord | null>(SAMPLE_CHAT_HISTORY[0]);
   const [records, setRecords] = useState<ChatHistoryRecord[]>(SAMPLE_CHAT_HISTORY);
+  const displayUserSender = isAccountUser ? (profile?.parentName || profile?.firstName || profile?.name || 'Parent') : 'Lashmi';
+  const guestChild1Name = isAccountUser ? (childProfiles.find((c) => c.id === 1)?.name || profile?.babyName || 'Child 1') : 'Ashwath';
 
   useEffect(() => {
     // Load any locally saved chats if available
@@ -375,10 +379,10 @@ export const DoctorChatHistoryPage: React.FC = () => {
                               : 'bg-indigo-600 text-white rounded-tr-none shadow-md'
                           }`}>
                             <div className="flex items-center justify-between gap-3 text-[10px] opacity-70 mb-1">
-                              <span className="font-bold">{isDoc ? selectedRecord.doctorName : 'Parent'}</span>
+                              <span className="font-bold">{isDoc ? selectedRecord.doctorName : displayUserSender}</span>
                               <span>{m.timestamp}</span>
                             </div>
-                            <p className="whitespace-pre-wrap">{m.text}</p>
+                            <p className="whitespace-pre-wrap">{!isAccountUser ? m.text.replace(/\bChild 1\b/g, guestChild1Name) : m.text}</p>
                           </div>
                         </div>
                       );

@@ -610,7 +610,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
   }, [activeChildIndex]);
   const isGeneralMode = pageChildId === 'general';
   const currentChild = isGeneralMode ? undefined : (childProfiles?.find(cp => cp.id === pageChildId) || childProfiles?.[0]);
-  const childName = isGeneralMode ? 'General' : (currentChild?.name || profile?.childName || profile?.babyName || profile?.toddlerName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Child 2' : 'Child 1')));
+  const childName = isGeneralMode ? 'General' : (currentChild?.name || profile?.childName || profile?.babyName || profile?.toddlerName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath')));
   const profileAge = isGeneralMode ? 'All Ages' : (currentChild?.age || profile?.toddlerAge || profile?.babyAge || profile?.childAge || '1 - 2 Years');
   const indianState = profile?.indianState || (!isAccountUser && typeof window !== 'undefined' ? localStorage.getItem('user_indian_state') : null) || 'Karnataka';
   const userRegion = getStateRegion(indianState);
@@ -1246,7 +1246,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                       1. Child Profile Mode
                     </h3>
                     <p className="text-xs text-slate-300 mt-1">
-                      Switch between Child 1, Child 2, or General mode before generating.
+                      Switch between {childProfiles.length > 0 ? childProfiles.map((c) => c.name).join(', ') : (isAccountUser ? 'Child 1, Child 2' : 'Ashwath, Ananya')}, or General mode before generating.
                     </p>
                   </div>
 

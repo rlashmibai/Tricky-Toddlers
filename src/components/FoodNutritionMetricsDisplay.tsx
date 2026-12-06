@@ -22,15 +22,33 @@ import { playSound } from '../lib/sounds';
 interface FoodNutritionMetricsDisplayProps {
   food: {
     name?: string;
+    scanType?: string;
+    verificationStatus?: string;
+    servingSize?: string;
+    valuesBasis?: string;
+    unreadableFields?: string[];
+    discrepancyNote?: string;
     calories?: string;
     protein?: string;
+    carbohydrates?: string;
+    totalSugars?: string;
+    addedSugars?: string;
+    fiber?: string;
     fat?: string;
+    saturatedFat?: string;
     sodium?: string;
+    vitaminsMinerals?: string;
     ingredients?: string[];
+    declaredAllergens?: string[];
     allergyCheck?: string;
     score?: string;
     scoreNumber?: number;
     novaLevel?: string;
+    novaGroup?: string;
+    novaClassificationName?: string;
+    novaReason?: string;
+    novaEvidence?: string;
+    novaConfidence?: string;
     isSafeForBaby?: boolean;
     safetyWarning?: string;
     blwStatus?: string;
@@ -52,31 +70,47 @@ export const FoodNutritionMetricsDisplay: React.FC<FoodNutritionMetricsDisplayPr
   const { nutrients, ingredients, allergens, scoreCalculation } = analysis;
 
   const negativeFactors = scoreCalculation.factors.filter(f => f.points < 0);
-  const compliantFactors = scoreCalculation.factors.filter(f => f.points === 0);
 
-  // Core highlights values: Calories, Protein, Fat, Vitamin B12, and Sodium
+  // Core highlights values: Calories, Protein, Fat, Added Sugar, and Sodium
   const sodiumItem = nutrients.find(n => n.id === 'sodium');
-  const vitaminB12Item = nutrients.find(n => n.id === 'vitamin_b12');
+  const addedSugarItem = nutrients.find(n => n.id === 'added_sugar');
   const calorieItem = nutrients.find(n => n.id === 'calories');
   const proteinItem = nutrients.find(n => n.id === 'protein');
   const fatItem = nutrients.find(n => n.id === 'fats');
-  const fatShortAmount = fatItem?.amount ? (fatItem.amount.match(/^[\d.]+\s*g/i)?.[0] || fatItem.amount) : (food.fat || '3.6 g');
+  const fatShortAmount = fatItem?.amount || food.fat || 'Check label';
 
   return (
     <div className="space-y-8 text-left">
-      
-      {/* =========================================================
-          KEY HIGHLIGHTS BAR:
-          1. Overall Score / 10 Button (Before Calories)
-          2. Calories
-          3. Protein
-          4. Fat
-          5. Vitamin B12
-          6. Sodium
-      ========================================================== */}
+      {(food.servingSize || food.valuesBasis || food.discrepancyNote || (Array.isArray(food.unreadableFields) && food.unreadableFields.length > 0)) && (
+        <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-white/10 text-xs text-slate-300 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {food.servingSize && (
+              <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-white font-bold">
+                Serving: {food.servingSize}
+              </span>
+            )}
+            {food.valuesBasis && (
+              <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold uppercase tracking-wider text-[10px]">
+                Basis: {food.valuesBasis.replace(/_/g, ' ')}
+              </span>
+            )}
+          </div>
+          {food.discrepancyNote && (
+            <p className="text-[11px] text-amber-200/90 leading-relaxed">
+              Note: {food.discrepancyNote}
+            </p>
+          )}
+          {Array.isArray(food.unreadableFields) && food.unreadableFields.length > 0 && (
+            <p className="text-[11px] text-amber-300 leading-relaxed">
+              Uncertain / Partially Readable on Label: {food.unreadableFields.join(', ')}. Rescan closer for higher OCR precision.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* KEY HIGHLIGHTS BAR */}
       <div className="p-4 sm:p-5 rounded-2xl bg-[#091122] border border-white/10 shadow-lg flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* 1. Overall Score Button before Calories */}
           <button
             type="button"
             onClick={() => {
@@ -87,42 +121,37 @@ export const FoodNutritionMetricsDisplay: React.FC<FoodNutritionMetricsDisplayPr
             title="Click to view score calculation formula"
           >
             <ShieldCheck className="w-4 h-4 text-slate-950 stroke-[2.5]" />
-            <span>Overall Score: {scoreCalculation.finalScore.toFixed(1)} / 10</span>
+            <span>Nutrition Score: {scoreCalculation.finalScore.toFixed(1)} / 10</span>
           </button>
 
-          {/* 2. Calories */}
           <div className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5 text-amber-400" />
             <span className="text-slate-400 font-normal">Calories:</span>
-            <span>{calorieItem?.amount || food.calories || '145 kcal'}</span>
+            <span>{calorieItem?.amount || food.calories || 'Check label'}</span>
           </div>
 
-          {/* 3. Protein */}
           <div className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
             <Apple className="w-3.5 h-3.5 text-emerald-400" />
             <span className="text-slate-400 font-normal">Protein:</span>
-            <span>{proteinItem?.amount || food.protein || '5.2 g'}</span>
+            <span>{proteinItem?.amount || food.protein || 'Check label'}</span>
           </div>
 
-          {/* 4. Fat */}
           <div className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
             <Droplets className="w-3.5 h-3.5 text-yellow-400" />
             <span className="text-slate-400 font-normal">Fat:</span>
             <span>{fatShortAmount}</span>
           </div>
 
-          {/* 5. Vitamin B12 */}
           <div className="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span className="text-amber-200/70 font-normal">Vitamin B12:</span>
-            <span>{vitaminB12Item?.amount || '0.5 mcg'}</span>
+            <span className="text-amber-200/70 font-normal">Sugar:</span>
+            <span>{addedSugarItem?.amount || food.addedSugars || food.totalSugars || 'Check label'}</span>
           </div>
 
-          {/* 6. Sodium */}
           <div className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
             <Droplets className="w-3.5 h-3.5 text-sky-400" />
             <span className="text-slate-400 font-normal">Sodium:</span>
-            <span>{sodiumItem?.amount || '45 mg'}</span>
+            <span>{sodiumItem?.amount || food.sodium || 'Check label'}</span>
           </div>
         </div>
 
@@ -396,12 +425,49 @@ export const FoodNutritionMetricsDisplay: React.FC<FoodNutritionMetricsDisplayPr
             <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 text-xs text-slate-300 flex items-center gap-2">
               <Leaf className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
-                {ingredients.some(i => i.type === 'additive') 
-                  ? 'Notice: Contains industrial additives or flavorings. Recommended for occasional consumption.'
-                  : 'Purity Check: 100% whole food recipe with zero synthetic additives, chemical preservatives, or artificial dyes.'}
+                {ingredients.some(i => i.type === 'additive')
+                  ? 'Contains industrial emulsifiers, flavourings, or additives listed on label.'
+                  : 'Ingredients verified cleanly based on visible/sourced formulation.'}
               </span>
             </div>
           </div>
+
+          {/* Independent NOVA Food Classification Panel (Monteiro Framework) */}
+          {(food.novaGroup || food.novaLevel) && (
+            <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-indigo-950/30 border border-indigo-400/25 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                <div>
+                  <span className="text-xs font-black uppercase tracking-wider text-indigo-300 block">
+                    NOVA Processing Classification (Monteiro Framework)
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Classifies extent &amp; purpose of processing independently from nutrition score and safety warnings.
+                  </span>
+                </div>
+                <span className="px-3 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-black">
+                  {food.novaGroup && food.novaClassificationName
+                    ? `${food.novaGroup} — ${food.novaClassificationName}`
+                    : food.novaLevel}
+                </span>
+              </div>
+
+              {food.novaReason && (
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  <strong className="text-white">Reason:</strong> {food.novaReason}
+                </p>
+              )}
+              {food.novaEvidence && (
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  <strong className="text-slate-200">Evidence:</strong> {food.novaEvidence}
+                </p>
+              )}
+              {food.novaConfidence && (
+                <div className="text-[11px] text-indigo-300 font-bold">
+                  Classification Confidence: {food.novaConfidence}
+                </div>
+              )}
+            </div>
+          )}
 
         </section>
       )}
