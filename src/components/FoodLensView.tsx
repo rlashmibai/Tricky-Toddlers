@@ -1907,9 +1907,9 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                                     <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
                                   </div>
                                   <ConversationReferencesAndExplainability
-                                    query={prevUserQuestion || scanResult?.name || m.content}
-                                    responseText={m.content}
+                                    query={prevUserQuestion || (scanResult?.name ? `food safety nutrition ${scanResult.name}` : 'child food nutrition safety')}
                                     childName={evalChildName}
+                                    childAge={evalChildAge}
                                     extraWebSources={m.webSources}
                                     compact={true}
                                   />

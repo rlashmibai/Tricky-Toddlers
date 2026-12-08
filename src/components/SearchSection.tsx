@@ -930,16 +930,16 @@ export const SearchSection: React.FC = () => {
     const newMessagesList = [...existingHistory, userMessage, initialAssistantMessage];
     setMessages(newMessagesList);
 
-    // Fetch live Top 3 Google links + 2 YouTube videos in parallel with AI streaming
+    // Fetch live Top 3 Google links + 2 YouTube videos + Explainability in parallel with AI streaming
     if (!isPersonalInfoQuery(promptText)) {
       fetch('/api/question-references', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: promptText, childName }),
+        body: JSON.stringify({ query: promptText, childName, childAge }),
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((refData) => {
-          if (refData && (Array.isArray(refData.googleLinks) || Array.isArray(refData.youtubeVideos))) {
+          if (refData && (Array.isArray(refData.googleLinks) || Array.isArray(refData.youtubeVideos) || refData.explainability)) {
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantPlaceholderId ? { ...m, references: refData } : m
@@ -1633,18 +1633,20 @@ export const SearchSection: React.FC = () => {
                         })()}
 
                         {/* Separated Top References (3 Google Links + 2 YouTube Videos) FIRST, then Explainability SECOND */}
-                        {!isCurrentlyStreamingThisTurn && parsed.cleanContent && (
-                          <ConversationReferencesAndExplainability
-                            query={
-                              msg.failedQuery ||
-                              (index > 0 && messages[index - 1]?.role === 'user' ? messages[index - 1].content : '') ||
-                              parsed.cleanContent
-                            }
-                            responseText={parsed.cleanContent}
-                            childName={childName}
-                            prefetchedReferences={msg.references}
-                          />
-                        )}
+                        {!isCurrentlyStreamingThisTurn && parsed.cleanContent && (() => {
+                          const userQuestion =
+                            msg.failedQuery ||
+                            (index > 0 && messages[index - 1]?.role === 'user' ? messages[index - 1].content : '');
+                          if (!userQuestion.trim()) return null;
+                          return (
+                            <ConversationReferencesAndExplainability
+                              query={userQuestion}
+                              childName={childName}
+                              childAge={childAge}
+                              prefetchedReferences={msg.references}
+                            />
+                          );
+                        })()}
 
                         {/* In-Chat Responsible AI Trust Badges & Cloud TTS Playback */}
                         {!loading && (

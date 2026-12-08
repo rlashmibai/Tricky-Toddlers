@@ -455,7 +455,11 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/g, "'")
+    .replace(/&ldquo;|&rdquo;/g, '"')
+    .replace(/&ndash;/g, "–")
+    .replace(/&mdash;/g, "—")
+    .replace(/&nbsp;/g, " ")
     .replace(/\\u0026/g, "&")
     .replace(/\\"/g, '"')
     .trim();
@@ -493,80 +497,644 @@ interface QuestionReferenceYouTubeVideo {
   videoId: string;
 }
 
+export interface QuestionExplainabilityStandard {
+  title: string;
+  url: string;
+  authority: string;
+  note: string;
+}
+
+export interface QuestionExplainability {
+  topicKey: string;
+  summary: string;
+  standards: QuestionExplainabilityStandard[];
+}
+
 interface QuestionReferencesPayload {
   googleLinks: QuestionReferenceGoogleLink[];
   youtubeVideos: QuestionReferenceYouTubeVideo[];
+  explainability: QuestionExplainability;
+}
+
+type ExplainabilityTopicKey =
+  | "choking_emergency"
+  | "fever_illness"
+  | "tantrum_behavior"
+  | "colic_crying"
+  | "sleep"
+  | "potty_hygiene"
+  | "speech_milestones"
+  | "feeding_nutrition"
+  | "general_parenting";
+
+function sanitizeQuestionForTopicMatch(rawQuery: string, childName?: string): string {
+  let cleaned = String(rawQuery || "").trim();
+  if (childName && childName.trim().length > 1) {
+    const escaped = childName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    cleaned = cleaned.replace(new RegExp(`\\b${escaped}(?:'s)?\\b`, "gi"), "child");
+  }
+  return cleaned.toLowerCase();
+}
+
+function classifyQuestionTopic(rawQuery: string, childName?: string): ExplainabilityTopicKey {
+  const q = sanitizeQuestionForTopicMatch(rawQuery, childName);
+
+  // 1. Acute choking / airway / emergency triage
+  if (
+    /\b(chok\w*|gag\w*|airway|heimlich|first\s+aid|poison\w*|seizure\w*|convulsion\w*|breath\w*|wheez\w*|stridor|emergency|swallowed\s+a?\s*(coin|battery|toy|marble|bead|cap|object))\b/i.test(
+      q
+    )
+  ) {
+    return "choking_emergency";
+  }
+
+  // 2. Toddler tantrums, big emotions, respectful scripts, hitting/biting, discipline
+  // Evaluated BEFORE generic words and strictly on user question text only
+  if (
+    /\b(tantrum\w*|meltdown\w*|de-?escalat\w*|calm\w*|script\w*|emotional\w*|emotion\w*|big\s+feeling\w*|feeling\w*|scream\w*|yell\w*|hit\w*|biting|bite\w*|kick\w*|throw\w*|aggress\w*|discipline\w*|boundar\w*|sibling\w*|share|sharing|stubborn|defian\w*|angry|anger|frustrat\w*|behavio[u]?r\w*)\b/i.test(
+      q
+    )
+  ) {
+    return "tantrum_behavior";
+  }
+
+  // 3. Fever, rash, cold, cough, diarrhea, constipation, allergies
+  if (
+    /\b(fever\w*|temperature|cough\w*|cold|flu|vomit\w*|diarrh\w*|dehydrat\w*|constipat\w*|rash\w*|earache|asthma|allerg\w*|jaundice|sick|illness\w*|vaccin\w*|immuniz\w*)\b/i.test(
+      q
+    )
+  ) {
+    return "fever_illness";
+  }
+
+  // 4. Potty training, diapers, toileting
+  if (/\b(potty|toilet\w*|diaper\w*|pee\w*|poop\w*|stool|bedwet\w*|enuresis)\b/i.test(q)) {
+    return "potty_hygiene";
+  }
+
+  // 5. Infant colic, evening crying, trapped gas
+  if (/\b(colic\w*|gas|witching\s+hour|fuss\w*|cry\w*|sooth\w*)\b/i.test(q)) {
+    return "colic_crying";
+  }
+
+  // 6. Sleep, naps, wake windows, regressions
+  if (/\b(sleep\w*|nap\w*|bedtime|wake\s*window\w*|night\s+wak\w*|waking|regression|snor\w*|insomnia)\b/i.test(q)) {
+    return "sleep";
+  }
+
+  // 7. Speech, talking, tummy time, motor & screen-time milestones
+  if (
+    /\b(speech|talk\w*|speak\w*|word\w*|sentence\w*|babbl\w*|stammer\w*|stutter\w*|milestone\w*|walk\w*|crawl\w*|roll\w*|tummy\s+time|screen\s*time|play\w*|toy\w*)\b/i.test(
+      q
+    )
+  ) {
+    return "speech_milestones";
+  }
+
+  // 8. Feeding, picky eating, solids, nutrition, milk, recipes
+  if (
+    /\b(feed\w*|breast\w*|formula|bottle|milk|eat\w*|food\w*|picky|fussy\s+eat\w*|ragi|khichdi|dal|wean\w*|solid\w*|puree\w*|nutrition\w*|iron|protein|calcium|sugar|snack\w*|breakfast|lunch|dinner|meal\w*|appetite|diet\w*|junk|water|drink\w*)\b/i.test(
+      q
+    )
+  ) {
+    return "feeding_nutrition";
+  }
+
+  return "general_parenting";
+}
+
+function isDeepOfficialStandardUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:") return false;
+    const path = parsed.pathname.toLowerCase().replace(/\/+$/, "");
+    // Strictly reject domain homepages and generic landing index routes
+    const rejectedPaths = new Set([
+      "",
+      "/index.html",
+      "/parental-guidelines",
+      "/guidelines-for-parents",
+      "/parenting",
+      "/health-topics",
+      "/health-topics/child-health",
+      "/dietaryguidelines",
+      "/dietaryguidelines/index.html",
+      "/english/ages-stages/pages/default.aspx",
+    ]);
+    if (rejectedPaths.has(path)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface IapChapterEntry {
+  url: string;
+  title: string;
+  keywords: string;
+}
+
+let cachedIapChapters: { entries: IapChapterEntry[]; expiresAt: number } | null = null;
+
+async function getLiveIapChapters(): Promise<IapChapterEntry[]> {
+  if (cachedIapChapters && Date.now() < cachedIapChapters.expiresAt) {
+    return cachedIapChapters.entries;
+  }
+  try {
+    const resp = await fetch("https://iapindia.org/guidelines-for-parents/", {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; TrickyToddlersStandards/1.0)" },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!resp.ok) return cachedIapChapters?.entries || [];
+    const html = await resp.text();
+    const entries: IapChapterEntry[] = [];
+    const seen = new Set<string>();
+    const linkRegex = /<a[^>]+href="(https?:\/\/iapindia\.org\/pdf\/[^"]+\.pdf)"[^>]*>([\s\S]*?)<\/a>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = linkRegex.exec(html)) !== null) {
+      const url = match[1].trim();
+      const rawTitle = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+      if (!url || !rawTitle || seen.has(url) || !isDeepOfficialStandardUrl(url)) continue;
+      seen.add(url);
+      entries.push({
+        url,
+        title: rawTitle.replace(/^Guideline[s]?\s+for\s+/i, "IAP: "),
+        keywords: `${rawTitle} ${url}`.toLowerCase(),
+      });
+    }
+    if (entries.length > 0) {
+      cachedIapChapters = { entries, expiresAt: Date.now() + 24 * 60 * 60_000 };
+    }
+    return entries;
+  } catch {
+    return cachedIapChapters?.entries || [];
+  }
+}
+
+function getTopicMatchTerms(topicKey: ExplainabilityTopicKey, cleanQuery: string): string[] {
+  const baseWords = cleanQuery
+    .replace(/[^\w\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !/^(what|work|works|best|with|that|this|have|from|calm|respectful|scripts|script|child|toddler|baby|infant|should|could|would|please)$/.test(w));
+
+  const topicMap: Record<ExplainabilityTopicKey, string[]> = {
+    choking_emergency: ["first aid", "choking", "accidents", "injuries", "seizure", "asthma"],
+    tantrum_behavior: ["temper tantrums", "tantrums", "thumb-sucking", "hyperactive", "psychosocial"],
+    fever_illness: ["fever", "febrile", "cough", "diarrhea", "constipation", "allergy", "vaccination"],
+    potty_hygiene: ["diapers", "dental", "constipation", "toilet"],
+    colic_crying: ["newborn", "sick newborn", "abdominal pain", "crying"],
+    sleep: ["sleep", "normal sleep", "physical activity"],
+    speech_milestones: ["normal development", "stammering", "toys", "screentime", "early childhood development", "hearing"],
+    feeding_nutrition: ["complementary feeding", "nutrition", "breastfeeding", "preschoolers", "junk food", "vitamins", "anemia"],
+    general_parenting: ["early childhood development", "how my child grows", "normal development"],
+  };
+
+  return Array.from(new Set([...(topicMap[topicKey] || []), ...baseWords]));
+}
+
+function findBestLiveIapChapter(
+  entries: IapChapterEntry[],
+  topicKey: ExplainabilityTopicKey,
+  cleanQuery: string
+): QuestionExplainabilityStandard | null {
+  if (!entries.length) return null;
+  const terms = getTopicMatchTerms(topicKey, cleanQuery);
+  let best: { entry: IapChapterEntry; score: number } | null = null;
+  for (const entry of entries) {
+    let score = 0;
+    for (let i = 0; i < terms.length; i++) {
+      const t = terms[i];
+      if (entry.keywords.includes(t)) {
+        score += i < 3 ? 4 : 2;
+      }
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { entry, score };
+    }
+  }
+  if (!best) return null;
+  return {
+    title: `${best.entry.title} (PDF)`,
+    url: best.entry.url,
+    authority: "Indian Academy of Pediatrics (IAP)",
+    note: "Official topic-specific Indian pediatric guideline chapter.",
+  };
+}
+
+function buildMedlinePlusSearchTerm(topicKey: ExplainabilityTopicKey, cleanQuery: string): string {
+  switch (topicKey) {
+    case "choking_emergency":
+      return /\bfever|seizure\b/i.test(cleanQuery) ? "febrile seizures children" : "choking first aid";
+    case "tantrum_behavior":
+      return "temper tantrums child behavior";
+    case "fever_illness":
+      if (/\bdiarrh\w*\b/i.test(cleanQuery)) return "diarrhea children";
+      if (/\bconstipat\w*\b/i.test(cleanQuery)) return "constipation children";
+      return "fever children";
+    case "potty_hygiene":
+      return "toilet training toddler";
+    case "colic_crying":
+      return "infant newborn crying colic";
+    case "sleep":
+      return "healthy sleep";
+    case "speech_milestones":
+      return /\bspeech|talk|word|stammer|stutter\b/i.test(cleanQuery)
+        ? "speech and language problems in children"
+        : "toddler development";
+    case "feeding_nutrition":
+      return /\bbreast\w*\b/i.test(cleanQuery) ? "breastfeeding infant" : "child nutrition";
+    default:
+      return "toddler development";
+  }
+}
+
+async function fetchLiveMedlinePlusStandards(
+  topicKey: ExplainabilityTopicKey,
+  cleanQuery: string
+): Promise<QuestionExplainabilityStandard[]> {
+  const term = buildMedlinePlusSearchTerm(topicKey, cleanQuery);
+  try {
+    const resp = await fetch(
+      `https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&retmax=5&term=${encodeURIComponent(term)}`,
+      {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; TrickyToddlersStandards/1.0)" },
+        signal: AbortSignal.timeout(2200),
+      }
+    );
+    if (!resp.ok) return [];
+    const xml = await resp.text();
+    const out: QuestionExplainabilityStandard[] = [];
+    const seen = new Set<string>();
+    const docRegex = /<document[^>]*url="([^"]+)"[^>]*>([\s\S]*?)<\/document>/g;
+    let match: RegExpExecArray | null;
+    while ((match = docRegex.exec(xml)) !== null) {
+      const rawUrl = decodeHtmlEntities(match[1]);
+      if (!isDeepOfficialStandardUrl(rawUrl) || seen.has(rawUrl)) continue;
+      // Avoid off-topic adult/unrelated conditions unless clearly matched
+      if (/\/(polio|adenoids|menopause|pregnancy|senior|geriatric)\b/i.test(rawUrl)) continue;
+      const body = match[2];
+      const decodedTitle = decodeHtmlEntities(body.match(/<content name="title">([\s\S]*?)<\/content>/)?.[1] || "");
+      const rawTitle = decodedTitle
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!rawTitle) continue;
+      seen.add(rawUrl);
+      out.push({
+        title: `${rawTitle} — MedlinePlus`,
+        url: rawUrl,
+        authority: "U.S. National Library of Medicine (NIH)",
+        note: "Official government medical topic guide matched to your question.",
+      });
+      if (out.length >= 2) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function getVerifiedDeepTopicStandards(
+  topicKey: ExplainabilityTopicKey,
+  cleanQuery: string
+): QuestionExplainabilityStandard[] {
+  switch (topicKey) {
+    case "choking_emergency":
+      return [
+        {
+          title: "How to stop a child from choking — NHS",
+          url: "https://www.nhs.uk/baby/first-aid-and-safety/first-aid/how-to-stop-a-child-from-choking/",
+          authority: "NHS (UK National Health Service)",
+          note: "Step-by-step back blows, chest thrusts, and emergency calls.",
+        },
+        {
+          title: "Choking & First Aid — MedlinePlus",
+          url: "https://medlineplus.gov/choking.html",
+          authority: "U.S. National Library of Medicine (NIH)",
+          note: "Government medical guide for airway blockages and rescue steps.",
+        },
+        {
+          title: "Guidelines for First Aid (PDF)",
+          url: "https://iapindia.org/pdf/Guidelines-for-First-Aid.pdf",
+          authority: "Indian Academy of Pediatrics (IAP)",
+          note: "Official Indian pediatric emergency stabilization steps.",
+        },
+      ];
+    case "tantrum_behavior":
+      return [
+        {
+          title: "Temper tantrums — NHS",
+          url: "https://www.nhs.uk/baby/babys-development/behaviour/temper-tantrums/",
+          authority: "NHS (UK National Health Service)",
+          note: "Official guide on why tantrums happen and calm de-escalation steps.",
+        },
+        {
+          title: "Temper tantrums — MedlinePlus Medical Encyclopedia",
+          url: "https://medlineplus.gov/ency/article/001922.htm",
+          authority: "U.S. National Library of Medicine (NIH)",
+          note: "Government medical overview of toddler emotions and safe boundaries.",
+        },
+        {
+          title: "How to discipline your child the smart and healthy way — UNICEF",
+          url: "https://www.unicef.org/parenting/child-care/how-discipline-your-child-smart-and-healthy-way",
+          authority: "UNICEF Parenting",
+          note: "Calm, respectful guidance scripts without shouting or fear.",
+        },
+      ];
+    case "fever_illness":
+      return [
+        {
+          title: "Fever in children — NHS",
+          url: "https://www.nhs.uk/symptoms/fever-in-children/",
+          authority: "NHS (UK National Health Service)",
+          note: "Home comfort care and warning signs for when to see a doctor.",
+        },
+        {
+          title: "IAP Guidelines for Fever (PDF)",
+          url: "https://iapindia.org/pdf/IAP-Guidelines-for-Fever.pdf",
+          authority: "Indian Academy of Pediatrics (IAP)",
+          note: "Safe temperature care, fluids, and pediatric red flags.",
+        },
+      ];
+    case "potty_hygiene":
+      return [
+        {
+          title: "Toddler Development & Readiness — MedlinePlus",
+          url: "https://medlineplus.gov/toddlerdevelopment.html",
+          authority: "U.S. National Library of Medicine (NIH)",
+          note: "Official signs that a toddler is body-ready for toilet routines.",
+        },
+        {
+          title: "IAP Guideline for Dental Care, Diapers and Hygiene (PDF)",
+          url: "https://iapindia.org/pdf/200921-Guideline-for-Dental-Care-Diapers-and-Clothing.pdf",
+          authority: "Indian Academy of Pediatrics (IAP)",
+          note: "Gentle diaper transitions and child hygiene guidance.",
+        },
+      ];
+    case "colic_crying":
+      return [
+        {
+          title: "Colic & Infant Soothing — NHS",
+          url: "https://www.nhs.uk/conditions/colic/",
+          authority: "NHS (UK National Health Service)",
+          note: "Gentle holding, burping, and soothing steps when babies cry.",
+        },
+        {
+          title: "Why babies cry and how to calm them — UNICEF",
+          url: "https://www.unicef.org/parenting/child-care/why-babies-cry",
+          authority: "UNICEF Parenting",
+          note: "Safe ways to read early baby cues and settle evening fussiness.",
+        },
+      ];
+    case "sleep":
+      return [
+        {
+          title: "IAP Guidelines for Normal Sleep & Physical Activity (PDF)",
+          url: "https://iapindia.org/pdf/Guidelines-for-Normal-Sleep-and-Physical-Activity.pdf",
+          authority: "Indian Academy of Pediatrics (IAP)",
+          note: "Age-wise sleep hours, bedtime calm, and daytime activity targets.",
+        },
+        {
+          title: "Healthy Sleep — MedlinePlus",
+          url: "https://medlineplus.gov/healthysleep.html",
+          authority: "U.S. National Library of Medicine (NIH)",
+          note: "How steady bedtime routines help children rest deeply.",
+        },
+      ];
+    case "speech_milestones":
+      return [
+        {
+          title: "Speech and Language Problems in Children — MedlinePlus",
+          url: "https://medlineplus.gov/speechandlanguageproblemsinchildren.html",
+          authority: "U.S. National Library of Medicine (NIH)",
+          note: "Early talking milestones and when to check speech progress.",
+        },
+        {
+          title: "IAP Early Childhood Development Guideline (PDF)",
+          url: "https://iapindia.org/pdf/Ch-008ECD-Early-Childhood-Development.pdf",
+          authority: "Indian Academy of Pediatrics (IAP)",
+          note: "Play, responsive talking, and milestone building blocks.",
+        },
+      ];
+    case "feeding_nutrition":
+      return /\bpicky|fussy|refus|won't\s+eat|veggie|vegetable\b/i.test(cleanQuery)
+        ? [
+            {
+              title: "Fussy eaters — NHS",
+              url: "https://www.nhs.uk/baby/weaning-and-feeding/fussy-eaters/",
+              authority: "NHS (UK National Health Service)",
+              note: "Low-pressure steps to help toddlers taste new foods calmly.",
+            },
+            {
+              title: "IAP Guideline for Complementary Feeding (PDF)",
+              url: "https://iapindia.org/pdf/Ch-040-IAP-Parental-Guideline-Complementary-Feeding.pdf",
+              authority: "Indian Academy of Pediatrics (IAP)",
+              note: "Age-safe meal textures, iron foods, and responsive feeding.",
+            },
+          ]
+        : [
+            {
+              title: "What to feed young children — NHS",
+              url: "https://www.nhs.uk/baby/weaning-and-feeding/what-to-feed-young-children/",
+              authority: "NHS (UK National Health Service)",
+              note: "Balanced everyday meals, dairy, iron, and portion balance.",
+            },
+            {
+              title: "Infant and young child feeding Fact Sheet — WHO",
+              url: "https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding",
+              authority: "World Health Organization (WHO)",
+              note: "Global child feeding and safe growth standards.",
+            },
+            {
+              title: "Child Nutrition — MedlinePlus",
+              url: "https://medlineplus.gov/childnutrition.html",
+              authority: "U.S. National Library of Medicine (NIH)",
+              note: "Essential nutrients and healthy eating habits for growing kids.",
+            },
+          ];
+    default:
+      return [
+        {
+          title: "IAP Normal Development Guideline (PDF)",
+          url: "https://iapindia.org/pdf/Ch-023-IAP-Parental-Guideline-Normal-Development.pdf",
+          authority: "Indian Academy of Pediatrics (IAP)",
+          note: "Age milestones, emotional security, and everyday routines.",
+        },
+        {
+          title: "Toddler Development — MedlinePlus",
+          url: "https://medlineplus.gov/toddlerdevelopment.html",
+          authority: "U.S. National Library of Medicine (NIH)",
+          note: "Trusted government overview of language, motor, and social growth.",
+        },
+      ];
+  }
+}
+
+function buildGrade5WhyItWorksSummary(
+  topicKey: ExplainabilityTopicKey,
+  cleanQuery: string,
+  childAge?: string
+): string {
+  const { bracket } = parseChildAgeBracket(childAge || "");
+  const agePhrase =
+    bracket === "infant" ? "In the first year," : bracket === "preschool" ? "At preschool age," : "Around age 1 to 3,";
+
+  switch (topicKey) {
+    case "choking_emergency":
+      return "Fast, calm steps keep the airway open and protect your child's breathing. Following tested back blows and getting a doctor check right away stops small emergencies from turning serious.";
+    case "tantrum_behavior":
+      if (/\bscript|say|word|talk|calm|de-?escalat/i.test(cleanQuery)) {
+        return `${agePhrase} a child's big feelings grow faster than their talking and calm-down skills. Short, kind words keep everyone safe and help their body settle faster than long talks or shouting.`;
+      }
+      return `${agePhrase} children act out big feelings with their hands or voice when they cannot say what is wrong. Staying steady with simple rules teaches them safe ways to calm down.`;
+    case "fever_illness":
+      return "A mild fever means the body is fighting germs, while comfort and sips of fluids stop dehydration. Checking warning signs early lets you know right when a doctor needs to look.";
+    case "potty_hygiene":
+      return "Children learn toilet habits smoothly once their body feels ready and feet sit flat without rushing. Gentle praise after meals works much better than pressure or scolding.";
+    case "colic_crying":
+      return "Young babies cry when their tummies have trapped air or their brains get tired in the evening. Soft rhythmic holding, upright burping, and gentle bicycle legs ease discomfort fast.";
+    case "sleep":
+      return "A calm bedtime routine without screens tells your child's brain it is time to rest. Going to bed at a steady hour stops overtired meltdowns and helps them sleep deeper.";
+    case "speech_milestones":
+      return "Children pick up words and skills by watching your face and hearing short, clear sentences during play. Copying their sounds and naming everyday things builds strong talking habits.";
+    case "feeding_nutrition":
+      if (/\bpicky|fussy|refus|veggie|vegetable\b/i.test(cleanQuery)) {
+        return "Putting a tiny bite of a new food next to a favorite dish takes away mealtime stress. Seeing the same healthy food calmly over several days helps kids feel safe trying it.";
+      }
+      return "Simple home meals with iron, protein, and safe soft textures give kids steady energy to grow without upsetting their tummy. Offering small bites without forcing builds healthy food habits.";
+    default:
+      return `${agePhrase} simple daily routines, clear words, and safe play match how your child's brain and body grow best right now.`;
+  }
+}
+
+async function resolveLiveExplainability(
+  rawQuery: string,
+  childName?: string,
+  childAge?: string
+): Promise<QuestionExplainability> {
+  const cleanQuery = sanitizeQuestionForTopicMatch(rawQuery, childName);
+  const topicKey = classifyQuestionTopic(rawQuery, childName);
+  const summary = buildGrade5WhyItWorksSummary(topicKey, cleanQuery, childAge);
+
+  const [liveIapEntries, liveMedlineList] = await Promise.all([
+    getLiveIapChapters(),
+    fetchLiveMedlinePlusStandards(topicKey, cleanQuery),
+  ]);
+
+  const curatedList = getVerifiedDeepTopicStandards(topicKey, cleanQuery);
+  const liveIapMatch = findBestLiveIapChapter(liveIapEntries, topicKey, cleanQuery);
+
+  const selected: QuestionExplainabilityStandard[] = [];
+  const pushUnique = (item: QuestionExplainabilityStandard | null | undefined) => {
+    if (!item || !isDeepOfficialStandardUrl(item.url)) return;
+    if (selected.some((s) => s.url === item.url)) return;
+    selected.push(item);
+  };
+
+  // Prefer one live MedlinePlus .gov or NHS/UNICEF topic guide + one live IAP chapter or second official deep guide
+  if (topicKey === "tantrum_behavior") {
+    // Keep NHS/MedlinePlus Temper Tantrums front-and-center alongside live IAP chapter match if pertinent
+    pushUnique(curatedList[0]); // NHS Temper tantrums
+    pushUnique(curatedList[1]); // MedlinePlus Temper tantrums encyclopedia
+    pushUnique(liveIapMatch);
+  } else {
+    pushUnique(liveMedlineList[0]);
+    pushUnique(liveIapMatch);
+    for (const c of curatedList) {
+      if (selected.length >= 2) break;
+      pushUnique(c);
+    }
+    for (const m of liveMedlineList) {
+      if (selected.length >= 2) break;
+      pushUnique(m);
+    }
+  }
+
+  return {
+    topicKey,
+    summary,
+    standards: selected.slice(0, 2),
+  };
 }
 
 function getCuratedFallbackGoogleLinks(lq: string): QuestionReferenceGoogleLink[] {
-  if (lq.includes("chok") || lq.includes("breath") || lq.includes("seizure") || lq.includes("fever") || lq.includes("first aid")) {
+  const topicKey = classifyQuestionTopic(lq);
+  if (topicKey === "choking_emergency") {
     return [
-      { title: "Indian Academy of Pediatrics (IAP) Choking & Emergency First Aid Guidelines", url: "https://iapindia.org/parental-guidelines/", source: "IAP India" },
-      { title: "WHO Child Health & Emergency Care Guidelines", url: "https://www.who.int/health-topics/child-health", source: "WHO" },
-      { title: "HealthyChildren (AAP) Choking Prevention & First Aid", url: "https://www.healthychildren.org/English/health-issues/injuries-emergencies/Pages/Choking-Prevention.aspx", source: "AAP HealthyChildren" },
+      { title: "How to stop a child from choking — NHS First Aid", url: "https://www.nhs.uk/baby/first-aid-and-safety/first-aid/how-to-stop-a-child-from-choking/", source: "NHS" },
+      { title: "Choking & Heimlich Emergency Steps — MedlinePlus", url: "https://medlineplus.gov/choking.html", source: "MedlinePlus (NIH)" },
+      { title: "IAP Guidelines for Pediatric First Aid (PDF)", url: "https://iapindia.org/pdf/Guidelines-for-First-Aid.pdf", source: "IAP India" },
     ];
   }
-  if (lq.includes("potty") || lq.includes("toilet") || lq.includes("diaper") || lq.includes("poop")) {
+  if (topicKey === "fever_illness") {
     return [
-      { title: "IAP Parental Guidelines on Toilet Training Readiness", url: "https://iapindia.org/parental-guidelines/", source: "IAP India" },
-      { title: "HealthyChildren (AAP) Toilet Training Tips for Parents", url: "https://www.healthychildren.org/English/ages-stages/toddler/toilet-training/Pages/default.aspx", source: "AAP HealthyChildren" },
-      { title: "NHS Guide to Potty Training Steps & Readiness", url: "https://www.nhs.uk/conditions/baby/babys-development/potty-training-and-bedwetting/how-to-potty-train/", source: "NHS" },
+      { title: "Fever in Children: Home Care & When to Get Help — NHS", url: "https://www.nhs.uk/symptoms/fever-in-children/", source: "NHS" },
+      { title: "IAP Parental Guidelines for Fever Management (PDF)", url: "https://iapindia.org/pdf/IAP-Guidelines-for-Fever.pdf", source: "IAP India" },
+      { title: "Fever Care Guide — MedlinePlus (NIH)", url: "https://medlineplus.gov/fever.html", source: "MedlinePlus (NIH)" },
     ];
   }
-  if (lq.includes("sleep") || lq.includes("nap") || lq.includes("bedtime") || lq.includes("wake")) {
+  if (topicKey === "potty_hygiene") {
     return [
-      { title: "IAP Parental Guidelines on Healthy Sleep Habits", url: "https://iapindia.org/parental-guidelines/", source: "IAP India" },
-      { title: "HealthyChildren (AAP) Healthy Sleep Habits for Toddlers", url: "https://www.healthychildren.org/English/healthy-living/sleep/Pages/Healthy-Sleep-Habits-How-Many-Hours-Does-Your-Child-Need.aspx", source: "AAP HealthyChildren" },
-      { title: "WHO Guidelines on Sleep & Physical Activity for Children Under 5", url: "https://www.who.int/publications/i/item/9789241550536", source: "WHO" },
+      { title: "Toddler Development & Readiness Signs — MedlinePlus", url: "https://medlineplus.gov/toddlerdevelopment.html", source: "MedlinePlus (NIH)" },
+      { title: "IAP Guideline for Dental Care, Diapers & Hygiene (PDF)", url: "https://iapindia.org/pdf/200921-Guideline-for-Dental-Care-Diapers-and-Clothing.pdf", source: "IAP India" },
+      { title: "Constipation in Children: Relief & Routine — IAP (PDF)", url: "https://iapindia.org/pdf/Ch-064-IAP-Parental-Guideline-Constipation.pdf", source: "IAP India" },
     ];
   }
-  if (lq.includes("feed") || lq.includes("food") || lq.includes("eat") || lq.includes("meal") || lq.includes("milk") || lq.includes("ragi") || lq.includes("khichdi") || lq.includes("snack")) {
+  if (topicKey === "sleep") {
     return [
-      { title: "ICMR-NIN Dietary Guidelines for Infants & Children", url: "https://www.nin.res.in/", source: "ICMR-NIN" },
-      { title: "FSSAI Eat Right India Child Nutrition Standards", url: "https://www.fssai.gov.in/", source: "FSSAI" },
-      { title: "IAP Infant and Young Child Feeding Guidelines", url: "https://iapindia.org/parental-guidelines/", source: "IAP India" },
+      { title: "IAP Guidelines for Normal Sleep & Physical Activity (PDF)", url: "https://iapindia.org/pdf/Guidelines-for-Normal-Sleep-and-Physical-Activity.pdf", source: "IAP India" },
+      { title: "Healthy Sleep Habits for Children — MedlinePlus", url: "https://medlineplus.gov/healthysleep.html", source: "MedlinePlus (NIH)" },
+      { title: "WHO Physical Activity & Rest Recommendations", url: "https://www.who.int/news-room/fact-sheets/detail/physical-activity", source: "WHO" },
     ];
   }
-  if (lq.includes("tantrum") || lq.includes("cry") || lq.includes("hit") || lq.includes("bite") || lq.includes("anger") || lq.includes("emotion")) {
+  if (topicKey === "feeding_nutrition") {
     return [
-      { title: "IAP Positive Parenting & Managing Toddler Tantrums Guide", url: "https://iapindia.org/parental-guidelines/", source: "IAP India" },
-      { title: "HealthyChildren (AAP) Temper Tantrums: A Normal Part of Growing Up", url: "https://www.healthychildren.org/English/ages-stages/toddler/Pages/Temper-Tantrums.aspx", source: "AAP HealthyChildren" },
-      { title: "NHS Coping With Toddler Temper Tantrums", url: "https://www.nhs.uk/conditions/baby/babys-development/behaviour/temper-tantrums/", source: "NHS" },
+      { title: "Fussy Eaters: Calm Mealtime Tips — NHS", url: "https://www.nhs.uk/baby/weaning-and-feeding/fussy-eaters/", source: "NHS" },
+      { title: "What to Feed Young Children — NHS", url: "https://www.nhs.uk/baby/weaning-and-feeding/what-to-feed-young-children/", source: "NHS" },
+      { title: "WHO Infant and Young Child Feeding Fact Sheet", url: "https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding", source: "WHO" },
+    ];
+  }
+  if (topicKey === "tantrum_behavior") {
+    return [
+      { title: "Coping with Toddler Temper Tantrums — NHS", url: "https://www.nhs.uk/baby/babys-development/behaviour/temper-tantrums/", source: "NHS" },
+      { title: "Temper Tantrums Guide — MedlinePlus Medical Encyclopedia", url: "https://medlineplus.gov/ency/article/001922.htm", source: "MedlinePlus (NIH)" },
+      { title: "How to Discipline Your Child the Smart and Healthy Way — UNICEF", url: "https://www.unicef.org/parenting/child-care/how-discipline-your-child-smart-and-healthy-way", source: "UNICEF" },
     ];
   }
   return [
-    { title: "Indian Academy of Pediatrics (IAP) Parental Guidelines", url: "https://iapindia.org/parental-guidelines/", source: "IAP India" },
-    { title: "WHO Child Health & Developmental Standards", url: "https://www.who.int/health-topics/child-health", source: "WHO" },
-    { title: "HealthyChildren (AAP) Toddler & Child Development Guides", url: "https://www.healthychildren.org/English/ages-stages/Pages/default.aspx", source: "AAP HealthyChildren" },
+    { title: "IAP Normal Development Guideline (PDF)", url: "https://iapindia.org/pdf/Ch-023-IAP-Parental-Guideline-Normal-Development.pdf", source: "IAP India" },
+    { title: "Toddler Growth & Milestones — MedlinePlus", url: "https://medlineplus.gov/toddlerdevelopment.html", source: "MedlinePlus (NIH)" },
+    { title: "Building Your Baby's Mental Health — UNICEF", url: "https://www.unicef.org/parenting/health/building-your-babys-mental-health", source: "UNICEF" },
   ];
 }
 
 function getCuratedFallbackYouTubeVideos(lq: string): QuestionReferenceYouTubeVideo[] {
-  if (lq.includes("sleep") || lq.includes("nap") || lq.includes("bedtime") || lq.includes("wake")) {
+  const topicKey = classifyQuestionTopic(lq);
+  if (topicKey === "sleep") {
     return [
       { title: "Instantly Improve Toddler Sleep: 6 Science-Backed Changes", url: "https://www.youtube.com/watch?v=ZMCk35lloBM", videoId: "ZMCk35lloBM" },
       { title: "5 Hidden Mistakes Ruining Your Child's Sleep (And How to Fix Them)", url: "https://www.youtube.com/watch?v=InjMe5Q1_ks", videoId: "InjMe5Q1_ks" },
     ];
   }
-  if (lq.includes("speech") || lq.includes("talk") || lq.includes("word") || lq.includes("sentence") || lq.includes("babbl")) {
+  if (topicKey === "speech_milestones") {
     return [
       { title: "Speech Therapy at Home: Helping Toddlers Say Their First Words", url: "https://www.youtube.com/watch?v=GflztJEx1Rs", videoId: "GflztJEx1Rs" },
       { title: "Baby & Toddler Speech Milestones: Language Skills and Parent Tips", url: "https://www.youtube.com/watch?v=6B4IHAXY7hc", videoId: "6B4IHAXY7hc" },
     ];
   }
-  if (lq.includes("potty") || lq.includes("toilet") || lq.includes("poop") || lq.includes("diaper")) {
+  if (topicKey === "potty_hygiene") {
     return [
       { title: "Potty Training Tips for Toddlers: Pediatrician's Guide to Avoid Mistakes", url: "https://www.youtube.com/watch?v=hXAEJJpk_Tk", videoId: "hXAEJJpk_Tk" },
       { title: "Potty Training in Days, Not Weeks: 8 Essential Steps to Fast Success", url: "https://www.youtube.com/watch?v=FuEOVu6U4CI", videoId: "FuEOVu6U4CI" },
     ];
   }
-  if (lq.includes("feed") || lq.includes("food") || lq.includes("eat") || lq.includes("picky") || lq.includes("meal") || lq.includes("veggie")) {
+  if (topicKey === "feeding_nutrition") {
     return [
       { title: "The Top 7 Mistakes That Make Picky Eating Worse (And 7 Simple Fixes)", url: "https://www.youtube.com/watch?v=pCXF1_f401U", videoId: "pCXF1_f401U" },
       { title: "Your Toddler Won't Feed Themself? (Stop Making This Mistake!)", url: "https://www.youtube.com/watch?v=WO_pNv-Zy5s", videoId: "WO_pNv-Zy5s" },
     ];
   }
-  if (lq.includes("tantrum") || lq.includes("hit") || lq.includes("bite") || lq.includes("meltdown") || lq.includes("cry") || lq.includes("anger")) {
+  if (topicKey === "tantrum_behavior" || topicKey === "colic_crying") {
     return [
       { title: "How to Handle Toddler Tantrums: Pediatrician's S.E.R.E.N.E. Method", url: "https://www.youtube.com/watch?v=uJnQ5NLKn_c", videoId: "uJnQ5NLKn_c" },
       { title: "How to Handle Hitting, Throwing, and Tantrums in Toddlers", url: "https://www.youtube.com/watch?v=8-GBx2t0w40", videoId: "8-GBx2t0w40" },
@@ -580,15 +1148,20 @@ function getCuratedFallbackYouTubeVideos(lq: string): QuestionReferenceYouTubeVi
 
 const questionReferencesCache = new Map<string, { payload: QuestionReferencesPayload; expiresAt: number }>();
 
-async function fetchQuestionReferences(rawQuery: string, childName?: string): Promise<QuestionReferencesPayload> {
+async function fetchQuestionReferences(
+  rawQuery: string,
+  childName?: string,
+  childAge?: string
+): Promise<QuestionReferencesPayload> {
   const searchTerms = buildSearchKeywords(rawQuery, childName);
-  const cacheKey = searchTerms.toLowerCase();
+  const { bracket } = parseChildAgeBracket(childAge || "");
+  const cacheKey = `${searchTerms.toLowerCase()}::${bracket}`;
   const cached = questionReferencesCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAt) {
     return cached.payload;
   }
 
-  const lq = String(rawQuery || "").toLowerCase();
+  const lq = sanitizeQuestionForTopicMatch(rawQuery, childName);
   const googleLinks: QuestionReferenceGoogleLink[] = [];
   const youtubeVideos: QuestionReferenceYouTubeVideo[] = [];
 
@@ -655,9 +1228,10 @@ async function fetchQuestionReferences(rawQuery: string, childName?: string): Pr
     }
   };
 
-  const [inGoogle, ytLive] = await Promise.all([
+  const [inGoogle, ytLive, explainability] = await Promise.all([
     fetchGoogleNewsRss(searchTerms, "IN"),
     fetchYouTubeSearch(searchTerms),
+    resolveLiveExplainability(rawQuery, childName, childAge),
   ]);
 
   for (const item of inGoogle) {
@@ -697,6 +1271,7 @@ async function fetchQuestionReferences(rawQuery: string, childName?: string): Pr
   const payload: QuestionReferencesPayload = {
     googleLinks: googleLinks.slice(0, 3),
     youtubeVideos: youtubeVideos.slice(0, 2),
+    explainability,
   };
 
   if (questionReferencesCache.size > 200) {
@@ -708,37 +1283,10 @@ async function fetchQuestionReferences(rawQuery: string, childName?: string): Pr
 }
 
 function getTopicExplainabilityOnly(lq: string): string {
-  if (
-    lq.includes('chok') ||
-    lq.includes('gag') ||
-    lq.includes('swallow') ||
-    lq.includes('breath') ||
-    lq.includes('wheez') ||
-    lq.includes('stridor') ||
-    lq.includes('seizure') ||
-    lq.includes('convuls') ||
-    lq.includes('high fever') ||
-    lq.includes('emergency') ||
-    lq.includes('first aid')
-  ) {
-    return `\n\n### 🧠 Explainability\n* **Why these steps matter:** Based on Indian Academy of Pediatrics (IAP) emergency protocols—five firm back blows plus chest/abdominal thrusts clear airway blocks fast, and early ER triage protects breathing.\n* **Official Standard:** [Indian Academy of Pediatrics (IAP) First Aid Guidelines](https://iapindia.org/parental-guidelines/) & [ICMR-NIN Child Safety Standards](https://www.nin.res.in).`;
-  }
-  if (lq.includes('potty') || lq.includes('toilet') || lq.includes('diaper') || lq.includes('pee') || lq.includes('poop')) {
-    return `\n\n### 🧠 Explainability\n* **Why these steps matter:** Bladder and bowel control depends on nerve readiness and relaxed pelvic muscles (feet flat on a stool), which is why calm, pressure-free routines work faster than forcing.\n* **Official Standard:** [IAP Toilet Training Readiness Guidelines](https://iapindia.org/parental-guidelines/) & [ICMR-NIN Hygiene Standards](https://www.nin.res.in).`;
-  }
-  if (lq.includes('colic') || lq.includes('gas') || (lq.includes('cry') && !lq.includes('public'))) {
-    return `\n\n### 🧠 Explainability\n* **Why these steps matter:** Young babies have developing tummies and tired evening nervous systems, so gentle rhythmic holding, burping, and bicycle legs soothe trapped gas and calm crying.\n* **Official Standard:** [IAP Infant Crying & Colic Guidelines](https://iapindia.org/parental-guidelines/) & [ICMR-NIN Infant Care](https://www.nin.res.in).`;
-  }
-  if (lq.includes('sleep') || lq.includes('nap') || lq.includes('wake') || lq.includes('bedtime') || lq.includes('night') || lq.includes('regression')) {
-    return `\n\n### 🧠 Explainability\n* **Why these steps matter:** Steady wake windows and a calm, screen-free bedtime cue natural sleep hormones so children settle faster without overtired meltdowns.\n* **Official Standard:** [IAP Sleep Hygiene Guidelines](https://iapindia.org/parental-guidelines/) & [WHO Child Sleep Standards](https://www.who.int/health-topics/child-health).`;
-  }
-  if (lq.includes('feed') || lq.includes('milk') || lq.includes('eat') || lq.includes('food') || lq.includes('picky') || lq.includes('ragi') || lq.includes('khichdi') || lq.includes('wean') || lq.includes('solid')) {
-    return `\n\n### 🧠 Explainability\n* **Why these steps matter:** Offering small portions alongside one familiar food lowers mealtime stress and helps kids build iron, protein, and healthy eating habits at their own pace.\n* **Official Standard:** [ICMR-NIN Child Nutrition Guidelines](https://www.nin.res.in) & [FSSAI Eat Right India](https://fssai.gov.in).`;
-  }
-  if (lq.includes('tantrum') || lq.includes('meltdown') || lq.includes('hit') || lq.includes('bite') || lq.includes('kick') || lq.includes('script') || lq.includes('aggress') || lq.includes('sibling') || lq.includes('share')) {
-    return `\n\n### 🧠 Explainability\n* **Why these steps matter:** Toddlers' emotion centers grow faster than their speech and self-control brain areas, so staying calm and using short, clear words settles big feelings faster than lectures.\n* **Official Standard:** [IAP Positive Parenting & Behavior Guidelines](https://iapindia.org/parental-guidelines/).`;
-  }
-  return `\n\n### 🧠 Explainability\n* **Why these steps matter:** This guidance matches your child's current stage under Indian pediatric and nutrition standards, using steady routines, safe food textures, and calm everyday communication.\n* **Official Standard:** [Indian Academy of Pediatrics (IAP) Guidelines](https://iapindia.org/parental-guidelines/) & [ICMR-NIN Growth Standards](https://www.nin.res.in).`;
+  const topicKey = classifyQuestionTopic(lq);
+  const summary = buildGrade5WhyItWorksSummary(topicKey, lq);
+  const standards = getVerifiedDeepTopicStandards(topicKey, lq).slice(0, 2);
+  return `\n\n### 🧠 Explainability\n* **Why these steps matter:** ${summary}\n* **Official Standard:** [${standards[0].title}](${standards[0].url}) & [${standards[1].title}](${standards[1].url}).`;
 }
 
 function getTopicReferencesAndExplainabilityMarkdown(lq: string): string {
@@ -746,9 +1294,9 @@ function getTopicReferencesAndExplainabilityMarkdown(lq: string): string {
   const ytVids = getCuratedFallbackYouTubeVideos(lq);
   const refSection =
     `\n\n### 📚 Top References\n` +
-    `**Top 3 Links from Google**\n` +
+    `**Read More**\n` +
     gLinks.map((g, idx) => `${idx + 1}. [${g.title}](${g.url}) (${g.source})`).join("\n") +
-    `\n\n**2 Videos from YouTube**\n` +
+    `\n\n**Watch Videos**\n` +
     ytVids.map((v, idx) => `${idx + 1}. [▶ ${v.title}](${v.url})`).join("\n");
   return `${refSection}${getTopicExplainabilityOnly(lq)}`;
 }
@@ -1603,24 +2151,39 @@ export function createApiRouter(): express.Router {
     res.json({ apiKey });
   });
 
-  // Live Top 3 Google Links + 2 YouTube Videos References endpoint for all conversation views
+  // Live Top 3 Google Links + 2 YouTube Videos + Topic-Matched Explainability endpoint for all conversation views
   router.post("/question-references", async (req, res) => {
-    const { query, childName } = req.body || {};
+    const { query, childName, childAge } = req.body || {};
     const q = String(query || "").trim();
+    const cName = childName ? String(childName) : undefined;
+    const cAge = childAge ? String(childAge) : undefined;
+
     if (!q) {
+      const topicKey = classifyQuestionTopic("");
       return res.json({
         googleLinks: getCuratedFallbackGoogleLinks(""),
         youtubeVideos: getCuratedFallbackYouTubeVideos(""),
+        explainability: {
+          topicKey,
+          summary: buildGrade5WhyItWorksSummary(topicKey, "", cAge),
+          standards: getVerifiedDeepTopicStandards(topicKey, "").slice(0, 2),
+        },
       });
     }
     try {
-      const payload = await fetchQuestionReferences(q, childName ? String(childName) : undefined);
+      const payload = await fetchQuestionReferences(q, cName, cAge);
       return res.json(payload);
     } catch {
-      const lq = q.toLowerCase();
+      const lq = sanitizeQuestionForTopicMatch(q, cName);
+      const topicKey = classifyQuestionTopic(q, cName);
       return res.json({
         googleLinks: getCuratedFallbackGoogleLinks(lq),
         youtubeVideos: getCuratedFallbackYouTubeVideos(lq),
+        explainability: {
+          topicKey,
+          summary: buildGrade5WhyItWorksSummary(topicKey, lq, cAge),
+          standards: getVerifiedDeepTopicStandards(topicKey, lq).slice(0, 2),
+        },
       });
     }
   });

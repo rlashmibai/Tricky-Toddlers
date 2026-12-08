@@ -4137,11 +4137,11 @@ export const ExpertPediatricianSection: React.FC = () => {
                                 </div>
                               )}
 
-                              {isDoc && i > 0 && msg.text && !(isChatLoading && i === chatMessages.length - 1) && (
+                              {isDoc && i > 0 && msg.text && prevUserMsg && !(isChatLoading && i === chatMessages.length - 1) && (
                                 <ConversationReferencesAndExplainability
-                                  query={prevUserMsg || msg.text}
-                                  responseText={msg.text}
+                                  query={prevUserMsg}
                                   childName={childName}
+                                  childAge={`${childAge} Months`}
                                   compact={true}
                                 />
                               )}
