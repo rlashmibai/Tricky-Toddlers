@@ -408,58 +408,58 @@ export const getAgeSpecificTopics = (
   if (childId === 'general') {
     return [
       {
-        badge: "Sleep & Routine",
-        title: "Healthy sleep schedules across growing years",
+        badge: "Sleep",
+        title: "How many hours of sleep does my child need each day?",
         query: "What are the recommended sleep hours and calm bedtime routines for infants, toddlers, and growing children?",
-        color: "border-purple-500/30 bg-purple-500/10 text-purple-200 hover:border-purple-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Indian Nutrition",
-        title: "Balanced iron & protein-rich home meals",
+        badge: "Nutrition",
+        title: "What home-cooked Indian meals boost iron and protein?",
         query: "What are the best everyday Indian vegetarian and home-cooked meals to boost iron, calcium, and immunity in children?",
-        color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Emotional Care",
-        title: "Calming scripts for big emotions & meltdowns",
+        badge: "Emotions",
+        title: "What calm scripts work when a child has a meltdown?",
         query: "What gentle, connection-first parenting scripts work best when a child is overwhelmed or having a meltdown?",
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Picky Eating",
-        title: "Overcoming mealtime refusal without screens",
+        badge: "Eating",
+        title: "How do I encourage a picky eater without screens?",
         query: "How can we encourage picky eaters to try vegetables and lentils without using mobile screens or pressure?",
-        color: "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:border-rose-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Safety & First Aid",
-        title: "Choking first-aid & home safety checklist",
+        badge: "Safety",
+        title: "What are the key choking first-aid steps at home?",
         query: "What are the essential Indian IAP choking first-aid steps and home safety tips every parent should know?",
-        color: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Brain & Speech",
-        title: "Screen-free activities for language & focus",
+        badge: "Speech",
+        title: "Which screen-free activities improve speech and focus?",
         query: "What simple daily play activities and storytelling habits build strong vocabulary, memory, and focus?",
-        color: "border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:border-indigo-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Immunity & Care",
-        title: "Seasonal weather changes & natural comfort",
+        badge: "Immunity",
+        title: "How can I protect my child during monsoon and winter?",
         query: "How can parents protect children during monsoon and winter weather changes using safe pediatric practices?",
-        color: "border-teal-500/30 bg-teal-500/10 text-teal-200 hover:border-teal-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Sibling & Social",
-        title: "Fostering sharing, empathy & sibling bonding",
+        badge: "Siblings",
+        title: "How do I reduce sibling fighting and teach sharing?",
         query: "What daily strategies reduce sibling rivalry and help children learn empathy and cooperative sharing?",
-        color: "border-pink-500/30 bg-pink-500/10 text-pink-200 hover:border-pink-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Milestones & Growth",
-        title: "Key developmental milestones & red flags",
+        badge: "Milestones",
+        title: "How do I know if my child's milestones are on track?",
         query: "How can parents track motor, cognitive, and speech milestones according to Indian IAP standards?",
-        color: "border-blue-500/30 bg-blue-500/10 text-blue-200 hover:border-blue-400"
+        color: "border-slate-700/80"
       }
     ];
   }
@@ -470,58 +470,58 @@ export const getAgeSpecificTopics = (
   if (months < 6) {
     return [
       {
-        badge: "Sleep & Routine",
-        title: "Wake windows & nap cues for 3-4 months",
+        badge: "Sleep",
+        title: `What are ideal wake windows and nap times for ${childName}?`,
         query: `What are the ideal wake windows, daily nap patterns, and sleepy cues for 3 to 4-month-old ${childName}?`,
-        color: "border-purple-500/30 bg-purple-500/10 text-purple-200 hover:border-purple-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Soothing & Comfort",
-        title: "Relieving evening colic & trapped gas",
+        badge: "Soothing",
+        title: `How do I relieve evening colic and trapped gas in ${childName}?`,
         query: `What gentle techniques, tummy massages, and bicycle leg exercises relieve evening colic and trapped gas in ${childName}?`,
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Motor Skills",
-        title: "Tummy time & building head control",
+        badge: "Tummy Time",
+        title: `How much tummy time should ${childName} do each day?`,
         query: `How much tummy time should ${childName} do daily, and how can I help if they get fussy after a couple of minutes?`,
-        color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
+        color: "border-slate-700/80"
       },
       {
         badge: "Sensory Play",
-        title: "High-contrast cards & visual tracking",
+        title: `Which visual toys support early brain growth for ${childName}?`,
         query: `What black-and-white visual stimulation and sensory tracking toys best support brain development for ${childName}?`,
-        color: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Infant Feeding",
-        title: "Growth spurts vs cluster feeding",
+        badge: "Feeding",
+        title: `Is ${childName} cluster feeding or just overtired?`,
         query: `How do I tell if ${childName} is going through a growth spurt cluster feeding session versus overtired fussiness?`,
-        color: "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:border-rose-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Sleep Progression",
-        title: "Easing the 4-month sleep regression",
+        badge: "Sleep Habits",
+        title: `How can I prepare ${childName} for the 4-month sleep shift?`,
         query: `What gentle sleep habits and circadian cues can I establish to prepare ${childName} for the 4-month sleep regression?`,
-        color: "border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:border-indigo-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Physical Milestones",
-        title: "Rolling over readiness & floor play",
+        badge: "Rolling",
+        title: `What signs show ${childName} is getting ready to roll over?`,
         query: `What early motor signs show ${childName} is getting ready to roll over, and how should I set up safe floor space?`,
-        color: "border-teal-500/30 bg-teal-500/10 text-teal-200 hover:border-teal-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Teething & Oral",
-        title: "Drooling, hand-chewing & gum comfort",
+        badge: "Teething",
+        title: `Is heavy drooling early teething or normal for ${childName}?`,
         query: `Is heavy drooling and constant hand-sucking at this age early teething or normal developmental exploration for ${childName}?`,
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Communication",
-        title: "Encouraging responsive babbling & coos",
+        badge: "Babbling",
+        title: `How can I encourage cooing and early babbling with ${childName}?`,
         query: `How can I engage in back-and-forth conversational babbling and vocal games with ${childName}?`,
-        color: "border-blue-500/30 bg-blue-500/10 text-blue-200 hover:border-blue-400"
+        color: "border-slate-700/80"
       }
     ];
   }
@@ -530,58 +530,58 @@ export const getAgeSpecificTopics = (
   if (months < 12) {
     return [
       {
-        badge: "First Solid Foods",
-        title: "First solids & Indian weaning guide",
+        badge: "First Solids",
+        title: `How do I start first Indian solid foods for ${childName}?`,
         query: `How should I introduce first solid foods (steamed apple, sprouted ragi porridge, and moong dal) to ${childName}?`,
-        color: "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:border-rose-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Feeding Safety",
-        title: "Gagging vs choking in finger foods",
+        badge: "Safety",
+        title: `What is the difference between gagging and choking?`,
         query: `What is the difference between normal gagging and real choking when offering soft finger foods to ${childName}?`,
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       },
       {
         badge: "Motor Skills",
-        title: "Sitting balance & crawling exercises",
+        title: `What floor games help ${childName} sit and crawl?`,
         query: `What playful floor games encourage independent sitting balance and core strength for crawling in ${childName}?`,
-        color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Teething Relief",
-        title: "Soothing swollen teething gums safely",
+        badge: "Teething",
+        title: `How can I soothe ${childName}'s painful teething gums safely?`,
         query: `What safe, pediatrician-approved home remedies soothe painful swollen gums during teething for ${childName}?`,
-        color: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Sleep & Separation",
-        title: "Bedtime separation anxiety & routines",
+        badge: "Bedtime",
+        title: `How do I handle bedtime separation anxiety peacefully?`,
         query: `How do I handle infant separation anxiety at bedtime and night wakings peacefully with ${childName}?`,
-        color: "border-purple-500/30 bg-purple-500/10 text-purple-200 hover:border-purple-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Fine Motor",
-        title: "Pincer grasp & self-feeding practice",
+        badge: "Self-Feeding",
+        title: `What finger foods help build ${childName}'s pincer grasp?`,
         query: `What finger food textures and grasping toys help ${childName} develop a strong pincer grasp?`,
-        color: "border-teal-500/30 bg-teal-500/10 text-teal-200 hover:border-teal-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Cup Drinking",
-        title: "Introducing open cups & water sips",
+        badge: "Water Cup",
+        title: `When and how should I introduce an open cup to ${childName}?`,
         query: `When and how should I introduce water sips in an open cup or straw cup to ${childName}?`,
-        color: "border-blue-500/30 bg-blue-500/10 text-blue-200 hover:border-blue-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Cognitive Play",
-        title: "Object permanence & peek-a-boo",
+        badge: "Play",
+        title: `Which games teach object permanence and focus?`,
         query: `What interactive games teach ${childName} object permanence and help with separation reassurance?`,
-        color: "border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:border-indigo-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Baby Proofing",
-        title: "Pulling to stand & furniture safety",
+        badge: "Safety",
+        title: `How do I baby-proof now that ${childName} pulls up to stand?`,
         query: `What crucial baby-proofing steps should I take now that ${childName} is pulling up on tables and furniture?`,
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       }
     ];
   }
@@ -590,58 +590,58 @@ export const getAgeSpecificTopics = (
   if (months < 24) {
     return [
       {
-        badge: "Nap Transition",
-        title: "Dropping from 2 naps to 1 nap",
+        badge: "Naps",
+        title: `How do I transition ${childName} from 2 naps to 1 nap?`,
         query: `What schedule adjustments help ${childName} transition smoothly from two naps down to one afternoon nap?`,
-        color: "border-purple-500/30 bg-purple-500/10 text-purple-200 hover:border-purple-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Speech Explosion",
-        title: "First 50 words & language modeling",
+        badge: "Speech",
+        title: `How can I help ${childName} learn more words and phrases?`,
         query: `How can I encourage speech milestones and help ${childName} expand beyond single words into simple phrases?`,
-        color: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Big Emotions",
-        title: "Calming early tantrums with empathy",
+        badge: "Tantrums",
+        title: `How do I respond calmly when ${childName} has a tantrum?`,
         query: `How do I respond when ${childName} has a frustration tantrum because they cannot communicate what they want?`,
-        color: "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:border-rose-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Toddler Nutrition",
-        title: "Picky eating & family table foods",
+        badge: "Meals",
+        title: `How do I ensure ${childName} gets enough iron and protein?`,
         query: `How can I ensure ${childName} gets balanced iron and protein from home-cooked Indian family meals?`,
-        color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Boundary Setting",
-        title: "Gentle scripts to stop hitting or biting",
+        badge: "Boundaries",
+        title: `What calm scripts stop hitting or biting right away?`,
         query: `What calm, immediate scripts stop ${childName} from hitting or biting when excited or frustrated?`,
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Physical Activity",
-        title: "Steady walking & climbing confidence",
+        badge: "Movement",
+        title: `What safe indoor activities build walking and balance?`,
         query: `What safe indoor obstacle activities build balance, coordination, and climbing skills for ${childName}?`,
-        color: "border-teal-500/30 bg-teal-500/10 text-teal-200 hover:border-teal-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Bedtime Routine",
-        title: "Soothing bedtime routine without tears",
+        badge: "Bedtime",
+        title: `How do I build a tear-free 20-minute bedtime routine?`,
         query: `How can I create a calming 20-minute bedtime routine that helps ${childName} fall asleep without tears?`,
-        color: "border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:border-indigo-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Dental Care",
-        title: "Brushing toddler teeth twice daily",
+        badge: "Teeth",
+        title: `How can I make brushing teeth easy and tear-free?`,
         query: `What playful methods and toothbrush habits make brushing toddler teeth easy and tear-free for ${childName}?`,
-        color: "border-blue-500/30 bg-blue-500/10 text-blue-200 hover:border-blue-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Sensory Play",
-        title: "Mess-free sensory & water exploration",
+        badge: "Play",
+        title: `What simple sensory games keep ${childName} happily focused?`,
         query: `What simple sensory play ideas with kitchen items keep ${childName} focused and happily exploring?`,
-        color: "border-pink-500/30 bg-pink-500/10 text-pink-200 hover:border-pink-400"
+        color: "border-slate-700/80"
       }
     ];
   }
@@ -650,58 +650,58 @@ export const getAgeSpecificTopics = (
   if (months < 48) {
     return [
       {
-        badge: "Big Emotions",
-        title: "Respectful scripts for toddler tantrums",
+        badge: "Tantrums",
+        title: `What calm scripts work best during toddler tantrums?`,
         query: `What calm, respectful scripts work best to de-escalate big emotional tantrums with ${childName}?`,
-        color: "border-purple-500/30 bg-purple-500/10 text-purple-200 hover:border-purple-400"
+        color: "border-slate-700/80"
       },
       {
         badge: "Potty Training",
-        title: "Potty training readiness & first steps",
+        title: `How do I know ${childName} is ready for potty training?`,
         query: `What clear signs show ${childName} is ready for gentle, pressure-free potty training?`,
-        color: "border-teal-500/30 bg-teal-500/10 text-teal-200 hover:border-teal-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Speech & Sentences",
-        title: "3-word sentences & storytelling habits",
+        badge: "Speech",
+        title: `How can I encourage 3-word sentences and storytelling?`,
         query: `What daily conversational questions stimulate 3-word sentences and expressive vocabulary in ${childName}?`,
-        color: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Picky Eating",
-        title: "Indian toddler meals & vegetable intake",
+        badge: "Eating",
+        title: `How do I get ${childName} to eat vegetables without battles?`,
         query: `How can I encourage ${childName} to happily eat vegetables and lentils without mealtime battles?`,
-        color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Bedtime Routine",
-        title: "Handling bedtime stalling & curtain calls",
+        badge: "Bedtime",
+        title: `How do I stop bedtime stalling and extra requests?`,
         query: `How do I stop bedtime stalling (asking for water, leaving bed, bedtime excuses) with ${childName}?`,
-        color: "border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:border-indigo-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Social Skills",
-        title: "Parallel play, turn-taking & sharing",
+        badge: "Sharing",
+        title: `How do I teach ${childName} turn-taking and gentle sharing?`,
         query: `How do I teach ${childName} gentle turn-taking and playing alongside peers without forced sharing?`,
-        color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Behavior Comparison",
-        title: "Sensory meltdown vs boundary testing",
+        badge: "Behavior",
+        title: `Is this a sensory meltdown or boundary testing?`,
         query: `How can I tell the difference between a sensory meltdown and a boundary-testing tantrum in ${childName}?`,
-        color: "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:border-rose-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Screen Time",
-        title: "Screen-free play & outdoor focus",
+        badge: "Screen-Free",
+        title: `What fun screen-free games keep ${childName} active?`,
         query: `What engaging screen-free indoor and playground games keep ${childName} actively occupied?`,
-        color: "border-blue-500/30 bg-blue-500/10 text-blue-200 hover:border-blue-400"
+        color: "border-slate-700/80"
       },
       {
-        badge: "Independence",
-        title: "Self-dressing, shoes & washing hands",
+        badge: "Life Skills",
+        title: `How do I teach self-dressing and handwashing skills?`,
         query: `How can I foster daily independence like washing hands, putting on shoes, and toy cleanup for ${childName}?`,
-        color: "border-pink-500/30 bg-pink-500/10 text-pink-200 hover:border-pink-400"
+        color: "border-slate-700/80"
       }
     ];
   }
@@ -709,58 +709,58 @@ export const getAgeSpecificTopics = (
   // 5. Preschool / Older Child: 4+ Years
   return [
     {
-      badge: "Emotional Growth",
-      title: "Cooling down anger & deep breathing",
+      badge: "Emotions",
+      title: `What breathing games help ${childName} cool down anger?`,
       query: `What fun breathing games help ${childName} learn self-regulation when feeling angry or upset?`,
-      color: "border-purple-500/30 bg-purple-500/10 text-purple-200 hover:border-purple-400"
+      color: "border-slate-700/80"
     },
     {
       badge: "Friendships",
-      title: "Resolving playground conflict & sharing",
+      title: `How do I guide ${childName} with school friendships?`,
       query: `How can I guide ${childName} through resolving disagreements and building strong friendships at school?`,
-      color: "border-teal-500/30 bg-teal-500/10 text-teal-200 hover:border-teal-400"
+      color: "border-slate-700/80"
     },
     {
-      badge: "Pre-Writing",
-      title: "Pencil grip & scissor cutting games",
+      badge: "Writing",
+      title: `What fun games strengthen hand grip for writing?`,
       query: `What playful fine motor activities strengthen hand muscles for pencil grip and writing in ${childName}?`,
-      color: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:border-cyan-400"
+      color: "border-slate-700/80"
     },
     {
-      badge: "Nighttime Fears",
-      title: "Handling fears of dark, shadows & dreams",
+      badge: "Fears",
+      title: `How should I comfort ${childName} about nighttime fears?`,
       query: `How should I talk to ${childName} when they are scared of monsters, shadows, or bad dreams?`,
-      color: "border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:border-indigo-400"
+      color: "border-slate-700/80"
     },
     {
-      badge: "Healthy Meals",
-      title: "Nutritious school lunchbox recipes",
+      badge: "Lunchbox",
+      title: `What healthy Indian lunchbox recipes will ${childName} finish?`,
       query: `What quick, wholesome Indian lunchbox recipes will ${childName} happily finish at school?`,
-      color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400"
+      color: "border-slate-700/80"
     },
     {
-      badge: "Focus & Play",
-      title: "Building 20-min independent play focus",
+      badge: "Focus",
+      title: `How do I build 20 minutes of focused independent play?`,
       query: `How can I gently cultivate 20+ minutes of focused, creative independent play for ${childName}?`,
-      color: "border-amber-500/30 bg-amber-500/10 text-amber-200 hover:border-amber-400"
+      color: "border-slate-700/80"
     },
     {
-      badge: "Sibling Harmony",
-      title: "Reducing jealousy & fostering teamwork",
+      badge: "Siblings",
+      title: `How can I reduce sibling jealousy and encourage teamwork?`,
       query: `What daily strategies reduce sibling rivalry and help ${childName} feel valued alongside their sibling?`,
-      color: "border-rose-500/30 bg-rose-500/10 text-rose-200 hover:border-rose-400"
+      color: "border-slate-700/80"
     },
     {
       badge: "Curiosity",
-      title: "Answering relentless 'Why' questions",
+      title: `How should I answer ${childName}'s endless 'Why' questions?`,
       query: `How can I use ${childName}'s endless 'Why' questions to foster curiosity and critical thinking?`,
-      color: "border-blue-500/30 bg-blue-500/10 text-blue-200 hover:border-blue-400"
+      color: "border-slate-700/80"
     },
     {
-      badge: "Morning Routine",
-      title: "Stress-free morning school routine",
+      badge: "Mornings",
+      title: `How do we make school mornings calm and stress-free?`,
       query: `How do I set up a calm morning routine so ${childName} gets ready for school without rushing or stress?`,
-      color: "border-pink-500/30 bg-pink-500/10 text-pink-200 hover:border-pink-400"
+      color: "border-slate-700/80"
     }
   ];
 };
@@ -1240,44 +1240,43 @@ export const SearchSection: React.FC = () => {
         </div>
       )}
 
-      {/* Categorized Starter Suggestion Cards (Compact size, text-fitted, 9 age-matched questions) */}
+      {/* Simple Question Starter Buttons (Ultra-readable 1-tap questions) */}
       {!hasSearched && (
         <div className="max-w-5xl mx-auto mb-10 text-left">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 px-1">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-              <span>
-                {isGeneralMode
-                  ? 'Explore Everyday Parenting Topics (General)'
-                  : `Explore Everyday Topics for ${childName} (${childAge})`}
-              </span>
-            </span>
-            <span className="text-[11px] font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 rounded-full">
-              {isGeneralMode ? `${starterTopics.length} General Questions` : `${starterTopics.length} Age-Matched Questions`}
-            </span>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4 px-1">
+            <div>
+              <h2 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-indigo-400 shrink-0" />
+                <span>
+                  {isGeneralMode
+                    ? 'Common Parenting Questions'
+                    : `Popular Questions for ${childName} (${childAge})`}
+                </span>
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Tap any question below to get an instant answer
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {starterTopics.map((topic, idx) => (
               <motion.button
                 key={`${pageChildId}-${idx}`}
+                type="button"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.02 }}
                 onClick={() => handleExecuteQuery(topic.query, [])}
-                className={`p-2.5 sm:px-3 sm:py-2 rounded-xl border text-left transition-all active:scale-[0.98] hover:scale-[1.01] cursor-pointer shadow-sm group flex items-center justify-between gap-2 ${topic.color} hover:bg-white/[0.08] min-h-[50px]`}
+                className="p-3.5 sm:px-4 sm:py-3.5 rounded-2xl bg-[#0d1526]/95 border border-slate-700/80 hover:border-indigo-400/80 hover:bg-[#141f38] text-left transition-all active:scale-[0.99] cursor-pointer shadow-md group flex items-center justify-between gap-3"
               >
-                <div className="min-w-0 flex-1">
-                  <span className="text-[9px] font-black uppercase tracking-wider opacity-75 block truncate">
-                    {topic.badge}
-                  </span>
-                  <div className="text-[11.5px] sm:text-xs font-semibold text-white group-hover:text-indigo-200 transition-colors leading-snug line-clamp-2 mt-0.5">
-                    {topic.title}
-                  </div>
-                </div>
-                <div className="w-5 h-5 rounded-md bg-white/10 group-hover:bg-white/20 flex items-center justify-center shrink-0 transition-colors">
-                  <ChevronRight className="w-3 h-3 text-white/80 group-hover:text-white group-hover:translate-x-0.5 transition-transform" />
-                </div>
+                <span className="text-sm sm:text-[15px] font-semibold text-slate-100 group-hover:text-white leading-snug">
+                  {topic.title}
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/90 group-hover:bg-indigo-500 text-white text-xs font-bold shrink-0 transition-colors shadow-sm whitespace-nowrap">
+                  <span>Get Answer</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
               </motion.button>
             ))}
           </div>

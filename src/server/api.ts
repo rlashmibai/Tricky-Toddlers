@@ -109,6 +109,14 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let searchGroundingCooldownUntil = 0;
+function canAttemptSearchGrounding(): boolean {
+  return Date.now() >= searchGroundingCooldownUntil;
+}
+function markSearchGroundingQuotaExhausted(): void {
+  searchGroundingCooldownUntil = Date.now() + 60_000;
+}
+
 function classifyGeminiUpstreamError(err: any): {
   statusCode: number;
   errorCode: 'API_KEY_INVALID' | 'RESOURCE_EXHAUSTED' | 'UNAVAILABLE' | 'MODEL_NOT_FOUND' | 'UPSTREAM_TIMEOUT' | 'UPSTREAM_ERROR';
@@ -1525,138 +1533,71 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
       let parsed: any = null;
       let webSources: Array<{ title: string; uri: string }> = [];
       let lastErr: any = null;
-      let searchQuotaHit = false;
+      let searchQuotaHit = !canAttemptSearchGrounding();
 
-      // Attempt 1: Single-pass Gemini 4 Flash + Google Search Grounding + Structured Schema
-      try {
-        const resp = await withTimeout(
-          ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: [{ role: "user", parts: inputParts }],
-            config: {
-              tools: [{ googleSearch: {} }],
-              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-              responseMimeType: "application/json",
-              responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
-            },
-          }),
-          20000
-        );
-        if (resp.text) {
-          const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
-          parsed = JSON.parse(cleanJson);
-          const chunks = resp.candidates?.[0]?.groundingMetadata?.groundingChunks;
-          webSources = filterTrustedGroundingChunks(chunks);
-        }
-      } catch (err1: any) {
-        lastErr = err1;
-        const c1 = classifyGeminiUpstreamError(err1);
-        if (c1.errorCode === 'RESOURCE_EXHAUSTED') {
-          searchQuotaHit = true;
-        }
-      }
-
-      // Attempt 2: Direct Gemini 4 Flash (without Search if Search quota hit, or two-step grounded research)
-      if (!parsed && classifyGeminiUpstreamError(lastErr).retryable) {
-        await sleep(750);
+      // Attempt 1: Single-pass Gemini 4 Flash + Google Search Grounding + Structured Schema (skip if Search cooldown active)
+      if (!searchQuotaHit) {
         try {
-          if (searchQuotaHit) {
-            const directResp = await withTimeout(
-              ai.models.generateContent({
-                model: "gemini-4-hydrogen",
-                contents: [{ role: "user", parts: inputParts }],
-                config: {
-                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                  responseMimeType: "application/json",
-                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
-                },
-              }),
-              16000
-            );
-            if (directResp.text) {
-              const cleanJson = directResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
-              parsed = JSON.parse(cleanJson);
-            }
-          } else {
-            const researchResp = await withTimeout(
-              ai.models.generateContent({
-                model: "gemini-4-hydrogen",
-                contents: [
-                  {
-                    role: "user",
-                    parts: [
-                      ...inputParts,
-                      {
-                        text: "\n\nFirst, summarize scan type detection, any OCR printed label values verbatim, decoded barcode, or Google Search verified product facts and ingredient lists in clear factual notes.",
-                      },
-                    ],
-                  },
-                ],
-                config: {
-                  tools: [{ googleSearch: {} }],
-                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                },
-              }),
-              16000
-            );
-
-            const chunks = researchResp.candidates?.[0]?.groundingMetadata?.groundingChunks;
-            webSources = filterTrustedGroundingChunks(chunks);
-
-            const structResp = await withTimeout(
-              ai.models.generateContent({
-                model: "gemini-4-hydrogen",
-                contents: [
-                  {
-                    role: "user",
-                    parts: [
-                      ...inputParts,
-                      {
-                        text: `\n\nVERIFIED OBSERVATIONS & WEB RESEARCH NOTES:\n${researchResp.text || ""}\n\nConvert these verified observations strictly into the JSON response schema without fabricating missing numbers.`,
-                      },
-                    ],
-                  },
-                ],
-                config: {
-                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                  responseMimeType: "application/json",
-                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
-                },
-              }),
-              14000
-            );
-
-            if (structResp.text) {
-              const cleanJson = structResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
-              parsed = JSON.parse(cleanJson);
-            }
-          }
-        } catch (err2: any) {
-          lastErr = err2;
-        }
-      }
-
-      // Attempt 3: Resilient gemini-3.1-flash-lite fallback after exponential backoff
-      if (!parsed && classifyGeminiUpstreamError(lastErr).retryable) {
-        await sleep(1200);
-        try {
-          const fallbackResp = await withTimeout(
+          const resp = await withTimeout(
             ai.models.generateContent({
-              model: "gemini-3.1-flash-lite",
+              model: "gemini-4-hydrogen",
               contents: [{ role: "user", parts: inputParts }],
               config: {
+                tools: [{ googleSearch: {} }],
+                thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
                 responseMimeType: "application/json",
                 responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
               },
             }),
-            14000
+            20000
           );
-          if (fallbackResp.text) {
-            const cleanJson = fallbackResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+          if (resp.text) {
+            const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+            parsed = JSON.parse(cleanJson);
+            const chunks = resp.candidates?.[0]?.groundingMetadata?.groundingChunks;
+            webSources = filterTrustedGroundingChunks(chunks);
+          }
+        } catch (err1: any) {
+          lastErr = err1;
+          const c1 = classifyGeminiUpstreamError(err1);
+          if (c1.errorCode === 'RESOURCE_EXHAUSTED') {
+            searchQuotaHit = true;
+            markSearchGroundingQuotaExhausted();
+          }
+        }
+      }
+
+      // Attempt 2+: Direct structured fallbacks across resilient Gemini Flash models
+      const foodFallbackModels: Array<{ model: string; thinking?: boolean }> = [
+        { model: "gemini-4-hydrogen", thinking: true },
+        { model: "gemini-3.6-flash" },
+        { model: "gemini-3.5-flash" },
+        { model: "gemini-3.1-flash-lite" },
+      ];
+
+      for (const candidate of foodFallbackModels) {
+        if (parsed) break;
+        if (lastErr && !classifyGeminiUpstreamError(lastErr).retryable) break;
+        await sleep(250);
+        try {
+          const resp = await withTimeout(
+            ai.models.generateContent({
+              model: candidate.model,
+              contents: [{ role: "user", parts: inputParts }],
+              config: {
+                ...(candidate.thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+                responseMimeType: "application/json",
+                responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+              },
+            }),
+            16000
+          );
+          if (resp.text) {
+            const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
             parsed = JSON.parse(cleanJson);
           }
-        } catch (err3: any) {
-          lastErr = err3;
+        } catch (mErr: any) {
+          lastErr = mErr;
         }
       }
 
@@ -1761,8 +1702,10 @@ RULES:
       let lastChatErr: any = null;
 
       const chatAttempts = [
-        { model: "gemini-4-hydrogen", useSearch: true },
+        ...(canAttemptSearchGrounding() ? [{ model: "gemini-4-hydrogen", useSearch: true }] : []),
         { model: "gemini-4-hydrogen", useSearch: false },
+        { model: "gemini-3.6-flash", useSearch: false },
+        { model: "gemini-3.5-flash", useSearch: false },
         { model: "gemini-3.1-flash-lite", useSearch: false },
       ];
 
@@ -1788,8 +1731,11 @@ RULES:
           lastChatErr = err;
           const classified = classifyGeminiUpstreamError(err);
           if (!classified.retryable) break;
+          if (useSearch && classified.errorCode === 'RESOURCE_EXHAUSTED') {
+            markSearchGroundingQuotaExhausted();
+          }
           if (idx < chatAttempts.length - 1) {
-            await sleep(classified.errorCode === 'RESOURCE_EXHAUSTED' && useSearch ? 250 : 800 * (idx + 1));
+            await sleep(250);
           }
         }
       }
@@ -1972,7 +1918,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
 
       let rawJsonText = "";
       let lastMilestoneErr: any = null;
-      const milestoneModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const milestoneModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
 
       for (let i = 0; i < milestoneModels.length; i++) {
         const model = milestoneModels[i];
@@ -1999,7 +1945,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
           console.warn(`Milestone model ${model} failed (${classified.errorCode}):`, mErr?.message || mErr);
           if (!classified.retryable) break;
           if (i < milestoneModels.length - 1) {
-            await sleep(800 * (i + 1));
+            await sleep(250);
           }
         }
       }
@@ -2140,20 +2086,28 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         });
       }
 
-      const CANDIDATE_ATTEMPTS = [
-        { model: "gemini-4-hydrogen", useSearch: true, thinkingLevel: ThinkingLevel.LOW, mode: "stream" as const },
+      const CANDIDATE_ATTEMPTS: Array<{
+        model: string;
+        useSearch: boolean;
+        thinkingLevel?: ThinkingLevel;
+        mode: "stream" | "buffered";
+      }> = [
+        ...(canAttemptSearchGrounding()
+          ? [{ model: "gemini-4-hydrogen", useSearch: true, thinkingLevel: ThinkingLevel.LOW, mode: "stream" as const }]
+          : []),
         { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream" as const },
-        { model: "gemini-3.1-flash-lite", useSearch: true, mode: "stream" as const },
+        { model: "gemini-3.6-flash", useSearch: false, mode: "stream" as const },
+        { model: "gemini-3.5-flash", useSearch: false, mode: "stream" as const },
+        { model: "gemini-3.5-flash-lite", useSearch: false, mode: "stream" as const },
         { model: "gemini-3.1-flash-lite", useSearch: false, mode: "stream" as const },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered" as const },
+        { model: "gemini-3.6-flash", useSearch: false, mode: "buffered" as const },
       ];
 
       let streamedAny = false;
       let modelSucceeded = false;
       let accumulatedOutput = "";
       let lastUpstreamErr: any = null;
-      let searchQuotaHit = false;
-      let retryWaitCount = 0;
+      let searchQuotaHit = !canAttemptSearchGrounding();
 
       for (const attempt of CANDIDATE_ATTEMPTS) {
         if (modelSucceeded) break;
@@ -2273,12 +2227,9 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
           }
           if (useSearch && classified.errorCode === 'RESOURCE_EXHAUSTED') {
             searchQuotaHit = true;
-            await sleep(250);
-          } else {
-            retryWaitCount++;
-            const backoffMs = Math.min(2500, 700 * Math.pow(2, retryWaitCount - 1) + Math.floor(Math.random() * 250));
-            await sleep(backoffMs);
+            markSearchGroundingQuotaExhausted();
           }
+          await sleep(250);
         }
       }
 
@@ -2620,6 +2571,24 @@ Each JSON object MUST have these exact keys:
             },
           },
           {
+            model: "gemini-3.6-flash",
+            config: {
+              systemInstruction:
+                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              responseMimeType: "application/json",
+              responseSchema: recipeSchema,
+            },
+          },
+          {
+            model: "gemini-3.5-flash",
+            config: {
+              systemInstruction:
+                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              responseMimeType: "application/json",
+              responseSchema: recipeSchema,
+            },
+          },
+          {
             model: "gemini-3.1-flash-lite",
             config: {
               systemInstruction:
@@ -2803,7 +2772,7 @@ Input JSON:
 ${JSON.stringify(payloadToTranslate)}
 `;
 
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-4-hydrogen", "gemini-3.1-flash-lite"];
       for (const model of candidateModels) {
         try {
           const result = await withTimeout(
@@ -2868,7 +2837,7 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
         });
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+      const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
       let routineText = "";
       for (const model of candidateModels) {
         try {
@@ -2938,7 +2907,7 @@ Always include a subtle reminder that for acute illnesses or high persistent fev
         });
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+      const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
       let replyText = "";
       for (const model of candidateModels) {
         try {
@@ -3013,7 +2982,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         return res.end();
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+      const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
       let streamedAny = false;
 
       for (const modelName of candidateModels) {
