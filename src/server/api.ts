@@ -89,18 +89,34 @@ async function withTimeout<T>(promise: Promise<T>, ms: number = 7000): Promise<T
   });
 }
 
-async function* readStreamWithTimeout<T>(stream: AsyncIterable<T>, chunkTimeoutMs: number = 3500): AsyncGenerator<T> {
+async function* readStreamWithTimeout<T>(
+  stream: AsyncIterable<T>,
+  chunkTimeoutMs: number = 3500,
+  firstChunkTimeoutMs?: number
+): AsyncGenerator<T> {
   const iterator = stream[Symbol.asyncIterator]();
+  let isFirst = true;
   while (true) {
+    const limitMs = isFirst && firstChunkTimeoutMs ? firstChunkTimeoutMs : chunkTimeoutMs;
     let timer: any;
-    const timeoutPromise = new Promise<{ done: true; value: undefined }>((resolve) => {
-      timer = setTimeout(() => resolve({ done: true, value: undefined }), chunkTimeoutMs);
+    const timeoutPromise = new Promise<{ done: true; value: undefined; timedOut: true }>((resolve) => {
+      timer = setTimeout(() => resolve({ done: true, value: undefined, timedOut: true }), limitMs);
     });
-    const nextPromise = iterator.next().finally(() => {
-      if (timer) clearTimeout(timer);
-    });
+    const nextPromise = iterator
+      .next()
+      .then((r) => ({ ...r, timedOut: false as const }))
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+      });
     const result = await Promise.race([nextPromise, timeoutPromise]);
+    if (result.timedOut) {
+      if (isFirst) {
+        throw new Error(`AI stream first chunk timed out after ${limitMs}ms`);
+      }
+      break;
+    }
     if (result.done) break;
+    isFirst = false;
     yield result.value;
   }
 }
@@ -117,12 +133,18 @@ function markSearchGroundingQuotaExhausted(): void {
   searchGroundingCooldownUntil = Date.now() + 60_000;
 }
 
-let gemini4CooldownUntil = 0;
+const modelCooldownMap = new Map<string, number>();
+function canAttemptModel(modelName: string): boolean {
+  return Date.now() >= (modelCooldownMap.get(modelName) || 0);
+}
+function markModelCooldown(modelName: string, cooldownMs: number = 120_000): void {
+  modelCooldownMap.set(modelName, Date.now() + cooldownMs);
+}
 function canAttemptGemini4(): boolean {
-  return Date.now() >= gemini4CooldownUntil;
+  return canAttemptModel("gemini-4-hydrogen");
 }
 function markGemini4Unavailable(): void {
-  gemini4CooldownUntil = Date.now() + 60_000;
+  markModelCooldown("gemini-4-hydrogen", 120_000);
 }
 
 function classifyGeminiUpstreamError(err: any): {
@@ -2096,15 +2118,17 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         useSearch: boolean;
         thinkingLevel?: ThinkingLevel;
         mode: "stream" | "buffered";
+        startTimeoutMs: number;
+        firstChunkTimeoutMs?: number;
+        ignoreCooldown?: boolean;
       }> = [
-        // Fast low-latency Gemini 3 MINIMAL-thinking stream first (~1.5s TTFT)
-        { model: "gemini-3.6-flash", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream" as const },
-        { model: "gemini-3.5-flash", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream" as const },
-        ...(canAttemptGemini4()
-          ? [{ model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream" as const }]
-          : []),
-        { model: "gemini-3.1-flash-lite", useSearch: false, mode: "stream" as const },
-        { model: "gemini-3.6-flash", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered" as const },
+        // Fast low-latency stream first; short 4.5s TTFT gate fails over immediately if model stalls
+        { model: "gemini-3.6-flash", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4500, firstChunkTimeoutMs: 4500 },
+        { model: "gemini-3.1-flash-lite", useSearch: false, mode: "stream", startTimeoutMs: 8000, firstChunkTimeoutMs: 8000 },
+        { model: "gemini-3.5-flash-lite", useSearch: false, mode: "stream", startTimeoutMs: 8000, firstChunkTimeoutMs: 8000 },
+        { model: "gemini-3.5-flash", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 7000, firstChunkTimeoutMs: 7000 },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 7000, firstChunkTimeoutMs: 7000 },
+        { model: "gemini-3.1-flash-lite", useSearch: false, mode: "buffered", startTimeoutMs: 12000, ignoreCooldown: true },
       ];
 
       let streamedAny = false;
@@ -2115,9 +2139,12 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
 
       for (const attempt of CANDIDATE_ATTEMPTS) {
         if (modelSucceeded) break;
-        const { model: modelName, useSearch, thinkingLevel, mode } = attempt;
+        const { model: modelName, useSearch, thinkingLevel, mode, startTimeoutMs, firstChunkTimeoutMs, ignoreCooldown } = attempt;
 
         if (useSearch && searchQuotaHit) {
+          continue;
+        }
+        if (!ignoreCooldown && !canAttemptModel(modelName)) {
           continue;
         }
 
@@ -2142,7 +2169,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
                 contents,
                 config: modelConfig,
               }),
-              18000
+              startTimeoutMs
             );
             const rawText = directResp.text ? sanitizeAIOutput(directResp.text, parentName) : "";
             if (rawText.trim()) {
@@ -2162,11 +2189,10 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
               config: modelConfig,
             });
 
-            // Allow generous initial start window (18s) & chunk wait (12s) so streams complete reliably
-            const responseStream = await withTimeout(streamPromise, 18000);
+            const responseStream = await withTimeout(streamPromise, startTimeoutMs);
             const collectedGroundingChunks: any[] = [];
 
-            for await (const chunk of readStreamWithTimeout(responseStream, 12000)) {
+            for await (const chunk of readStreamWithTimeout(responseStream, 10000, firstChunkTimeoutMs)) {
               const gChunks = (chunk as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
               if (Array.isArray(gChunks) && gChunks.length > 0) {
                 collectedGroundingChunks.push(...gChunks);
@@ -2230,14 +2256,18 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
           if (!classified.retryable) {
             break;
           }
-          if (modelName.startsWith("gemini-4")) {
-            markGemini4Unavailable();
+          if (
+            classified.errorCode === 'UNAVAILABLE' ||
+            classified.errorCode === 'UPSTREAM_TIMEOUT' ||
+            classified.errorCode === 'RESOURCE_EXHAUSTED'
+          ) {
+            markModelCooldown(modelName, 120_000);
           }
           if (useSearch && classified.errorCode === 'RESOURCE_EXHAUSTED') {
             searchQuotaHit = true;
             markSearchGroundingQuotaExhausted();
           }
-          await sleep(80);
+          await sleep(50);
         }
       }
 

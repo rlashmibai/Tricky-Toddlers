@@ -1490,16 +1490,22 @@ export const SearchSection: React.FC = () => {
                             ),
                             hr: () => <hr className="my-7 border-white/15" />,
                             strong: ({ children }) => <strong className="font-bold text-white">{children}</strong>,
-                            a: ({ href, children }) => (
-                              <a
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-cyan-300 hover:text-cyan-200 underline decoration-cyan-400/50 hover:decoration-cyan-300 font-semibold transition-colors"
-                              >
-                                {children}
-                              </a>
-                            ),
+                            a: ({ href, children }) => {
+                              const safeHref = href && /^https?:\/\//i.test(href.trim()) ? href.trim() : undefined;
+                              if (!safeHref) {
+                                return <span className="text-cyan-300 font-semibold">{children}</span>;
+                              }
+                              return (
+                                <a
+                                  href={safeHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-cyan-300 hover:text-cyan-200 underline decoration-cyan-400/50 hover:decoration-cyan-300 font-semibold transition-colors"
+                                >
+                                  {children}
+                                </a>
+                              );
+                            },
                             table: ({ children }) => (
                               <div className="overflow-x-auto my-6 rounded-2xl border border-indigo-500/30 bg-[#090f1f]/95 shadow-xl shadow-black/40">
                                 <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[540px]">{children}</table>
