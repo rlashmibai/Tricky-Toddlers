@@ -150,6 +150,10 @@ function parseAIResponse(
   let relatedQuestions: string[] = [];
   let medicalDisclaimer: string | undefined = undefined;
 
+  if (isStreaming) {
+    text = text.replace(/\n*-{1,3}(?:[RC][A-Z_-]*)?$/, '');
+  }
+
   const isDisclaimerLine = (line: string) => {
     const lower = line.toLowerCase();
     return (
@@ -793,6 +797,21 @@ export const SearchSection: React.FC = () => {
   const searchFormRef = useRef<HTMLDivElement>(null);
   const responseContainerRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const activeAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (typewriterTimerRef.current) {
+        clearInterval(typewriterTimerRef.current);
+        typewriterTimerRef.current = null;
+      }
+      if (activeAbortRef.current) {
+        activeAbortRef.current.abort();
+        activeAbortRef.current = null;
+      }
+    };
+  }, []);
 
   // Dynamic Child Profile or General Mode for AI Assistant
   const isGeneralMode = pageChildId === 'general';
@@ -884,6 +903,15 @@ export const SearchSection: React.FC = () => {
 
   const handleStartNewTopic = () => {
     playSound('pop');
+    if (typewriterTimerRef.current) {
+      clearInterval(typewriterTimerRef.current);
+      typewriterTimerRef.current = null;
+    }
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
+    }
+    setLoading(false);
     setQuery('');
     setFollowUpText('');
     setMessages([]);
@@ -978,20 +1006,51 @@ export const SearchSection: React.FC = () => {
       childAge,
     });
 
-    let accumulatedText = '';
-    let lastUpdate = 0;
-    let updateTimer: any = null;
+    if (typewriterTimerRef.current) {
+      clearInterval(typewriterTimerRef.current);
+      typewriterTimerRef.current = null;
+    }
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
+    }
 
-    const flushTextToState = (text: string) => {
-      setMessages(prev =>
-        prev.map(m => m.id === assistantPlaceholderId ? { ...m, content: text, isError: false } : m)
-      );
+    let accumulatedText = '';
+    let revealedLength = 0;
+    let streamCompleted = false;
+
+    const startTypewriterLoop = () => {
+      if (typewriterTimerRef.current) return;
+      typewriterTimerRef.current = setInterval(() => {
+        if (revealedLength < accumulatedText.length) {
+          const backlog = accumulatedText.length - revealedLength;
+          const step = backlog > 240
+            ? Math.min(backlog, Math.ceil(backlog / 10))
+            : backlog > 80
+            ? 5
+            : backlog > 25
+            ? 3
+            : 2;
+          revealedLength = Math.min(accumulatedText.length, revealedLength + step);
+          const partialText = accumulatedText.slice(0, revealedLength);
+          setMessages(prev =>
+            prev.map(m => m.id === assistantPlaceholderId ? { ...m, content: partialText, isError: false } : m)
+          );
+        } else if (streamCompleted) {
+          if (typewriterTimerRef.current) {
+            clearInterval(typewriterTimerRef.current);
+            typewriterTimerRef.current = null;
+          }
+          setLoading(false);
+        }
+      }, 18);
     };
 
     const abortController = new AbortController();
+    activeAbortRef.current = abortController;
     const timeoutId = setTimeout(() => {
       abortController.abort();
-    }, 45000); // 45-second stream budget for Search-grounded Gemini 4 responses & retries
+    }, 45000);
 
     let parsedServerErrorTitle = 'Connection delay encountered';
     let parsedServerErrorMessage = 'We were unable to complete the response due to a momentary network delay. Tap below to continue smoothly.';
@@ -1059,45 +1118,37 @@ export const SearchSection: React.FC = () => {
           }
 
           accumulatedText += chunk;
-          
-          // Throttled UI update for smooth real-time rendering
-          const now = Date.now();
-          if (now - lastUpdate > 60) {
-            lastUpdate = now;
-            flushTextToState(accumulatedText);
-          } else if (!updateTimer) {
-            updateTimer = setTimeout(() => {
-              flushTextToState(accumulatedText);
-              updateTimer = null;
-            }, 60);
-          }
+          startTypewriterLoop();
         }
       }
 
       clearTimeout(timeoutId);
-      if (updateTimer) clearTimeout(updateTimer);
 
       if (isHtmlErrorPayload || !accumulatedText.trim()) {
         throw new Error("Invalid or empty response payload");
       }
 
-      // Synchronously flush the final text so no chunk is ever dropped
-      flushTextToState(accumulatedText);
+      streamCompleted = true;
+      startTypewriterLoop();
 
       // Save valid record
       saveAISearchRecord(promptText, accumulatedText);
       void trackFeatureAction('AI Assistant', 'AI Question Answered', 'ai');
     } catch (err: any) {
       clearTimeout(timeoutId);
-      if (updateTimer) clearTimeout(updateTimer);
 
       console.warn("AI Assistant streaming interrupted:", err);
 
       // If substantial valid content already streamed before interruption, keep it rather than discarding
       if (accumulatedText.trim().length > 80) {
-        flushTextToState(accumulatedText);
+        streamCompleted = true;
+        startTypewriterLoop();
         saveAISearchRecord(promptText, accumulatedText);
       } else {
+        if (typewriterTimerRef.current) {
+          clearInterval(typewriterTimerRef.current);
+          typewriterTimerRef.current = null;
+        }
         // Render the Smart Retry Card without raw HTML code glitches
         setMessages(prev =>
           prev.map(m =>
@@ -1113,12 +1164,14 @@ export const SearchSection: React.FC = () => {
               : m
           )
         );
+        setLoading(false);
       }
       playSound('pop');
     } finally {
       clearTimeout(timeoutId);
-      if (updateTimer) clearTimeout(updateTimer);
-      setLoading(false);
+      if (activeAbortRef.current === abortController) {
+        activeAbortRef.current = null;
+      }
     }
   };
 
@@ -1268,14 +1321,10 @@ export const SearchSection: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.02 }}
                 onClick={() => handleExecuteQuery(topic.query, [])}
-                className="p-3.5 sm:px-4 sm:py-3.5 rounded-2xl bg-[#0d1526]/95 border border-slate-700/80 hover:border-indigo-400/80 hover:bg-[#141f38] text-left transition-all active:scale-[0.99] cursor-pointer shadow-md group flex items-center justify-between gap-3"
+                className="p-3.5 sm:px-4 sm:py-3.5 rounded-2xl bg-[#0d1526]/95 border border-slate-700/80 hover:border-indigo-400/80 hover:bg-[#141f38] text-left transition-all active:scale-[0.99] cursor-pointer shadow-md group flex items-center gap-3"
               >
                 <span className="text-sm sm:text-[15px] font-semibold text-slate-100 group-hover:text-white leading-snug">
                   {topic.title}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/90 group-hover:bg-indigo-500 text-white text-xs font-bold shrink-0 transition-colors shadow-sm whitespace-nowrap">
-                  <span>Get Answer</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </span>
               </motion.button>
             ))}
@@ -1342,13 +1391,14 @@ export const SearchSection: React.FC = () => {
                       <span className="text-[10px]">{msg.timestamp}</span>
                     </div>
 
-                    {/* Loading State */}
+                    {/* Immediate Typewriter Start State */}
                     {!msg.content && loading && !msg.isError && (
-                      <div className="flex items-center gap-3 text-indigo-300 py-6 animate-pulse">
-                        <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
-                        <span className="text-sm font-bold">
-                          Evaluating developmental guidance for {childName}...
+                      <div className="flex items-center gap-2.5 text-indigo-300 py-4">
+                        <Loader2 className="w-4 h-4 animate-spin text-indigo-400 shrink-0" />
+                        <span className="text-sm font-semibold">
+                          Thinking for {childName}...
                         </span>
+                        <span className="inline-block w-2 h-4 bg-indigo-400 animate-pulse rounded-xs" />
                       </div>
                     )}
 
@@ -1610,7 +1660,7 @@ export const SearchSection: React.FC = () => {
                     )}
 
                     {/* Ambiguity Clarification Options as Clickable Buttons */}
-                    {parsed.clarificationOptions.length > 0 && (
+                    {parsed.clarificationOptions.length > 0 && !loading && (
                       <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
                         <span className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                           <HelpCircle className="w-3.5 h-3.5 text-amber-400" />

@@ -394,7 +394,7 @@ export const CloudTTSButton: React.FC<CloudTTSButtonProps> = ({
       ) : (
         <>
           <Volume2 className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Listen (Cloud TTS)</span>
+          <span>Listen</span>
         </>
       )}
     </button>

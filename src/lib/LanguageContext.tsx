@@ -1555,7 +1555,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const getAIPromptModifier = (): string => {
     if (language === 'en') return '';
     const langInfo = SUPPORTED_LANGUAGES.find(l => l.code === language);
-    return `\n\nIMPORTANT LANGUAGE INSTRUCTION: Please respond entirely in ${langInfo?.name} (${langInfo?.localName}) with natural, warm, contextually accurate phrasing. Do NOT translate the brand name "Tricky Toddlers" literally; always keep "Tricky Toddlers" as "Tricky Toddlers".`;
+    return `\n\nIMPORTANT LANGUAGE INSTRUCTION: Respond entirely in simple, everyday spoken ${langInfo?.name} (${langInfo?.localName}) — use the warm, casual words parents naturally speak at home with family and kids, NOT formal textbook, literary, or stiff news-style phrasing. Keep spoken scripts very short, natural, and real. Always keep "Tricky Toddlers" as "Tricky Toddlers".`;
   };
 
   return (
