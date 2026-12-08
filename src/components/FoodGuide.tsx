@@ -761,14 +761,15 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
     }
   };
 
-  // Sync active stage with child profile if loaded or updated
+  // Sync active stage with active child profile if loaded or updated
   useEffect(() => {
-    const detectedAge = profile?.toddlerAge || profile?.babyAge || profile?.childAge || (typeof window !== 'undefined' ? localStorage.getItem('baby_age') : null);
+    if (isGeneralMode) return;
+    const detectedAge = currentChild?.age || profile?.toddlerAge || profile?.babyAge || profile?.childAge || (typeof window !== 'undefined' ? localStorage.getItem('baby_age') : null);
     if (detectedAge) {
       const stg = getStageFromProfileAge(detectedAge);
       setActiveStage(stg);
     }
-  }, [profile?.toddlerAge, profile?.babyAge, profile?.childAge]);
+  }, [isGeneralMode, currentChild?.age, pageChildId, profile?.toddlerAge, profile?.babyAge, profile?.childAge]);
 
   useEffect(() => {
     if (childStageId === '0_6_months') setCustomAgeYears('0.5');

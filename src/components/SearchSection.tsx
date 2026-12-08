@@ -10,7 +10,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name } from '../lib/AuthContext';
+import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name, parseLocalBirthDate } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { playSound } from '../lib/sounds';
 import { ChildProfileSelector } from './ChildProfileSelector';
@@ -30,6 +30,8 @@ interface ChatMessage {
   content: string;
   timestamp: string;
   isError?: boolean;
+  errorTitle?: string;
+  errorMessage?: string;
   failedQuery?: string;
 }
 
@@ -379,8 +381,8 @@ export const getChildAgeInMonths = (
 
   // Parse birthDateStr if provided
   if (birthDateStr) {
-    const dob = new Date(birthDateStr);
-    if (!isNaN(dob.getTime())) {
+    const dob = parseLocalBirthDate(birthDateStr);
+    if (dob && !isNaN(dob.getTime())) {
       const now = new Date();
       let diff = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
       if (now.getDate() < dob.getDate()) diff--;
@@ -989,7 +991,10 @@ export const SearchSection: React.FC = () => {
     const abortController = new AbortController();
     const timeoutId = setTimeout(() => {
       abortController.abort();
-    }, 30000); // 30-second stream budget for Search-grounded Gemini 4 responses
+    }, 45000); // 45-second stream budget for Search-grounded Gemini 4 responses & retries
+
+    let parsedServerErrorTitle = 'Connection delay encountered';
+    let parsedServerErrorMessage = 'We were unable to complete the response due to a momentary network delay. Tap below to continue smoothly.';
 
     try {
       const response = await fetch('/api/ai-assistant', {
@@ -1012,6 +1017,22 @@ export const SearchSection: React.FC = () => {
       });
 
       if (!response.ok || !response.body) {
+        try {
+          const contentType = response.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const errBody = await response.json();
+            if (errBody?.error) parsedServerErrorMessage = String(errBody.error);
+            if (errBody?.errorCode === 'RESOURCE_EXHAUSTED' || response.status === 429) {
+              parsedServerErrorTitle = 'AI Quota Limit Reached';
+            } else if (errBody?.errorCode === 'UNAVAILABLE') {
+              parsedServerErrorTitle = 'AI Service Temporarily Busy';
+            } else if (errBody?.errorCode === 'API_KEY_INVALID' || response.status === 403) {
+              parsedServerErrorTitle = 'API Key Verification Needed';
+            }
+          }
+        } catch {
+          // keep default message if non-JSON error body
+        }
         throw new Error(`AI service responded with HTTP ${response.status}`);
       }
 
@@ -1072,19 +1093,27 @@ export const SearchSection: React.FC = () => {
 
       console.warn("AI Assistant streaming interrupted:", err);
 
-      // Render the Smart Retry Card without raw HTML code glitches
-      setMessages(prev =>
-        prev.map(m =>
-          m.id === assistantPlaceholderId
-            ? {
-                ...m,
-                content: '',
-                isError: true,
-                failedQuery: promptText,
-              }
-            : m
-        )
-      );
+      // If substantial valid content already streamed before interruption, keep it rather than discarding
+      if (accumulatedText.trim().length > 80) {
+        flushTextToState(accumulatedText);
+        saveAISearchRecord(promptText, accumulatedText);
+      } else {
+        // Render the Smart Retry Card without raw HTML code glitches
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === assistantPlaceholderId
+              ? {
+                  ...m,
+                  content: '',
+                  isError: true,
+                  errorTitle: parsedServerErrorTitle,
+                  errorMessage: parsedServerErrorMessage,
+                  failedQuery: promptText,
+                }
+              : m
+          )
+        );
+      }
       playSound('pop');
     } finally {
       clearTimeout(timeoutId);
@@ -1329,10 +1358,10 @@ export const SearchSection: React.FC = () => {
                       <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-slate-200 space-y-3">
                         <div className="flex items-center gap-2.5 text-rose-300 font-bold text-sm">
                           <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                          <span>Connection delay encountered</span>
+                          <span>{msg.errorTitle || 'Connection delay encountered'}</span>
                         </div>
                         <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          We were unable to complete the response due to a momentary network delay. Tap below to continue smoothly.
+                          {msg.errorMessage || 'We were unable to complete the response due to a momentary network delay. Tap below to continue smoothly.'}
                         </p>
                         <button
                           onClick={() => handleRetry(msg.failedQuery)}

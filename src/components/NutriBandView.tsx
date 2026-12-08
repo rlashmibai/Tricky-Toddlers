@@ -48,14 +48,14 @@ import nutribandDiaperClipImg from '../assets/images/baby_diaper_clip_1789457013
 import nutribandThreeStrapsImg from '../assets/images/three_cotton_straps_real.jpg';
 import nutribandSiliconeWatchImg from '../assets/images/nutriband_silicone_smartwatch.svg';
 import { NutriBandIntegratedEcosystem } from './NutriBandIntegratedEcosystem';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { PremiumFeatureLock } from './PremiumFeatureLock';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 
 const formatChildAge = (birthDateStr?: string | null, fallbackAge?: string | null): string => {
   if (birthDateStr) {
-    const birth = new Date(birthDateStr);
-    if (!isNaN(birth.getTime())) {
+    const birth = parseLocalBirthDate(birthDateStr);
+    if (birth && !isNaN(birth.getTime())) {
       const now = new Date();
       let totalMonths = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
       if (now.getDate() < birth.getDate()) {
@@ -100,9 +100,13 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
 
   // Re-read if settings are updated in other views or localStorage
   useEffect(() => {
-    const handleStorage = () => setTick(t => t + 1);
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    const handleUpdate = () => setTick(t => t + 1);
+    window.addEventListener('storage', handleUpdate);
+    window.addEventListener('activeChildChanged', handleUpdate);
+    return () => {
+      window.removeEventListener('storage', handleUpdate);
+      window.removeEventListener('activeChildChanged', handleUpdate);
+    };
   }, []);
 
   const childName = (

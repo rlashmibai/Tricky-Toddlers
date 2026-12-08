@@ -19,10 +19,38 @@ export interface ChildProfile {
   dietaryNotes?: string;
 }
 
+export const parseLocalBirthDate = (dobString?: string | null): Date | null => {
+  if (!dobString || typeof dobString !== 'string') return null;
+  const trimmed = dobString.trim();
+  const ymd = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (ymd) {
+    const year = parseInt(ymd[1], 10);
+    const month = parseInt(ymd[2], 10) - 1;
+    const day = parseInt(ymd[3], 10);
+    const d = new Date(year, month, day);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const parsed = new Date(trimmed);
+  return isNaN(parsed.getTime()) ? null : parsed;
+};
+
+export const getRelativeGuestDOB = (monthsAgo: number): string => {
+  const now = new Date();
+  const safeDay = Math.min(now.getDate(), 28);
+  const target = new Date(now.getFullYear(), now.getMonth() - monthsAgo, safeDay);
+  const y = target.getFullYear();
+  const m = String(target.getMonth() + 1).padStart(2, '0');
+  const d = String(target.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const GUEST_CHILD1_DOB = getRelativeGuestDOB(30); // Always 2 Years 6 Months
+export const GUEST_CHILD2_DOB = getRelativeGuestDOB(3);  // Always 3 Months
+
 export const formatChildAge = (dobString?: string | null, fallback?: string): string => {
   if (!dobString) return fallback || '14 Months';
-  const dob = new Date(dobString);
-  if (isNaN(dob.getTime())) return fallback || '14 Months';
+  const dob = parseLocalBirthDate(dobString);
+  if (!dob) return fallback || '14 Months';
   const now = new Date();
   let totalMonths = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
   if (now.getDate() < dob.getDate()) {
@@ -200,7 +228,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('child_1_name', normalizeGuestChild1Name(localStorage.getItem('child_1_name')));
       localStorage.setItem('child_2_name', normalizeGuestChild2Name(localStorage.getItem('child_2_name')));
     }
-    const babyAge = (typeof window !== 'undefined' && localStorage.getItem('baby_age')) || (savedActiveIndex === 2 ? '3 Months' : '2 Years 6 Months');
+    const initialGuestDob = savedActiveIndex === 2 ? GUEST_CHILD2_DOB : GUEST_CHILD1_DOB;
+    const babyAge = formatChildAge(initialGuestDob, savedActiveIndex === 2 ? '3 Months' : '2 Years 6 Months');
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('child_1_dob', GUEST_CHILD1_DOB);
+      localStorage.setItem('child_2_dob', GUEST_CHILD2_DOB);
+      localStorage.setItem('baby_birthdate', initialGuestDob);
+      localStorage.setItem('baby_birth_date', initialGuestDob);
+      localStorage.setItem('baby_age', babyAge);
+      localStorage.setItem('toddler_age', babyAge);
+    }
     return {
       username: parentName,
       name: parentName,
@@ -209,8 +246,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       babyName,
       childName: babyName,
       toddlerName: babyName,
+      babyBirthDate: initialGuestDob,
       babyAge,
       childAge: babyAge,
+      toddlerAge: babyAge,
       activeChildIndex: savedActiveIndex,
       language: (typeof window !== 'undefined' && localStorage.getItem('user_language')) || 'en',
     };
@@ -256,12 +295,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data.username === 'Parent'
         );
 
-        // Enforce locked Guest Demo profile names & email (Lashmi, lashmi****@gmail.com, Ashwath, Ananya)
+        // Enforce locked Guest Demo profile names, email & consistent ages (Lashmi, lashmi****@gmail.com, Ashwath 2y6m, Ananya 3m)
         if (isDemo && !data.needsProfileSetup) {
           const normParent = 'Lashmi';
           const normEmail = GUEST_DISPLAY_EMAIL;
           const normC1 = 'Ashwath';
           const normC2 = 'Ananya';
+          const activeIdx = data.activeChildIndex === 2 ? 2 : 1;
+          const activeName = activeIdx === 2 ? normC2 : normC1;
+          const activeDob = activeIdx === 2 ? GUEST_CHILD2_DOB : GUEST_CHILD1_DOB;
+          const activeAge = formatChildAge(activeDob, activeIdx === 2 ? '3 Months' : '2 Years 6 Months');
           const hadStaleDemoFields =
             data.username !== normParent ||
             data.parentName !== normParent ||
@@ -269,6 +312,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             data.email !== normEmail ||
             data.child1?.name !== normC1 ||
             data.child2?.name !== normC2 ||
+            data.child1?.birthDate !== GUEST_CHILD1_DOB ||
+            data.child2?.birthDate !== GUEST_CHILD2_DOB ||
+            data.babyBirthDate !== activeDob ||
+            data.babyAge !== activeAge ||
             data.child2NotApplicable === true;
 
           data.parentName = normParent;
@@ -282,7 +329,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data.child1 = {
             ...(data.child1 || {}),
             name: normC1,
-            birthDate: '2024-04-12',
+            birthDate: GUEST_CHILD1_DOB,
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
@@ -290,15 +337,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data.child2 = {
             ...(data.child2 || {}),
             name: normC2,
-            birthDate: '2026-01-15',
+            birthDate: GUEST_CHILD2_DOB,
             gender: 'Girl',
             bloodGroup: 'B+',
             dietaryNotes: 'Mild lactose sensitivity, puree weaning stage',
           };
-          const activeName = data.activeChildIndex === 2 ? normC2 : normC1;
           data.babyName = activeName;
           data.childName = activeName;
           data.toddlerName = activeName;
+          data.babyBirthDate = activeDob;
+          data.babyAge = activeAge;
+          data.childAge = activeAge;
+          data.toddlerAge = activeAge;
           if (typeof data.aiInstructions === 'string') {
             data.aiInstructions = data.aiInstructions.replace(/\bChild 1\b/g, 'Ashwath').replace(/\bChild 2\b/g, 'Ananya');
           }
@@ -312,6 +362,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               contactEmail: normEmail,
               email: normEmail,
               child2NotApplicable: false,
+              babyName: activeName,
+              childName: activeName,
+              toddlerName: activeName,
+              babyBirthDate: activeDob,
+              babyAge: activeAge,
+              childAge: activeAge,
+              toddlerAge: activeAge,
               child1: data.child1,
               child2: data.child2,
             }, { merge: true }).catch(() => {});
@@ -320,12 +377,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             localStorage.setItem('parent_name', normParent);
             localStorage.setItem('child_1_name', normC1);
             localStorage.setItem('child_2_name', normC2);
-            localStorage.setItem('child_1_dob', '2024-04-12');
-            localStorage.setItem('child_2_dob', '2026-01-15');
+            localStorage.setItem('child_1_dob', GUEST_CHILD1_DOB);
+            localStorage.setItem('child_2_dob', GUEST_CHILD2_DOB);
             localStorage.setItem('child_2_not_applicable', 'false');
             localStorage.setItem('baby_name', activeName);
             localStorage.setItem('child_name', activeName);
             localStorage.setItem('toddler_name', activeName);
+            localStorage.setItem('baby_birthdate', activeDob);
+            localStorage.setItem('baby_birth_date', activeDob);
+            localStorage.setItem('baby_age', activeAge);
+            localStorage.setItem('toddler_age', activeAge);
             localStorage.setItem('user_contact_email', normEmail);
             localStorage.setItem('cached_user_email', normEmail);
           }
@@ -392,18 +453,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email: GUEST_DISPLAY_EMAIL,
           babyName: 'Ashwath',
           childName: 'Ashwath',
-          babyBirthDate: '2024-04-12',
+          babyBirthDate: GUEST_CHILD1_DOB,
+          babyAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
+          childAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
+          toddlerAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
           child2NotApplicable: false,
           child1: {
             name: 'Ashwath',
-            birthDate: '2024-04-12',
+            birthDate: GUEST_CHILD1_DOB,
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           },
           child2: {
             name: 'Ananya',
-            birthDate: '2026-01-15',
+            birthDate: GUEST_CHILD2_DOB,
             gender: 'Girl',
             bloodGroup: 'B+',
             dietaryNotes: 'Mild lactose sensitivity, puree weaning stage',
@@ -442,18 +506,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email: GUEST_DISPLAY_EMAIL,
           babyName: 'Ashwath',
           childName: 'Ashwath',
-          babyBirthDate: '2024-04-12',
+          babyBirthDate: GUEST_CHILD1_DOB,
+          babyAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
+          childAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
+          toddlerAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
           child2NotApplicable: false,
           child1: {
             name: 'Ashwath',
-            birthDate: '2024-04-12',
+            birthDate: GUEST_CHILD1_DOB,
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           },
           child2: {
             name: 'Ananya',
-            birthDate: '2026-01-15',
+            birthDate: GUEST_CHILD2_DOB,
             gender: 'Girl',
             bloodGroup: 'B+',
             dietaryNotes: 'Mild lactose sensitivity, puree weaning stage',
@@ -487,9 +554,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('child_name', 'Ashwath');
       localStorage.setItem('toddler_name', 'Ashwath');
       localStorage.setItem('child_1_name', 'Ashwath');
-      localStorage.setItem('child_1_dob', '2024-04-12');
+      localStorage.setItem('child_1_dob', GUEST_CHILD1_DOB);
       localStorage.setItem('child_2_name', 'Ananya');
-      localStorage.setItem('child_2_dob', '2026-01-15');
+      localStorage.setItem('child_2_dob', GUEST_CHILD2_DOB);
+      localStorage.setItem('baby_birthdate', GUEST_CHILD1_DOB);
+      localStorage.setItem('baby_birth_date', GUEST_CHILD1_DOB);
+      localStorage.setItem('baby_age', formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'));
+      localStorage.setItem('toddler_age', formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'));
       localStorage.setItem('child_2_not_applicable', 'false');
       localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
       localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
@@ -531,6 +602,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (loggedInUser) {
         setUser(loggedInUser);
+        const c1Age = formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months');
         const guestData = {
           username: 'Lashmi',
           name: 'Lashmi',
@@ -541,19 +613,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email: GUEST_DISPLAY_EMAIL,
           babyName: 'Ashwath',
           childName: 'Ashwath',
-          babyBirthDate: '2024-04-12',
+          babyBirthDate: GUEST_CHILD1_DOB,
+          babyAge: c1Age,
+          childAge: c1Age,
+          toddlerAge: c1Age,
           activeChildIndex: 1,
           child2NotApplicable: false,
           child1: {
             name: 'Ashwath',
-            birthDate: '2024-04-12',
+            birthDate: GUEST_CHILD1_DOB,
             gender: 'Boy',
             bloodGroup: 'O+',
             dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
           },
           child2: {
             name: 'Ananya',
-            birthDate: '2026-01-15',
+            birthDate: GUEST_CHILD2_DOB,
             gender: 'Girl',
             bloodGroup: 'B+',
             dietaryNotes: 'Mild lactose sensitivity, puree weaning stage',
@@ -577,9 +652,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.setItem('child_name', 'Ashwath');
           localStorage.setItem('toddler_name', 'Ashwath');
           localStorage.setItem('child_1_name', 'Ashwath');
-          localStorage.setItem('child_1_dob', '2024-04-12');
+          localStorage.setItem('child_1_dob', GUEST_CHILD1_DOB);
           localStorage.setItem('child_2_name', 'Ananya');
-          localStorage.setItem('child_2_dob', '2026-01-15');
+          localStorage.setItem('child_2_dob', GUEST_CHILD2_DOB);
+          localStorage.setItem('baby_birthdate', GUEST_CHILD1_DOB);
+          localStorage.setItem('baby_birth_date', GUEST_CHILD1_DOB);
+          localStorage.setItem('baby_age', c1Age);
+          localStorage.setItem('toddler_age', c1Age);
           localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
           localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
         }
@@ -622,19 +701,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: GUEST_DISPLAY_EMAIL,
         babyName: 'Ashwath',
         childName: 'Ashwath',
-        babyBirthDate: '2024-04-12',
+        babyBirthDate: GUEST_CHILD1_DOB,
+        babyAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
+        childAge: formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months'),
         activeChildIndex: 1,
         child2NotApplicable: false,
         child1: {
           name: 'Ashwath',
-          birthDate: '2024-04-12',
+          birthDate: GUEST_CHILD1_DOB,
           gender: 'Boy',
           bloodGroup: 'O+',
           dietaryNotes: 'Vegetarian, low salt, zero refined sugar',
         },
         child2: {
           name: 'Ananya',
-          birthDate: '2026-01-15',
+          birthDate: GUEST_CHILD2_DOB,
           gender: 'Girl',
           bloodGroup: 'B+',
           dietaryNotes: 'Mild lactose sensitivity, puree weaning stage',
@@ -658,15 +739,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const isAccountMode = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') === 'account';
     if (!isAccountMode) {
-      // Cache locked demo family names and email for guest browsing
+      // Cache locked demo family names, email & consistent DOBs/ages for guest browsing
       localStorage.setItem('parent_name', 'Lashmi');
       const savedIdx = localStorage.getItem('active_child_index') === '2' ? 2 : 1;
       const normBaby = savedIdx === 2 ? 'Ananya' : 'Ashwath';
+      const normDob = savedIdx === 2 ? GUEST_CHILD2_DOB : GUEST_CHILD1_DOB;
+      const normAge = formatChildAge(normDob, savedIdx === 2 ? '3 Months' : '2 Years 6 Months');
       localStorage.setItem('baby_name', normBaby);
       localStorage.setItem('child_name', normBaby);
       localStorage.setItem('toddler_name', normBaby);
       localStorage.setItem('child_1_name', 'Ashwath');
+      localStorage.setItem('child_1_dob', GUEST_CHILD1_DOB);
       localStorage.setItem('child_2_name', 'Ananya');
+      localStorage.setItem('child_2_dob', GUEST_CHILD2_DOB);
+      localStorage.setItem('baby_birthdate', normDob);
+      localStorage.setItem('baby_birth_date', normDob);
+      localStorage.setItem('baby_age', normAge);
+      localStorage.setItem('toddler_age', normAge);
       localStorage.setItem('child_2_not_applicable', 'false');
       localStorage.setItem('user_contact_email', GUEST_DISPLAY_EMAIL);
       localStorage.setItem('cached_user_email', GUEST_DISPLAY_EMAIL);
@@ -731,7 +820,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     : 'Ashwath';
   const child1DOB = isAccountUser
     ? (profile?.child1?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' ? localStorage.getItem('child_1_dob') : null) || '')
-    : '2024-04-12';
+    : GUEST_CHILD1_DOB;
   const child1Gender = isAccountUser
     ? (profile?.child1?.gender || profile?.childGender || (typeof window !== 'undefined' ? localStorage.getItem('child_1_gender') : null) || 'Boy')
     : 'Boy';
@@ -748,7 +837,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     : 'Ananya';
   const child2DOB = isAccountUser
     ? (profile?.child2?.birthDate || (typeof window !== 'undefined' ? localStorage.getItem('child_2_dob') : null) || '')
-    : '2026-01-15';
+    : GUEST_CHILD2_DOB;
   const child2Gender = isAccountUser
     ? (profile?.child2?.gender || (typeof window !== 'undefined' ? localStorage.getItem('child_2_gender') : null) || 'Girl')
     : 'Girl';
@@ -757,7 +846,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     : 'B+';
   const child2Age = isAccountUser
     ? (child2DOB ? formatChildAge(child2DOB, '6 Months') : '6 Months')
-    : '3 Months';
+    : formatChildAge(child2DOB, '3 Months');
 
   const hasSecondChildInProfile = isAccountUser
     ? (!child2NotApplicable && Boolean(rawChild2NameAccount.trim()))

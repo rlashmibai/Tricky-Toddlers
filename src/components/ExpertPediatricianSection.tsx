@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
-import { useAuth, GUEST_DISPLAY_EMAIL } from '../lib/AuthContext';
+import { useAuth, GUEST_DISPLAY_EMAIL, parseLocalBirthDate } from '../lib/AuthContext';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { playSound } from '../lib/sounds';
 import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
@@ -1723,7 +1723,34 @@ export const ExpertPediatricianSection: React.FC = () => {
     }
   }, [activeChild?.name, activeChildIndex, profile?.babyName, profile?.childName, isAccountUser]);
 
-  const [childAge, setChildAge] = useState(12);
+  const computeMonthsFromChild = () => {
+    const dobStr = activeChild?.birthDate || profile?.babyBirthDate || profile?.birthDate;
+    if (dobStr) {
+      const dob = parseLocalBirthDate(dobStr);
+      if (dob && !isNaN(dob.getTime())) {
+        const now = new Date();
+        let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+        if (now.getDate() < dob.getDate()) months--;
+        if (months >= 0) return Math.min(216, months);
+      }
+    }
+    const ageStr = activeChild?.age || profile?.babyAge || profile?.toddlerAge;
+    if (ageStr) {
+      const yrM = ageStr.match(/(\d+)\s*(?:yr|year|y)/i);
+      const moM = ageStr.match(/(\d+)\s*(?:mo|month|m)/i);
+      if (yrM || moM) {
+        return Math.min(216, (yrM ? parseInt(yrM[1], 10) * 12 : 0) + (moM ? parseInt(moM[1], 10) : 0));
+      }
+    }
+    return activeChildIndex === 2 ? 3 : 30;
+  };
+
+  const [childAge, setChildAge] = useState<number>(() => computeMonthsFromChild());
+
+  useEffect(() => {
+    setChildAge(computeMonthsFromChild());
+  }, [activeChild?.birthDate, activeChild?.age, activeChildIndex, profile?.babyBirthDate, profile?.babyAge]);
+
   const [childGender, setChildGender] = useState<"Boy" | "Girl">("Boy");
   const [childWeight, setChildWeight] = useState(9.6);
   const [childHeight, setChildHeight] = useState(75.5);
@@ -4258,7 +4285,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                         onChange={(e) => { setChildAge(Number(e.target.value)); playSound('click'); }}
                         className="w-full bg-[#141f38] border border-white/15 rounded-2xl px-4 py-3.5 text-base text-white focus:outline-none focus:border-amber-400 appearance-none font-bold cursor-pointer"
                       >
-                        {[0, 3, 6, 9, 12, 15, 18, 24, 30, 36].map(m => (
+                        {Array.from(new Set([0, 3, 6, 9, 12, 15, 18, 24, 30, 36, childAge])).sort((a, b) => a - b).map(m => (
                           <option key={m} value={m} className="bg-neutral-900 text-white font-bold text-base">{m} Months</option>
                         ))}
                       </select>

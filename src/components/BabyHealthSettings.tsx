@@ -26,7 +26,7 @@ import {
   Bot,
   Lock
 } from 'lucide-react';
-import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name } from '../lib/AuthContext';
+import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name, formatChildAge, GUEST_CHILD1_DOB, GUEST_CHILD2_DOB } from '../lib/AuthContext';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playSound } from '../lib/sounds';
@@ -129,7 +129,7 @@ export interface ChildDietaryConfig {
 
 export const CHILD_1_DEMO: ChildDietaryConfig = {
   babyName: 'Ashwath',
-  babyBirthDate: '2024-04-12',
+  babyBirthDate: GUEST_CHILD1_DOB,
   dietType: 'Vegetarian',
   religiousCultural: ['No specific restrictions'],
   otherReligiousPreference: '',
@@ -144,7 +144,7 @@ export const CHILD_1_DEMO: ChildDietaryConfig = {
 
 export const CHILD_2_DEMO: ChildDietaryConfig = {
   babyName: 'Ananya',
-  babyBirthDate: '2026-01-15',
+  babyBirthDate: GUEST_CHILD2_DOB,
   dietType: 'Vegetarian + Eggs',
   religiousCultural: ['Sattvic'],
   otherReligiousPreference: '',
@@ -190,7 +190,7 @@ export const BabyHealthSettings: React.FC = () => {
     if (isAccountUser) {
       return activeChild?.birthDate || profile?.babyBirthDate || localStorage.getItem('baby_birthdate') || '';
     }
-    return (activeChildIndex || 1) === 2 ? '2026-01-15' : '2024-04-12';
+    return (activeChildIndex || 1) === 2 ? GUEST_CHILD2_DOB : GUEST_CHILD1_DOB;
   });
 
   const [aiInstructions, setAiInstructions] = useState(() => {
@@ -207,23 +207,10 @@ export const BabyHealthSettings: React.FC = () => {
     return rawPrompt.replace(/\bChild 1\b/g, 'Ashwath').replace(/\bChild 2\b/g, 'Ananya');
   });
 
-  // Calculate baby age automatically from mandatory DOB
+  // Calculate baby age automatically from mandatory DOB (shared single source of truth)
   const calculateAgeFromDob = (dob: string) => {
     if (!dob) return '';
-    const birth = new Date(dob);
-    if (isNaN(birth.getTime())) return '';
-    const now = new Date();
-    let totalMonths = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
-    if (now.getDate() < birth.getDate()) {
-      totalMonths--;
-    }
-    if (totalMonths < 0) return 'Just born (0 Months)';
-    if (totalMonths < 1) return 'Newborn (< 1 Month)';
-    if (totalMonths < 12) return `${totalMonths} Month${totalMonths > 1 ? 's' : ''}`;
-    const years = Math.floor(totalMonths / 12);
-    const remMonths = totalMonths % 12;
-    if (remMonths === 0) return `${years} Year${years > 1 ? 's' : ''}`;
-    return `${years} Year${years > 1 ? 's' : ''} ${remMonths} Month${remMonths > 1 ? 's' : ''}`;
+    return formatChildAge(dob, '');
   };
 
   const calculatedAge = calculateAgeFromDob(babyBirthDate);
@@ -606,8 +593,12 @@ export const BabyHealthSettings: React.FC = () => {
       localStorage.setItem('child_name', babyName.trim());
       localStorage.setItem('toddler_name', babyName.trim());
       localStorage.setItem('baby_age', calculatedAgeString);
+      localStorage.setItem('child_age', calculatedAgeString);
       localStorage.setItem('toddler_age', calculatedAgeString);
       localStorage.setItem('baby_birthdate', babyBirthDate);
+      localStorage.setItem('baby_birth_date', babyBirthDate);
+      localStorage.setItem(`child_${selectedChildId}_name`, babyName.trim());
+      localStorage.setItem(`child_${selectedChildId}_dob`, babyBirthDate);
       localStorage.setItem('baby_ai_instructions', aiInstructions.trim());
 
       // Save active child config into dedicated child slot
@@ -658,14 +649,23 @@ export const BabyHealthSettings: React.FC = () => {
       if (user && db) {
         try {
           const userRef = doc(db, 'users', user.uid);
-          const updatePayload = {
+          const childSlotKey = selectedChildId === 2 ? 'child2' : 'child1';
+          const existingSlot = (selectedChildId === 2 ? profile?.child2 : profile?.child1) || {};
+          const updatePayload: Record<string, any> = {
             parentName: parentName.trim(),
             babyName: babyName.trim(),
             childName: babyName.trim(),
             toddlerName: babyName.trim(),
             babyAge: calculatedAgeString,
+            childAge: calculatedAgeString,
             toddlerAge: calculatedAgeString,
             babyBirthDate: babyBirthDate,
+            activeChildIndex: selectedChildId,
+            [childSlotKey]: {
+              ...existingSlot,
+              name: babyName.trim(),
+              birthDate: babyBirthDate,
+            },
             aiInstructions: aiInstructions.trim(),
             dietType,
             religiousCultural,
@@ -686,10 +686,15 @@ export const BabyHealthSettings: React.FC = () => {
           };
 
           await updateDoc(userRef, updatePayload);
+          window.dispatchEvent(new CustomEvent('activeChildChanged', { detail: { index: selectedChildId } }));
+          window.dispatchEvent(new Event('storage'));
           await refreshProfile();
         } catch (dbErr: any) {
           console.warn("Firestore update notice:", dbErr);
         }
+      } else {
+        window.dispatchEvent(new CustomEvent('activeChildChanged', { detail: { index: selectedChildId } }));
+        window.dispatchEvent(new Event('storage'));
       }
 
       playSound('glass');

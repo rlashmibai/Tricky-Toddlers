@@ -1,5 +1,6 @@
 import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, handleFirestoreError } from './firebase';
+import { formatChildAge, GUEST_CHILD1_DOB, GUEST_CHILD2_DOB } from './AuthContext';
 
 export const TRACKED_FEATURES = [
   'AI Assistant',
@@ -375,7 +376,9 @@ export async function trackSiteAnalyticsEvent(input: SiteAnalyticsEventInput): P
       input.accountType === 'URL Visit'
         ? 'URL Visit'
         : input.accountType === 'Guest Account'
-        ? (activeIdx === 2 ? 'Ananya (3 Months)' : 'Ashwath (2 Years 6 Months)')
+        ? (activeIdx === 2
+            ? `Ananya (${formatChildAge(GUEST_CHILD2_DOB, '3 Months')})`
+            : `Ashwath (${formatChildAge(GUEST_CHILD1_DOB, '2 Years 6 Months')})`)
         : (localStorage.getItem('baby_name') || 'Child 1');
 
     const defaultPersona =

@@ -5,7 +5,7 @@ import {
   Trophy, Smile, HelpCircle, Shield, AlertCircle, Award, Compass, Heart,
   Info, Loader2, ChevronRight
 } from 'lucide-react';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { db } from '../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -19,8 +19,8 @@ import { trackFeatureAction } from '../lib/analyticsTracker';
 const getAgeBracketForChild = (child?: { age?: string; birthDate?: string }): string => {
   if (!child) return '0_6m';
   if (child.birthDate) {
-    const dob = new Date(child.birthDate);
-    if (!isNaN(dob.getTime())) {
+    const dob = parseLocalBirthDate(child.birthDate);
+    if (dob && !isNaN(dob.getTime())) {
       const now = new Date();
       let totalMonths = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
       if (now.getDate() < dob.getDate()) totalMonths--;

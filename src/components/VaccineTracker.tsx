@@ -27,7 +27,7 @@ import {
   ArrowRight,
   Bell
 } from 'lucide-react';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playSound } from '../lib/sounds';
@@ -829,7 +829,8 @@ export const VaccineTracker: React.FC = () => {
     
     // Calculate reference birth date
     const dobStr = currentChild?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' ? localStorage.getItem('baby_dob') : null);
-    const baseDate = dobStr && !isNaN(new Date(dobStr).getTime()) ? new Date(dobStr) : new Date();
+    const parsedDob = dobStr ? parseLocalBirthDate(dobStr) : null;
+    const baseDate = parsedDob && !isNaN(parsedDob.getTime()) ? parsedDob : new Date();
 
     // Filter upcoming or scheduled vaccines
     const targetVaccines = vaccines.filter(v => v.status !== 'Completed');

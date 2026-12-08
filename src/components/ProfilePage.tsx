@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name, GUEST_DISPLAY_EMAIL, isLegacyGuestEmail } from '../lib/AuthContext';
+import { useAuth, normalizeGuestParentName, normalizeGuestChild1Name, normalizeGuestChild2Name, GUEST_DISPLAY_EMAIL, isLegacyGuestEmail, formatChildAge, GUEST_CHILD1_DOB, GUEST_CHILD2_DOB } from '../lib/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../lib/LanguageContext';
 import { db, auth, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -212,7 +212,7 @@ export const ProfilePage: React.FC = () => {
     if (isAccountUser) {
       return profile?.child1?.birthDate || profile?.babyBirthDate || localStorage.getItem('child_1_dob') || localStorage.getItem('baby_birth_date') || '';
     }
-    return '2024-04-12';
+    return GUEST_CHILD1_DOB;
   });
   const [child1Gender, setChild1Gender] = useState<string>(() => {
     if (!isAccountUser) return 'Boy';
@@ -240,7 +240,7 @@ export const ProfilePage: React.FC = () => {
     if (isAccountUser) {
       return profile?.child2?.birthDate || localStorage.getItem('child_2_dob') || '';
     }
-    return '2026-01-15';
+    return GUEST_CHILD2_DOB;
   });
   const [child2Gender, setChild2Gender] = useState<string>(() => {
     if (!isAccountUser) return 'Girl';
@@ -264,24 +264,10 @@ export const ProfilePage: React.FC = () => {
     return (saved === '2' || profile?.activeChildIndex === 2) ? 2 : 1;
   });
 
-  // Auto-calculated age helper
+  // Auto-calculated age helper (uses shared single-source-of-truth local date parser)
   const calculateAge = (dobString: string): string => {
     if (!dobString) return '';
-    const dob = new Date(dobString);
-    if (isNaN(dob.getTime())) return '';
-    const now = new Date();
-    let years = now.getFullYear() - dob.getFullYear();
-    let months = now.getMonth() - dob.getMonth();
-    if (months < 0) {
-      years--;
-      months += 12;
-    }
-    if (years === 0 && months === 0) {
-      const days = Math.floor((now.getTime() - dob.getTime()) / (1000 * 60 * 60 * 24));
-      return `${Math.max(1, days)} days`;
-    }
-    if (years === 0) return `${months} month${months > 1 ? 's' : ''}`;
-    return `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`;
+    return formatChildAge(dobString, '');
   };
 
   // Data Protection & Parent Data Ownership State
@@ -586,12 +572,12 @@ export const ProfilePage: React.FC = () => {
       setLastName('');
       setContactEmail(GUEST_DISPLAY_EMAIL);
       setChild1Name('Ashwath');
-      setChild1DOB('2024-04-12');
+      setChild1DOB(GUEST_CHILD1_DOB);
       setChild1Gender('Boy');
       setChild1BloodGroup('O+');
       setChild1DietaryNotes('Vegetarian, low salt, zero refined sugar');
       setChild2Name('Ananya');
-      setChild2DOB('2026-01-15');
+      setChild2DOB(GUEST_CHILD2_DOB);
       setChild2Gender('Girl');
       setChild2BloodGroup('B+');
       setChild2DietaryNotes('Mild lactose sensitivity, puree weaning stage');
@@ -808,6 +794,7 @@ export const ProfilePage: React.FC = () => {
       localStorage.setItem('user_language', language);
       localStorage.setItem('user_language_selected', language);
 
+      window.dispatchEvent(new CustomEvent('activeChildChanged', { detail: { index: safeActiveIndex } }));
       window.dispatchEvent(new Event('storage'));
       await refreshProfile();
       playSound('pop');

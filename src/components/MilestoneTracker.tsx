@@ -32,7 +32,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { playSound } from '../lib/sounds';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { useLanguage } from '../lib/LanguageContext';
@@ -1245,9 +1245,9 @@ const computeAgeMonthsAtDate = (
   fallbackMonths: number
 ): number => {
   if (dobString && achievedDateString) {
-    const dob = new Date(dobString);
-    const ach = new Date(achievedDateString);
-    if (!isNaN(dob.getTime()) && !isNaN(ach.getTime())) {
+    const dob = parseLocalBirthDate(dobString);
+    const ach = parseLocalBirthDate(achievedDateString);
+    if (dob && ach && !isNaN(dob.getTime()) && !isNaN(ach.getTime())) {
       let months = (ach.getFullYear() - dob.getFullYear()) * 12 + (ach.getMonth() - dob.getMonth());
       if (ach.getDate() < dob.getDate()) {
         months--;

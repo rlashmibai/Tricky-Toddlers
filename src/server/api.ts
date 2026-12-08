@@ -105,6 +105,90 @@ async function* readStreamWithTimeout<T>(stream: AsyncIterable<T>, chunkTimeoutM
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function classifyGeminiUpstreamError(err: any): {
+  statusCode: number;
+  errorCode: 'API_KEY_INVALID' | 'RESOURCE_EXHAUSTED' | 'UNAVAILABLE' | 'MODEL_NOT_FOUND' | 'UPSTREAM_TIMEOUT' | 'UPSTREAM_ERROR';
+  userMessage: string;
+  retryable: boolean;
+} {
+  const status = Number(err?.status || err?.code || 0);
+  const rawMsg = String(err?.message || err || '');
+  const lower = rawMsg.toLowerCase();
+
+  if (
+    status === 403 ||
+    (status === 400 && (lower.includes('api key') || lower.includes('api_key_invalid'))) ||
+    lower.includes('permission_denied') ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid')
+  ) {
+    return {
+      statusCode: 403,
+      errorCode: 'API_KEY_INVALID',
+      userMessage: 'Gemini API key permission or validation failed. Please check or update your API key in the Settings > Secrets panel.',
+      retryable: false,
+    };
+  }
+
+  if (
+    status === 429 ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('too many requests') ||
+    lower.includes('exceeded your current quota') ||
+    lower.includes('rate-limit')
+  ) {
+    return {
+      statusCode: 429,
+      errorCode: 'RESOURCE_EXHAUSTED',
+      userMessage: 'AI request or web-search quota limit reached on the current API key. Please wait a minute before retrying, or select a billing-enabled API key in Settings > Secrets.',
+      retryable: true,
+    };
+  }
+
+  if (
+    status === 503 ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded')
+  ) {
+    return {
+      statusCode: 503,
+      errorCode: 'UNAVAILABLE',
+      userMessage: 'The AI service is experiencing temporary high demand right now. Please wait a few seconds and tap Retry.',
+      retryable: true,
+    };
+  }
+
+  if (status === 404 || lower.includes('not_found')) {
+    return {
+      statusCode: 503,
+      errorCode: 'MODEL_NOT_FOUND',
+      userMessage: 'AI model endpoint could not be reached cleanly. Please try again in a moment.',
+      retryable: false,
+    };
+  }
+
+  if (lower.includes('timed out')) {
+    return {
+      statusCode: 503,
+      errorCode: 'UPSTREAM_TIMEOUT',
+      userMessage: 'The AI response took longer than expected due to network latency. Please tap Retry.',
+      retryable: true,
+    };
+  }
+
+  return {
+    statusCode: 503,
+    errorCode: 'UPSTREAM_ERROR',
+    userMessage: 'Unable to complete the AI response right now due to a temporary upstream interruption. Please tap Retry.',
+    retryable: true,
+  };
+}
+
 
 function sanitizeAIOutput(text: string, parentName?: string): string {
   const pName = (parentName?.trim() || "Parent").replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1441,6 +1525,7 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
       let parsed: any = null;
       let webSources: Array<{ title: string; uri: string }> = [];
       let lastErr: any = null;
+      let searchQuotaHit = false;
 
       // Attempt 1: Single-pass Gemini 4 Flash + Google Search Grounding + Structured Schema
       try {
@@ -1465,70 +1550,95 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
         }
       } catch (err1: any) {
         lastErr = err1;
+        const c1 = classifyGeminiUpstreamError(err1);
+        if (c1.errorCode === 'RESOURCE_EXHAUSTED') {
+          searchQuotaHit = true;
+        }
       }
 
-      // Attempt 2: Two-Step Grounded Research -> Strict Structured JSON on Gemini 4 Flash
-      if (!parsed) {
+      // Attempt 2: Direct Gemini 4 Flash (without Search if Search quota hit, or two-step grounded research)
+      if (!parsed && classifyGeminiUpstreamError(lastErr).retryable) {
+        await sleep(750);
         try {
-          const researchResp = await withTimeout(
-            ai.models.generateContent({
-              model: "gemini-4-hydrogen",
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    ...inputParts,
-                    {
-                      text: "\n\nFirst, summarize scan type detection, any OCR printed label values verbatim, decoded barcode, or Google Search verified product facts and ingredient lists in clear factual notes.",
-                    },
-                  ],
+          if (searchQuotaHit) {
+            const directResp = await withTimeout(
+              ai.models.generateContent({
+                model: "gemini-4-hydrogen",
+                contents: [{ role: "user", parts: inputParts }],
+                config: {
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  responseMimeType: "application/json",
+                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
                 },
-              ],
-              config: {
-                tools: [{ googleSearch: {} }],
-                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              },
-            }),
-            16000
-          );
-
-          const chunks = researchResp.candidates?.[0]?.groundingMetadata?.groundingChunks;
-          webSources = filterTrustedGroundingChunks(chunks);
-
-          const structResp = await withTimeout(
-            ai.models.generateContent({
-              model: "gemini-4-hydrogen",
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    ...inputParts,
-                    {
-                      text: `\n\nVERIFIED OBSERVATIONS & WEB RESEARCH NOTES:\n${researchResp.text || ""}\n\nConvert these verified observations strictly into the JSON response schema without fabricating missing numbers.`,
-                    },
-                  ],
+              }),
+              16000
+            );
+            if (directResp.text) {
+              const cleanJson = directResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+              parsed = JSON.parse(cleanJson);
+            }
+          } else {
+            const researchResp = await withTimeout(
+              ai.models.generateContent({
+                model: "gemini-4-hydrogen",
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      ...inputParts,
+                      {
+                        text: "\n\nFirst, summarize scan type detection, any OCR printed label values verbatim, decoded barcode, or Google Search verified product facts and ingredient lists in clear factual notes.",
+                      },
+                    ],
+                  },
+                ],
+                config: {
+                  tools: [{ googleSearch: {} }],
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                 },
-              ],
-              config: {
-                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                responseMimeType: "application/json",
-                responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
-              },
-            }),
-            14000
-          );
+              }),
+              16000
+            );
 
-          if (structResp.text) {
-            const cleanJson = structResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
-            parsed = JSON.parse(cleanJson);
+            const chunks = researchResp.candidates?.[0]?.groundingMetadata?.groundingChunks;
+            webSources = filterTrustedGroundingChunks(chunks);
+
+            const structResp = await withTimeout(
+              ai.models.generateContent({
+                model: "gemini-4-hydrogen",
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      ...inputParts,
+                      {
+                        text: `\n\nVERIFIED OBSERVATIONS & WEB RESEARCH NOTES:\n${researchResp.text || ""}\n\nConvert these verified observations strictly into the JSON response schema without fabricating missing numbers.`,
+                      },
+                    ],
+                  },
+                ],
+                config: {
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  responseMimeType: "application/json",
+                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+                },
+              }),
+              14000
+            );
+
+            if (structResp.text) {
+              const cleanJson = structResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+              parsed = JSON.parse(cleanJson);
+            }
           }
         } catch (err2: any) {
           lastErr = err2;
         }
       }
 
-      // Attempt 3: Resilient gemini-3.1-flash-lite fallback
-      if (!parsed) {
+      // Attempt 3: Resilient gemini-3.1-flash-lite fallback after exponential backoff
+      if (!parsed && classifyGeminiUpstreamError(lastErr).retryable) {
+        await sleep(1200);
         try {
           const fallbackResp = await withTimeout(
             ai.models.generateContent({
@@ -1551,13 +1661,17 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
       }
 
       if (!parsed) {
-        console.error("FoodLens upstream error:", lastErr?.message || "No structured response");
-        return res.status(503).json({
+        const classified = classifyGeminiUpstreamError(lastErr);
+        console.error("FoodLens upstream error:", classified.errorCode, lastErr?.message || "No structured response");
+        return res.status(classified.statusCode).json({
           isFood: false,
           isBlurry: Boolean(imageBase64),
-          errorMessage: imageBase64
-            ? "Could not complete image or label verification due to a temporary delay. Please hold the nutrition facts label steady and try again."
-            : "Could not complete product verification right now. Please try again in a moment.",
+          errorCode: classified.errorCode,
+          errorMessage: classified.errorCode === 'RESOURCE_EXHAUSTED' || classified.errorCode === 'API_KEY_INVALID' || classified.errorCode === 'UNAVAILABLE'
+            ? classified.userMessage
+            : imageBase64
+              ? "Could not complete image or label verification due to a temporary delay. Please hold the nutrition facts label steady and try again."
+              : "Could not complete product verification right now. Please try again in a moment.",
         });
       }
 
@@ -1644,42 +1758,58 @@ RULES:
 
       let answerText = "";
       let webSources: Array<{ title: string; uri: string }> = [];
+      let lastChatErr: any = null;
 
-      try {
-        const resp = await withTimeout(
-          ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: conversationTurns,
-            config: {
-              systemInstruction: sysInstruction,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              tools: [{ googleSearch: {} }],
-            },
-          }),
-          15000
-        );
-        answerText = resp.text || "";
-        webSources = filterTrustedGroundingChunks(resp.candidates?.[0]?.groundingMetadata?.groundingChunks);
-      } catch {
-        const fallbackResp = await withTimeout(
-          ai.models.generateContent({
-            model: "gemini-3.1-flash-lite",
-            contents: conversationTurns,
-            config: { systemInstruction: sysInstruction },
-          }),
-          12000
-        );
-        answerText = fallbackResp.text || "";
+      const chatAttempts = [
+        { model: "gemini-4-hydrogen", useSearch: true },
+        { model: "gemini-4-hydrogen", useSearch: false },
+        { model: "gemini-3.1-flash-lite", useSearch: false },
+      ];
+
+      for (let idx = 0; idx < chatAttempts.length; idx++) {
+        const { model, useSearch } = chatAttempts[idx];
+        try {
+          const resp = await withTimeout(
+            ai.models.generateContent({
+              model,
+              contents: conversationTurns,
+              config: {
+                systemInstruction: sysInstruction,
+                ...(model.startsWith("gemini-4") ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+                ...(useSearch ? { tools: [{ googleSearch: {} }] } : {}),
+              },
+            }),
+            15000
+          );
+          answerText = resp.text || "";
+          webSources = filterTrustedGroundingChunks(resp.candidates?.[0]?.groundingMetadata?.groundingChunks);
+          if (answerText.trim()) break;
+        } catch (err: any) {
+          lastChatErr = err;
+          const classified = classifyGeminiUpstreamError(err);
+          if (!classified.retryable) break;
+          if (idx < chatAttempts.length - 1) {
+            await sleep(classified.errorCode === 'RESOURCE_EXHAUSTED' && useSearch ? 250 : 800 * (idx + 1));
+          }
+        }
       }
 
       if (!answerText.trim()) {
-        return res.status(503).json({ error: "No response received from FoodLens AI. Please retry." });
+        const classified = classifyGeminiUpstreamError(lastChatErr);
+        return res.status(classified.statusCode).json({
+          error: classified.userMessage,
+          errorCode: classified.errorCode,
+        });
       }
 
       return res.json({ answer: answerText.trim(), webSources });
     } catch (err: any) {
-      console.error("FoodLens Chat error:", err?.message || err);
-      return res.status(503).json({ error: "Connection delay while answering your food question. Please retry." });
+      const classified = classifyGeminiUpstreamError(err);
+      console.error("FoodLens Chat error:", classified.errorCode, err?.message || err);
+      return res.status(classified.statusCode).json({
+        error: classified.userMessage,
+        errorCode: classified.errorCode,
+      });
     }
   });
 
@@ -1841,39 +1971,44 @@ CRITICAL CLINICAL RULES (THINK LIKE A DOCTOR):
 ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requested language.` : ""}`;
 
       let rawJsonText = "";
-      try {
-        const primaryResp = await withTimeout(
-          ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: prompt,
-            config: {
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              responseMimeType: "application/json",
-              responseSchema: MILESTONE_ANALYSIS_SCHEMA
-            }
-          }),
-          15000
-        );
-        rawJsonText = primaryResp.text || "";
-      } catch (primaryErr: any) {
-        console.warn("Milestone primary model failed, trying gemini-3.1-flash-lite:", primaryErr?.message || primaryErr);
-        const fallbackResp = await withTimeout(
-          ai.models.generateContent({
-            model: "gemini-3.1-flash-lite",
-            contents: prompt,
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: MILESTONE_ANALYSIS_SCHEMA
-            }
-          }),
-          12000
-        );
-        rawJsonText = fallbackResp.text || "";
+      let lastMilestoneErr: any = null;
+      const milestoneModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+
+      for (let i = 0; i < milestoneModels.length; i++) {
+        const model = milestoneModels[i];
+        try {
+          const resp = await withTimeout(
+            ai.models.generateContent({
+              model,
+              contents: prompt,
+              config: {
+                ...(model.startsWith("gemini-4") ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+                responseMimeType: "application/json",
+                responseSchema: MILESTONE_ANALYSIS_SCHEMA
+              }
+            }),
+            15000
+          );
+          if (resp.text && resp.text.trim()) {
+            rawJsonText = resp.text;
+            break;
+          }
+        } catch (mErr: any) {
+          lastMilestoneErr = mErr;
+          const classified = classifyGeminiUpstreamError(mErr);
+          console.warn(`Milestone model ${model} failed (${classified.errorCode}):`, mErr?.message || mErr);
+          if (!classified.retryable) break;
+          if (i < milestoneModels.length - 1) {
+            await sleep(800 * (i + 1));
+          }
+        }
       }
 
       if (!rawJsonText.trim()) {
-        return res.status(503).json({
-          error: "AI Milestone Guide did not return a response. Please try again."
+        const classified = classifyGeminiUpstreamError(lastMilestoneErr);
+        return res.status(classified.statusCode).json({
+          error: classified.userMessage,
+          errorCode: classified.errorCode
         });
       }
 
@@ -1906,9 +2041,11 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         report: fallbackMarkdown
       });
     } catch (err: any) {
-      console.error("Milestone analysis error:", err?.message || err);
-      return res.status(503).json({
-        error: "Could not reach the AI Milestone Guide right now. Please try again in a moment."
+      const classified = classifyGeminiUpstreamError(err);
+      console.error("Milestone analysis error:", classified.errorCode, err?.message || err);
+      return res.status(classified.statusCode).json({
+        error: classified.userMessage,
+        errorCode: classified.errorCode
       });
     }
   });
@@ -2004,20 +2141,27 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
       }
 
       const CANDIDATE_ATTEMPTS = [
-        { model: "gemini-4-hydrogen", useSearch: true, thinkingLevel: ThinkingLevel.LOW },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW },
-        { model: "gemini-3.1-flash-lite", useSearch: true },
-        { model: "gemini-3.1-flash-lite", useSearch: false },
+        { model: "gemini-4-hydrogen", useSearch: true, thinkingLevel: ThinkingLevel.LOW, mode: "stream" as const },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream" as const },
+        { model: "gemini-3.1-flash-lite", useSearch: true, mode: "stream" as const },
+        { model: "gemini-3.1-flash-lite", useSearch: false, mode: "stream" as const },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered" as const },
       ];
 
       let streamedAny = false;
       let modelSucceeded = false;
       let accumulatedOutput = "";
       let lastUpstreamErr: any = null;
+      let searchQuotaHit = false;
+      let retryWaitCount = 0;
 
       for (const attempt of CANDIDATE_ATTEMPTS) {
         if (modelSucceeded) break;
-        const { model: modelName, useSearch, thinkingLevel } = attempt;
+        const { model: modelName, useSearch, thinkingLevel, mode } = attempt;
+
+        if (useSearch && searchQuotaHit) {
+          continue;
+        }
 
         try {
           const isGemini4 = modelName.startsWith("gemini-4");
@@ -2032,59 +2176,81 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
                 ...(useSearch ? { tools: [{ googleSearch: {} }] } : {}),
               };
 
-          const streamPromise = ai.models.generateContentStream({
-            model: modelName,
-            contents,
-            config: modelConfig,
-          });
-
-          // Allow generous initial start window (18s) & chunk wait (12s) so Search grounding never drops mid-turn
-          const responseStream = await withTimeout(streamPromise, 18000);
-          const collectedGroundingChunks: any[] = [];
-
-          for await (const chunk of readStreamWithTimeout(responseStream, 12000)) {
-            const gChunks = (chunk as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
-            if (Array.isArray(gChunks) && gChunks.length > 0) {
-              collectedGroundingChunks.push(...gChunks);
-            }
-            if (chunk?.text) {
-              const cleanedText = sanitizeAIOutput(chunk.text, parentName);
-              if (cleanedText) {
-                if (!res.headersSent) {
-                  res.setHeader("Content-Type", "text/plain; charset=utf-8");
-                  res.setHeader("Transfer-Encoding", "chunked");
-                  res.setHeader("Cache-Control", "no-cache, no-transform");
-                  res.setHeader("X-Accel-Buffering", "no");
-                }
-                accumulatedOutput += cleanedText;
-                res.write(cleanedText);
-                if (typeof (res as any).flush === "function") {
-                  (res as any).flush();
-                }
-                streamedAny = true;
+          if (mode === "buffered") {
+            const directResp = await withTimeout(
+              ai.models.generateContent({
+                model: modelName,
+                contents,
+                config: modelConfig,
+              }),
+              18000
+            );
+            const rawText = directResp.text ? sanitizeAIOutput(directResp.text, parentName) : "";
+            if (rawText.trim()) {
+              if (!res.headersSent) {
+                res.setHeader("Content-Type", "text/plain; charset=utf-8");
+                res.setHeader("Cache-Control", "no-cache, no-transform");
               }
+              accumulatedOutput = rawText;
+              res.write(rawText);
+              streamedAny = true;
+              modelSucceeded = true;
+            }
+          } else {
+            const streamPromise = ai.models.generateContentStream({
+              model: modelName,
+              contents,
+              config: modelConfig,
+            });
+
+            // Allow generous initial start window (18s) & chunk wait (12s) so Search grounding never drops mid-turn
+            const responseStream = await withTimeout(streamPromise, 18000);
+            const collectedGroundingChunks: any[] = [];
+
+            for await (const chunk of readStreamWithTimeout(responseStream, 12000)) {
+              const gChunks = (chunk as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
+              if (Array.isArray(gChunks) && gChunks.length > 0) {
+                collectedGroundingChunks.push(...gChunks);
+              }
+              if (chunk?.text) {
+                const cleanedText = sanitizeAIOutput(chunk.text, parentName);
+                if (cleanedText) {
+                  if (!res.headersSent) {
+                    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+                    res.setHeader("Transfer-Encoding", "chunked");
+                    res.setHeader("Cache-Control", "no-cache, no-transform");
+                    res.setHeader("X-Accel-Buffering", "no");
+                  }
+                  accumulatedOutput += cleanedText;
+                  res.write(cleanedText);
+                  if (typeof (res as any).flush === "function") {
+                    (res as any).flush();
+                  }
+                  streamedAny = true;
+                }
+              }
+            }
+
+            if (streamedAny) {
+              const trustedSources = filterTrustedGroundingChunks(collectedGroundingChunks);
+              if (
+                trustedSources.length > 0 &&
+                !accumulatedOutput.includes("Reference Links") &&
+                !accumulatedOutput.includes("Explainability & Reference Links")
+              ) {
+                const sourceBlock =
+                  "\n\n### 🔗 Reference Links\n" +
+                  trustedSources.map((s) => `* [${s.title}](${s.uri})`).join("\n") +
+                  "\n";
+                accumulatedOutput += sourceBlock;
+                res.write(sourceBlock);
+              }
+
+              modelSucceeded = true;
             }
           }
 
-          if (streamedAny) {
-            const trustedSources = filterTrustedGroundingChunks(collectedGroundingChunks);
-            if (
-              trustedSources.length > 0 &&
-              !accumulatedOutput.includes("Reference Links") &&
-              !accumulatedOutput.includes("Explainability & Reference Links")
-            ) {
-              const sourceBlock =
-                "\n\n### 🔗 Reference Links\n" +
-                trustedSources.map((s) => `* [${s.title}](${s.uri})`).join("\n") +
-                "\n";
-              if (accumulatedOutput.includes("---RELATED_QUESTIONS---")) {
-                // Already flushed earlier text, append cleanly at end or client handles it
-              }
-              accumulatedOutput += sourceBlock;
-              res.write(sourceBlock);
-            }
-
-            modelSucceeded = true;
+          if (modelSucceeded) {
             if (accumulatedOutput.length > 50 && !isFollowUp) {
               if (aiAssistantServerCache.size > 250) {
                 const firstKey = aiAssistantServerCache.keys().next().value;
@@ -2100,24 +2266,41 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
             modelSucceeded = true;
             break;
           }
+          const classified = classifyGeminiUpstreamError(err);
+          console.warn(`AI Assistant attempt (${modelName}, search=${useSearch}, mode=${mode}) failed [${classified.errorCode}]:`, err?.message || err);
+          if (!classified.retryable) {
+            break;
+          }
+          if (useSearch && classified.errorCode === 'RESOURCE_EXHAUSTED') {
+            searchQuotaHit = true;
+            await sleep(250);
+          } else {
+            retryWaitCount++;
+            const backoffMs = Math.min(2500, 700 * Math.pow(2, retryWaitCount - 1) + Math.floor(Math.random() * 250));
+            await sleep(backoffMs);
+          }
         }
       }
 
       if (!streamedAny) {
-        console.error("AI Assistant upstream failure:", lastUpstreamErr?.message || "No stream received");
+        const classified = classifyGeminiUpstreamError(lastUpstreamErr);
+        console.error("AI Assistant upstream failure:", classified.errorCode, lastUpstreamErr?.message || "No stream received");
         if (!res.headersSent) {
-          return res.status(503).json({
-            error: "Unable to complete response right now due to an upstream connection delay. Please try again.",
+          return res.status(classified.statusCode).json({
+            error: classified.userMessage,
+            errorCode: classified.errorCode,
           });
         }
       }
 
       res.end();
     } catch (error: any) {
-      console.error("AI Assistant error:", error?.message || error);
+      const classified = classifyGeminiUpstreamError(error);
+      console.error("AI Assistant error:", classified.errorCode, error?.message || error);
       if (!res.headersSent) {
-        return res.status(503).json({
-          error: "Unable to complete response right now due to a connection interruption. Please retry.",
+        return res.status(classified.statusCode).json({
+          error: classified.userMessage,
+          errorCode: classified.errorCode,
         });
       }
       res.end();
@@ -2620,7 +2803,7 @@ Input JSON:
 ${JSON.stringify(payloadToTranslate)}
 `;
 
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       for (const model of candidateModels) {
         try {
           const result = await withTimeout(
@@ -2685,7 +2868,7 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
         });
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"];
+      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
       let routineText = "";
       for (const model of candidateModels) {
         try {
@@ -2755,7 +2938,7 @@ Always include a subtle reminder that for acute illnesses or high persistent fev
         });
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"];
+      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
       let replyText = "";
       for (const model of candidateModels) {
         try {
@@ -2830,7 +3013,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         return res.end();
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-3.8-flash"];
+      const candidateModels = ["gemini-4-hydrogen", "gemini-3.1-flash-lite"];
       let streamedAny = false;
 
       for (const modelName of candidateModels) {
@@ -2890,7 +3073,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
       }
 
       const cleanBase64 = String(audioBase64).replace(/^data:audio\/[^;]+;base64,/, "").trim();
-      const models = ["gemini-3.5-transcribe", "gemini-4-hydrogen", "gemini-3.8-flash"];
+      const models = ["gemini-3.5-transcribe", "gemini-4-hydrogen", "gemini-3.1-flash-lite"];
       let transcript = "";
 
       for (const model of models) {
