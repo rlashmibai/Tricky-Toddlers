@@ -42,6 +42,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { INDIAN_BABY_FOODS, IndianBabyFood } from '../data/indianBabyFoods';
 import { FoodNutritionMetricsDisplay } from './FoodNutritionMetricsDisplay';
+import { ConversationReferencesAndExplainability } from './ConversationReferencesAndExplainability';
 import { formatScaleOf10, calculateScoreForFood } from '../lib/foodNutritionCalculator';
 import { saveLoggedMeal } from './DailyDishLogPage';
 import {
@@ -1884,42 +1885,39 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                     {/* Conversation Thread */}
                     {foodLensMessages.length > 0 && (
                       <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-                        {foodLensMessages.map((m) => (
-                          <div
-                            key={m.id}
-                            className={`p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                              m.role === 'user'
-                                ? 'bg-indigo-600/30 border border-indigo-400/30 text-white ml-6'
-                                : 'bg-white/[0.04] border border-white/10 text-slate-100 mr-2 space-y-2'
-                            }`}
-                          >
-                            {m.role === 'user' ? (
-                              <p className="font-semibold">{m.content}</p>
-                            ) : (
-                              <>
-                                <div className="prose prose-invert prose-sm max-w-none text-slate-100">
-                                  <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
-                                </div>
-                                {m.webSources && m.webSources.length > 0 && (
-                                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
-                                    {m.webSources.map((s, sIdx) => (
-                                      <a
-                                        key={sIdx}
-                                        href={s.uri}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-semibold border border-cyan-500/30 hover:text-white"
-                                      >
-                                        <span className="truncate max-w-[160px]">{s.title}</span>
-                                        <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                                      </a>
-                                    ))}
+                        {foodLensMessages.map((m, mIdx) => {
+                          const prevUserQuestion =
+                            mIdx > 0 && foodLensMessages[mIdx - 1]?.role === 'user'
+                              ? foodLensMessages[mIdx - 1].content
+                              : '';
+                          return (
+                            <div
+                              key={m.id}
+                              className={`p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                                m.role === 'user'
+                                  ? 'bg-indigo-600/30 border border-indigo-400/30 text-white ml-6'
+                                  : 'bg-white/[0.04] border border-white/10 text-slate-100 mr-2 space-y-2'
+                              }`}
+                            >
+                              {m.role === 'user' ? (
+                                <p className="font-semibold">{m.content}</p>
+                              ) : (
+                                <>
+                                  <div className="prose prose-invert prose-sm max-w-none text-slate-100">
+                                    <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
                                   </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        ))}
+                                  <ConversationReferencesAndExplainability
+                                    query={prevUserQuestion || scanResult?.name || m.content}
+                                    responseText={m.content}
+                                    childName={evalChildName}
+                                    extraWebSources={m.webSources}
+                                    compact={true}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
                         {foodLensChatLoading && (
                           <div className="flex items-center gap-2 text-xs text-indigo-300 py-2">
                             <Loader2 className="w-4 h-4 animate-spin" />

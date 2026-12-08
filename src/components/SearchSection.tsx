@@ -15,6 +15,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { playSound } from '../lib/sounds';
 import { ChildProfileSelector } from './ChildProfileSelector';
 import { VoiceDictationButton, CloudTTSButton } from './VoiceDictationButton';
+import { ConversationReferencesAndExplainability, QuestionReferencesPayload } from './ConversationReferencesAndExplainability';
 import { 
   saveAISearchRecord, 
   isPersonalInfoQuery, 
@@ -33,6 +34,7 @@ interface ChatMessage {
   errorTitle?: string;
   errorMessage?: string;
   failedQuery?: string;
+  references?: QuestionReferencesPayload | null;
 }
 
 interface ParsedResponse {
@@ -99,41 +101,6 @@ export function detectEmergencyCondition(queryText: string, responseText: string
   return { isEmergency: false, type: 'severe_illness' };
 }
 
-function getExplainabilityLinksMarkdown(contextText: string): string {
-  const lq = (contextText || '').toLowerCase();
-  if (
-    lq.includes('chok') ||
-    lq.includes('gag') ||
-    lq.includes('swallow') ||
-    lq.includes('breath') ||
-    lq.includes('wheez') ||
-    lq.includes('stridor') ||
-    lq.includes('seizure') ||
-    lq.includes('convuls') ||
-    lq.includes('high fever') ||
-    lq.includes('emergency') ||
-    lq.includes('first aid')
-  ) {
-    return `\n\n### 🔗 Explainability & Reference Links\n* [Indian Academy of Pediatrics (IAP) Parental Guidelines on Choking & Pediatric First Aid](https://iapindia.org/parental-guidelines/) - Official Indian pediatric protocol for infant/child choking relief (5 back blows and 5 chest/abdominal thrusts), febrile care, and emergency hospital triage.\n* [FSSAI & ICMR-NIN Safe Infant Feeding & Choking Prevention Guidelines](https://www.nin.res.in) - Evidence-based Indian food texture preparation and airway safety standards.`;
-  }
-  if (lq.includes('potty') || lq.includes('toilet') || lq.includes('diaper') || lq.includes('pee') || lq.includes('poop')) {
-    return `\n\n### 🔗 Explainability & Reference Links\n* [IAP Parental Guidelines on Toilet Training Readiness](https://iapindia.org/parental-guidelines/) - Explains neuromuscular bladder/bowel readiness cues, footstool posture for pelvic floor relaxation, and gentle accident management.\n* [ICMR-NIN Child Hygiene & Sanitation Guidelines](https://www.nin.res.in) - Details post-meal gastrocolic timing, hydration, and positive reinforcement strategies.`;
-  }
-  if (lq.includes('colic') || lq.includes('gas') || (lq.includes('cry') && !lq.includes('public'))) {
-    return `\n\n### 🔗 Explainability & Reference Links\n* [IAP Parental Guideline on Excessive Crying & Infantile Colic](https://iapindia.org/parental-guidelines/) - Explains why immature gut motility and evening sensory fatigue trigger colic and how rhythmic soothing calms the vagus nerve.\n* [ICMR-NIN Infant Digestive & Feeding Guidelines](https://www.nin.res.in) - Clinical rationale behind burping positions, bicycle leg exercises, and red-flag symptoms.`;
-  }
-  if (lq.includes('sleep') || lq.includes('nap') || lq.includes('wake') || lq.includes('bedtime') || lq.includes('night') || lq.includes('regression')) {
-    return `\n\n### 🔗 Explainability & Reference Links\n* [IAP Parental Guidelines on Infant & Child Sleep Hygiene](https://iapindia.org/parental-guidelines/) - Explains how age-appropriate wake windows and screen-free wind-down routines regulate melatonin and prevent overtired cortisol spikes.\n* [ICMR-NIN & IAP Child Rest and Growth Guidelines](https://iapindia.org/parental-guidelines/) - Indian clinical benchmarks for 24-hour sleep duration and safe sleep practices.`;
-  }
-  if (lq.includes('feed') || lq.includes('milk') || lq.includes('eat') || lq.includes('food') || lq.includes('picky') || lq.includes('ragi') || lq.includes('khichdi') || lq.includes('wean') || lq.includes('solid')) {
-    return `\n\n### 🔗 Explainability & Reference Links\n* [ICMR-National Institute of Nutrition (NIN) Dietary Guidelines](https://www.nin.res.in) - Evidence-based rationale for exclusive milk feeding (0-6 months), iron-rich complementary foods, and balanced Indian child nutrition.\n* [FSSAI Eat Right India & IAP Infant Feeding (IYCF) Guidelines](https://fssai.gov.in) - Explains responsive feeding, division of responsibility at mealtime, and safe textures to prevent choking.`;
-  }
-  if (lq.includes('tantrum') || lq.includes('meltdown') || lq.includes('hit') || lq.includes('bite') || lq.includes('kick') || lq.includes('script') || lq.includes('aggress') || lq.includes('sibling') || lq.includes('share')) {
-    return `\n\n### 🔗 Explainability & Reference Links\n* [IAP Positive Parenting & Managing Toddler Tantrums Guide](https://iapindia.org/parental-guidelines/) - Explains why toddler prefrontal brain development leads to big emotional storms and why calm co-regulation works faster than punishment.\n* [IAP Behavioral & Emotional Development Guidelines](https://iapindia.org/parental-guidelines/) - Evidence-based Indian pediatric strategies on emotion naming, gentle physical boundaries, and connection-first scripts.`;
-  }
-  return `\n\n### 🔗 Explainability & Reference Links\n* [Indian Academy of Pediatrics (IAP) Growth & Developmental Milestones Standards](https://iapindia.org/parental-guidelines/) - Clinical benchmarks for motor, sensory, cognitive, and expressive language development.\n* [FSSAI & ICMR-NIN Child Nutrition and Development Standards](https://www.nin.res.in) - Explains how balanced nutrition, responsive interactions, and age-appropriate play strengthen neural pathways.`;
-}
-
 function parseAIResponse(
   rawText: string,
   isFirstTurn: boolean = true,
@@ -188,14 +155,13 @@ function parseAIResponse(
       });
   }
 
-  // Extract Related Questions delimiter (and preserve any appended ### 🔗 Reference Links after it)
+  // Extract Related Questions delimiter (and ignore appended inline ref blocks since dedicated card renders them)
   if (text.includes('---RELATED_QUESTIONS---')) {
     const parts = text.split('---RELATED_QUESTIONS---');
     text = parts[0].trim();
     let questionsBlock = parts[1] || '';
-    const refLinkMarkerMatch = questionsBlock.match(/\n*(###\s*🔗\s*(?:Reference Links|Explainability & Reference Links)[\s\S]*)$/i);
+    const refLinkMarkerMatch = questionsBlock.match(/\n*(###\s*(?:🔗|📚|🧠)?\s*(?:Top References|Reference Links|Explainability(?:\s*&\s*Reference Links)?)[\s\S]*)$/i);
     if (refLinkMarkerMatch) {
-      text = `${text}\n\n${refLinkMarkerMatch[1].trim()}`;
       questionsBlock = questionsBlock.slice(0, refLinkMarkerMatch.index).trim();
     }
     relatedQuestions = questionsBlock
@@ -282,10 +248,10 @@ function parseAIResponse(
     }
   }
 
-  // 7. Ensure 1-2 Explainability Links are included at the end of the post once streaming completes
-  if (!isStreaming && text.trim().length > 40 && !text.includes('](http')) {
-    text = `${text.trim()}${getExplainabilityLinksMarkdown(queryContext + ' ' + text)}`;
-  }
+  // 7. Strip any legacy inline References/Explainability markdown tail so dedicated split cards render cleanly without duplication
+  text = text
+    .replace(/\n*###\s*(?:🔗|📚|🧠)?\s*(?:Top References|Reference Links|Explainability(?:\s*&\s*Reference Links)?)[\s\S]*$/i, '')
+    .trim();
 
   // 8. Comprehensive Section & Paragraph Readability Spacing Normalization
   // A. If any Markdown heading (#, ##, ###, ####) is inline after text, break it onto a new section with double newlines
@@ -963,6 +929,26 @@ export const SearchSection: React.FC = () => {
 
     const newMessagesList = [...existingHistory, userMessage, initialAssistantMessage];
     setMessages(newMessagesList);
+
+    // Fetch live Top 3 Google links + 2 YouTube videos in parallel with AI streaming
+    if (!isPersonalInfoQuery(promptText)) {
+      fetch('/api/question-references', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: promptText, childName }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((refData) => {
+          if (refData && (Array.isArray(refData.googleLinks) || Array.isArray(refData.youtubeVideos))) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantPlaceholderId ? { ...m, references: refData } : m
+              )
+            );
+          }
+        })
+        .catch(() => {});
+    }
 
     // Scroll to bottom of conversation
     setTimeout(() => {
@@ -1645,6 +1631,20 @@ export const SearchSection: React.FC = () => {
                             </div>
                           );
                         })()}
+
+                        {/* Separated Top References (3 Google Links + 2 YouTube Videos) FIRST, then Explainability SECOND */}
+                        {!isCurrentlyStreamingThisTurn && parsed.cleanContent && (
+                          <ConversationReferencesAndExplainability
+                            query={
+                              msg.failedQuery ||
+                              (index > 0 && messages[index - 1]?.role === 'user' ? messages[index - 1].content : '') ||
+                              parsed.cleanContent
+                            }
+                            responseText={parsed.cleanContent}
+                            childName={childName}
+                            prefetchedReferences={msg.references}
+                          />
+                        )}
 
                         {/* In-Chat Responsible AI Trust Badges & Cloud TTS Playback */}
                         {!loading && (

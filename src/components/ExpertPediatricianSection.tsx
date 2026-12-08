@@ -8,6 +8,7 @@ import { playSound } from '../lib/sounds';
 import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
 import { detectEmergencyCondition } from './SearchSection';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { ConversationReferencesAndExplainability } from './ConversationReferencesAndExplainability';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 import {
@@ -4134,6 +4135,15 @@ export const ExpertPediatricianSection: React.FC = () => {
                                     )}
                                   </div>
                                 </div>
+                              )}
+
+                              {isDoc && i > 0 && msg.text && !(isChatLoading && i === chatMessages.length - 1) && (
+                                <ConversationReferencesAndExplainability
+                                  query={prevUserMsg || msg.text}
+                                  responseText={msg.text}
+                                  childName={childName}
+                                  compact={true}
+                                />
                               )}
                             </div>
                           </div>
