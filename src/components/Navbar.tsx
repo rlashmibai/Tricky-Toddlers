@@ -484,20 +484,18 @@ export const Navbar: React.FC = () => {
               <span className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-semibold tracking-wide whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] shrink-0" />
                 <span className="text-amber-300 font-black">Pilot Version</span>
-                <span className="text-slate-100">
-                  {' '}- Built for a school competition. Not for public release.{' '}
-                </span>
+                <span className="text-slate-300/80" aria-hidden="true">·</span>
                 {!isSessionActive ? (
                   <button
                     type="button"
                     onClick={() => handleQuickGuestClick()}
                     className="text-emerald-300 hover:text-emerald-200 font-extrabold underline decoration-emerald-400/60 underline-offset-2 cursor-pointer transition-colors"
                   >
-                    Try Free Guest Access Demo
+                    Try Free Guest Access for Demo
                   </button>
                 ) : (
                   <span className="text-emerald-300 font-extrabold">
-                    Try Free Guest Access Demo
+                    Try Free Guest Access for Demo
                   </span>
                 )}
               </span>
@@ -894,9 +892,9 @@ export const Navbar: React.FC = () => {
                               setTabletAccountOpen(false);
                               window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
                             }}
-                            className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 hover:bg-emerald-500/10 text-emerald-200 font-bold"
+                            className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 hover:bg-orange-500/10 text-orange-200 font-bold"
                           >
-                            <Utensils className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <Utensils className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                             <span>{t('dietaryPreferences') || 'Dietary Preferences'}</span>
                           </Link>
 
@@ -1262,12 +1260,12 @@ export const Navbar: React.FC = () => {
                     }}
                     className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border transition-all text-xs font-bold ${
                       location.pathname === '/dietary-preferences' || location.pathname.includes('baby-health')
-                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40 shadow-sm shadow-emerald-500/10'
-                        : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                        ? 'bg-orange-500/20 text-orange-200 border-orange-400/45 shadow-sm shadow-orange-500/10'
+                        : 'bg-orange-500/10 hover:bg-orange-500/20 text-orange-200 border-orange-400/35'
                     }`}
                     title="Dietary Preferences & Child Health"
                   >
-                    <Utensils className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <Utensils className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                     <span className="notranslate" translate="no">{t('dietaryPreferences') || 'Dietary Preferences'}</span>
                   </Link>
 
@@ -1656,7 +1654,7 @@ export const Navbar: React.FC = () => {
                             }}
                             className={`flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl border text-sm font-bold text-center transition-all ${
                               currentPath === '/dietary-preferences'
-                                ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
+                                ? 'bg-orange-500/25 border-orange-400/60 text-orange-100'
                                 : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
                             }`}
                           >

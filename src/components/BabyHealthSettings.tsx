@@ -782,15 +782,15 @@ export const BabyHealthSettings: React.FC = () => {
       </div>
 
       {/* Header Banner */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-emerald-950/40 via-teal-950/30 to-[#0e1626] border border-emerald-400/30 shadow-2xl space-y-4">
+      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-orange-950/40 via-amber-950/25 to-[#0e1626] border border-orange-400/30 shadow-2xl space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0 shadow-lg shadow-emerald-500/10">
+            <div className="w-14 h-14 rounded-2xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center text-orange-400 shrink-0 shadow-lg shadow-orange-500/10">
               <Baby className="w-8 h-8" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30">
                   PEDIATRIC HEALTH & NUTRITION RECORD
                 </span>
               </div>
@@ -803,7 +803,7 @@ export const BabyHealthSettings: React.FC = () => {
           <button
             onClick={handleSaveAll}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm sm:text-base shadow-xl shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-orange-400 hover:bg-orange-300 text-slate-950 font-black text-sm sm:text-base shadow-xl shadow-orange-500/25 active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-50"
           >
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             <span>Save Baby Profile</span>
@@ -1579,7 +1579,7 @@ export const BabyHealthSettings: React.FC = () => {
         <button
           onClick={handleSaveAll}
           disabled={loading}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-base shadow-2xl shadow-emerald-500/30 active:scale-95 transition-all cursor-pointer disabled:opacity-50 shrink-0"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-orange-400 hover:bg-orange-300 text-slate-950 font-black text-base shadow-2xl shadow-orange-500/30 active:scale-95 transition-all cursor-pointer disabled:opacity-50 shrink-0"
         >
           {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           <span>Save Baby Profile & Health Settings</span>

@@ -301,8 +301,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
       >
         <span id="three-ways-to-use" className="sr-only" />
         <span id="how-it-works-anchor" className="sr-only" />
-        
-        {/* Ambient background glow */}
+
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Section Header */}
@@ -321,12 +320,12 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
           </p>
         </div>
 
-        {/* 3 Images Grid: First diaper clip, then cotton strap, then silicone band */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-7 items-stretch relative z-10 max-w-7xl mx-auto">
+        {/* Wider SVG Cards Grid: 1 per row on mobile/tablet, 2 per row on laptop/desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-7 items-stretch relative z-10 max-w-7xl mx-auto">
           {/* 1. Diaper Clip Image */}
-          <div className="rounded-3xl overflow-hidden border border-sky-400/30 bg-slate-900/60 shadow-2xl hover:border-sky-400/60 transition-all hover:scale-[1.01] flex flex-col items-center justify-center">
+          <div className="rounded-3xl overflow-hidden border border-sky-400/35 bg-slate-900/60 shadow-2xl hover:border-sky-400/70 transition-all hover:scale-[1.01] flex flex-col items-center justify-center">
             <img 
-              src="/nutriband_diaper_clip_portrait.svg" 
+              src="/nutriband_diaper_clip_portrait_v2.svg" 
               alt="Way 1 · 0 to 12 Months: Clipped to Diaper or Onesie"
               className="w-full h-auto object-contain rounded-3xl block"
               loading="eager"
@@ -336,10 +335,10 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
           </div>
 
           {/* 2. Cotton Strap Image */}
-          <div className="rounded-3xl overflow-hidden border border-pink-400/30 bg-slate-900/60 shadow-2xl hover:border-pink-400/60 transition-all hover:scale-[1.01] flex flex-col items-center justify-center">
+          <div className="rounded-3xl overflow-hidden border border-pink-400/35 bg-slate-900/60 shadow-2xl hover:border-pink-400/70 transition-all hover:scale-[1.01] flex flex-col items-center justify-center">
             <img 
-              src="/nutriband_cotton_straps_smart_portrait.svg" 
-              alt="Way 2 · 1 to 10 Years: Inserted in Cotton Cloth Smart Band"
+              src="/nutriband_cotton_straps_smart_portrait_v2.svg" 
+              alt="Way 2 · 1 to 8 Years: Inserted in Cotton Cloth Smart Band"
               className="w-full h-auto object-contain rounded-3xl block"
               loading="eager"
               decoding="sync"
@@ -347,10 +346,10 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
             />
           </div>
 
-          {/* 3. Silicone Band Image */}
-          <div className="rounded-3xl overflow-hidden border border-cyan-400/30 bg-slate-900/60 shadow-2xl hover:border-cyan-400/60 transition-all hover:scale-[1.01] flex flex-col items-center justify-center">
+          {/* 3. Silicone Band Image (centered wide card on 2nd row) */}
+          <div className="rounded-3xl overflow-hidden border border-cyan-400/35 bg-slate-900/60 shadow-2xl hover:border-cyan-400/70 transition-all hover:scale-[1.01] flex flex-col items-center justify-center lg:col-span-2 lg:w-[calc(50%-0.875rem)] lg:mx-auto">
             <img 
-              src="/nutriband_silicone_band_portrait.svg" 
+              src="/nutriband_silicone_band_portrait_v2.svg" 
               alt="Way 3 · 10+ Years: Silicone Smart Band"
               className="w-full h-auto object-contain rounded-3xl block"
               loading="eager"
