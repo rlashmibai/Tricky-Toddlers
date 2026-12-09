@@ -968,7 +968,7 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
                 • Pediatrician-approved • Free Delivery &gt; ₹499
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight mb-1.5">
+            <h1 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight mb-1.5">
               Curated Essentials <span className="bg-gradient-to-r from-cheerful-yellow via-amber-300 to-emerald-300 bg-clip-text text-transparent">For Every Stage</span>
             </h1>
             <p className="text-xs sm:text-sm text-emerald-100/90 font-medium leading-relaxed">
@@ -1137,7 +1137,7 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search onesies, diapers, toys..."
-              className="w-full pl-10 pr-4 py-2 bg-white/5 border border-white/10 rounded-xl text-xs text-white placeholder-white/40 font-medium focus:outline-none focus:border-emerald-400 transition-colors"
+              className="w-full pl-9 sm:pl-10 pr-4 py-2 bg-white/5 border border-white/10 rounded-xl text-xs text-white placeholder:text-[11px] sm:placeholder:text-xs placeholder-white/40 font-medium focus:outline-none focus:border-emerald-400 transition-colors"
             />
             {searchQuery && (
               <button

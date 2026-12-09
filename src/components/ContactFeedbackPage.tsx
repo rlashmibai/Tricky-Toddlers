@@ -194,11 +194,11 @@ export const ContactFeedbackPage: React.FC = () => {
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
         
         <div className="relative z-10 space-y-4 text-left">
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight text-balance">
+          <h1 className="text-xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight text-balance">
             Help me to Help You
           </h1>
 
-          <div className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-200 tracking-tight text-balance">
+          <div className="text-base sm:text-2xl lg:text-3xl font-black text-slate-200 tracking-tight text-balance">
             Share Your Thoughts, <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300">Stories &amp; Feedback</span>
           </div>
 

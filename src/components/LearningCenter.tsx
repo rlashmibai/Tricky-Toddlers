@@ -1899,7 +1899,7 @@ export const LearningCenter: React.FC = () => {
                 <Clock className="w-5 h-5 text-cheerful-green" />
                 <span className="text-sm font-black uppercase tracking-widest text-white/60">Routine Builder</span>
               </motion.div>
-              <h1 className="text-5xl font-black text-white mb-2 tracking-tighter uppercase">Routine Scheduler</h1>
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white mb-2 tracking-tighter uppercase">Routine Scheduler</h1>
               <p className="text-white/40 font-bold max-w-lg mx-auto">
                 Check off your daily activities. Complete bedtime chores to sleep like a star, or morning ones to start the day!
               </p>
@@ -1990,7 +1990,7 @@ export const LearningCenter: React.FC = () => {
 
                     {selectedTimeType === 'bedtime' ? (
                       <>
-                        <h2 className="text-3xl font-black text-white uppercase tracking-tight mb-2">
+                        <h2 className="text-xl sm:text-3xl font-black text-white uppercase tracking-tight mb-2">
                           Sweet Dreams! 🌙✨
                         </h2>
                         <p className="text-white/60 text-sm max-w-md font-bold mb-6 uppercase tracking-wider">
@@ -1999,7 +1999,7 @@ export const LearningCenter: React.FC = () => {
                       </>
                     ) : selectedTimeType === 'evening' ? (
                       <>
-                        <h2 className="text-3xl font-black text-white uppercase tracking-tight mb-2">
+                        <h2 className="text-xl sm:text-3xl font-black text-white uppercase tracking-tight mb-2">
                           Wonderful Evening! 🌆🎈
                         </h2>
                         <p className="text-white/60 text-sm max-w-md font-bold mb-6 uppercase tracking-wider">
@@ -2008,7 +2008,7 @@ export const LearningCenter: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        <h2 className="text-3xl font-black text-white uppercase tracking-tight mb-2">
+                        <h2 className="text-xl sm:text-3xl font-black text-white uppercase tracking-tight mb-2">
                           Amazing Morning! ☀️🚀
                         </h2>
                         <p className="text-white/60 text-sm max-w-md font-bold mb-6 uppercase tracking-wider">

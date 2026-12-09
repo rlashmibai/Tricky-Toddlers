@@ -714,7 +714,7 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
               <Tv className="w-4 h-4 text-cheerful-yellow" />
               Toddler TV • Expert Video Library
             </div>
-            <h1 className="text-xl sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight mb-2 text-balance">
+            <h1 className="text-lg sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight mb-2 text-balance">
               Pediatric Guidance <span className="bg-gradient-to-r from-cheerful-yellow via-amber-300 to-purple-300 bg-clip-text text-transparent">On Demand</span>
             </h1>
             <p className="text-[11px] sm:text-xs lg:text-[15px] text-purple-100/80 font-medium leading-snug lg:leading-relaxed">
@@ -729,13 +729,13 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4">
           {/* Search Bar */}
           <div className="relative flex-1">
-            <Search className="w-5 h-5 text-white/40 absolute left-4 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-white/40 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search video guides, sleep, tantrums, speech, experts..."
-              className="w-full bg-white/5 border border-white/15 rounded-2xl pl-12 pr-4 py-3.5 text-white placeholder-white/35 focus:outline-none focus:border-cheerful-yellow focus:bg-white/[0.08] transition-all font-medium text-sm"
+              className="w-full bg-white/5 border border-white/15 rounded-2xl pl-10 pr-3 sm:pl-12 sm:pr-4 py-3 sm:py-3.5 text-white placeholder-white/35 placeholder:text-[11px] sm:placeholder:text-sm focus:outline-none focus:border-cheerful-yellow focus:bg-white/[0.08] transition-all font-medium text-xs sm:text-sm"
             />
             {searchQuery && (
               <button

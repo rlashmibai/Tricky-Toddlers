@@ -885,7 +885,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
 
           {/* Headline & Subheadline */}
           <div className="space-y-1.5">
-            <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-white leading-tight">
+            <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-white leading-tight">
               Know What You Eat. Look Beyond the Label.
             </h1>
             <p className="text-xs sm:text-sm md:text-base lg:text-lg font-bold text-amber-200/90 tracking-tight">
@@ -1054,7 +1054,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
             <span className="text-xs font-black uppercase tracking-widest text-amber-400">
               Intelligence Comparison
             </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               Why Use FoodLens Instead of Just Asking AI?
             </h2>
           </div>
@@ -1097,7 +1097,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
           
           {/* How it Works */}
           <div className="text-center max-w-5xl mx-auto space-y-4 mb-12" id="how-it-works-section">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">How it Works</h2>
+            <h2 className="text-xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">How it Works</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-3xl overflow-hidden border border-white/10 bg-slate-900/80 shadow-xl flex items-center justify-center">
                 <img 
@@ -1155,7 +1155,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
             <span className="text-xs font-black uppercase tracking-widest text-emerald-400">
               Intuitive Interface
             </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               Understand the answer, not just the score.
             </h2>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">

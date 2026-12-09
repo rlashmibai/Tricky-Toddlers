@@ -273,10 +273,10 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
 
         <div className="relative z-10 max-w-5xl mx-auto text-center space-y-6">
           <h1 className="font-black text-white tracking-tight leading-tight space-y-1 text-balance">
-            <span className="block text-2xl sm:text-3xl lg:text-4xl text-slate-100 font-bold">
+            <span className="block text-lg sm:text-3xl lg:text-4xl text-slate-100 font-bold">
               Not Just a Wristband.
             </span>
-            <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-emerald-300 bg-clip-text text-transparent text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black inline-block text-balance">
+            <span className="bg-gradient-to-r from-cyan-300 via-teal-200 to-emerald-300 bg-clip-text text-transparent text-base sm:text-2xl md:text-3xl lg:text-4xl font-black inline-block text-balance">
               Clips to Diapers. Straps to Wrists.
             </span>
           </h1>
@@ -356,7 +356,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
 
           {/* Effortless Everyday Use */}
           <div className="text-center pt-3 pb-1 space-y-1.5">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               Effortless Everyday Use
             </h2>
             <p className="text-base sm:text-lg md:text-xl font-medium text-cyan-200/90 tracking-tight">
@@ -455,7 +455,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
             <Radio className="w-3.5 h-3.5 text-cyan-400" />
             <span>What It Tracks</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+          <h2 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
             Six signals. One simple picture.
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
@@ -648,7 +648,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
           <div>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               See NutriBand in Action
             </h2>
             <p className="text-slate-300 text-sm mt-1">
@@ -671,14 +671,6 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Pilot Version Notice */}
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-semibold flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-          <span>
-            <strong>Pilot Version Notice:</strong> This site is a pilot version and is not yet completely deployed to the market. Live NutriBand™ biometric telemetry, fever alerts, and hardware kit reservations are currently running in pilot preview mode.
-          </span>
         </div>
 
         {/* 6 Stat Tiles for 6 Signals */}
@@ -959,8 +951,8 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
       ========================================================== */}
       <section id="telemetry-breakdown" className="space-y-4 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-white/10">
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight flex items-center gap-2.5">
-            <Activity className="w-6 h-6 text-cyan-400" />
+          <h2 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight flex items-center gap-2.5">
+            <Activity className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0" />
             <span>Detailed Telemetry Breakdown</span>
           </h2>
           <span className="text-xs text-slate-400 font-mono">(Click row to inspect)</span>
@@ -1350,7 +1342,7 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
           <Baby className="w-7 h-7" />
         </div>
         <div className="space-y-2.5 max-w-3xl mx-auto">
-          <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight leading-snug">
+          <h3 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight leading-snug">
             Empower Your Parenting with NutriBand
           </h3>
           <p className="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">

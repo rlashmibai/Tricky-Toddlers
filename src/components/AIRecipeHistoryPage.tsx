@@ -338,7 +338,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
                 <span>Saved AI Generations Log</span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+              <h1 className="text-lg sm:text-4xl font-black text-white tracking-tight">
                 AI Recipe History &amp; Pantry Search Log
               </h1>
 

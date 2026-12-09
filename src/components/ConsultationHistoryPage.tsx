@@ -209,8 +209,8 @@ export const ConsultationHistoryPage: React.FC = () => {
                 <Stethoscope className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Certified Pediatric Health Records</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight flex items-center gap-3">
-                <CalendarDays className="w-8 h-8 text-indigo-400" />
+              <h1 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight flex items-center gap-2 sm:gap-3">
+                <CalendarDays className="w-6 h-6 sm:w-8 sm:h-8 text-indigo-400 shrink-0" />
                 <span>Pediatric Consultation History</span>
               </h1>
               <p className="text-white/60 text-xs sm:text-sm mt-1.5 max-w-2xl leading-relaxed">

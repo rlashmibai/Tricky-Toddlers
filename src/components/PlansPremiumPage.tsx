@@ -110,7 +110,7 @@ export const PlansPremiumPage: React.FC = () => {
           <span>Tricky Toddlers Membership & Plans</span>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight text-balance">
+        <h1 className="text-xl sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight text-balance">
           Simple, Transparent <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-300 to-yellow-300">Parenting Plans</span>
         </h1>
 

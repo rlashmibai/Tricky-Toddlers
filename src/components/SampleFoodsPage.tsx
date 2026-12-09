@@ -775,7 +775,7 @@ export const SampleFoodsPage: React.FC = () => {
                     }
                   }}
                   placeholder="Type any food or brand (e.g. Cerelac, Lay's, Khichdi, Ragi Malt, Idli)..."
-                  className="w-full bg-[#131d33] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 relative z-10"
+                  className="w-full bg-[#131d33] border border-white/15 rounded-xl px-3.5 sm:px-4 py-3 text-xs sm:text-sm text-white placeholder-slate-400 placeholder:text-[11px] sm:placeholder:text-sm focus:outline-none focus:border-emerald-400 relative z-10"
                 />
                 {isCustomAutoOpen && customSearchDish.trim().length > 0 && customDishMatches.length > 0 && (
                   <div className="absolute left-0 right-0 top-full mt-2 bg-[#0b1326] border border-emerald-400/35 rounded-2xl shadow-2xl overflow-hidden z-50">

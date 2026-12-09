@@ -1181,7 +1181,7 @@ export const SearchSection: React.FC = () => {
           <span className="notranslate" translate="no">{t('aiPoweredParenting') || 'AI Powered Parenting'}</span>
         </div>
 
-        <h1 className="text-2xl sm:text-4xl md:text-5xl font-sans font-black tracking-tight leading-tight px-2">
+        <h1 className="text-xl sm:text-4xl md:text-5xl font-sans font-black tracking-tight leading-tight px-2">
           <span className="notranslate text-white" translate="no">{t('howCanHelp') || 'How can we help'} </span>
           <span className="notranslate italic font-serif bg-gradient-to-r from-teal-300 via-indigo-300 to-pink-400 bg-clip-text text-transparent" translate="no">
             {t('today') || 'today?'}
@@ -1240,7 +1240,7 @@ export const SearchSection: React.FC = () => {
                     ? `Ask any question about ${childName} (${childAge || '3 Months'}) - e.g. "What is an ideal wake window for a 3-month-old?" or "How to soothe evening colic & trapped gas?"`
                     : `Ask any question about ${childName} (${childAge || '2 yrs 6 mos'}) - e.g. "What calming scripts work best during a public tantrum?" or "Sensory meltdown vs boundary tantrum"`
                 }
-                className="w-full bg-transparent border-none text-sm sm:text-base md:text-lg text-white focus:outline-none resize-none placeholder:text-slate-500 leading-relaxed min-h-[56px]"
+                className="w-full bg-transparent border-none text-xs sm:text-base md:text-lg text-white focus:outline-none resize-none placeholder:text-slate-500 leading-relaxed min-h-[56px]"
               />
             </div>
 

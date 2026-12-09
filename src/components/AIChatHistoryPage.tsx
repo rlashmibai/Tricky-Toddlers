@@ -162,10 +162,10 @@ export const AIChatHistoryPage: React.FC = () => {
             <MessageCircle className="w-3.5 h-3.5" />
             <span>Parent Search History</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+          <h1 className="text-xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
             AI Chat & Pediatric Search History
           </h1>
-          <p className="text-slate-400 text-sm sm:text-base mt-2 max-w-3xl leading-relaxed">
+          <p className="text-slate-400 text-xs sm:text-base mt-2 max-w-3xl leading-relaxed">
             Review past questions asked by parents with timestamps, complete AI assessments, and instant filters by month and category.
           </p>
         </div>
@@ -175,7 +175,7 @@ export const AIChatHistoryPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             {/* Search Input */}
             <div className="md:col-span-6 relative">
-              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <div className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                 <Search className="w-4 h-4" />
               </div>
               <input
@@ -183,7 +183,7 @@ export const AIChatHistoryPage: React.FC = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search queries, keywords, or answers..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                className="w-full pl-9 pr-3 sm:pl-10 sm:pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm text-white placeholder-slate-500 placeholder:text-[11px] sm:placeholder:text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
               />
               {searchTerm && (
                 <button

@@ -15,12 +15,12 @@ export const CommunityGuidelines: React.FC = () => {
         Back
       </button>
 
-      <div className="bg-white/5 border border-white/10 rounded-3xl p-8 space-y-6">
-        <h1 className="text-3xl font-bold flex items-center gap-3 text-white">
-          <ShieldCheck className="w-8 h-8 text-cheerful-green" />
-          Community Guidelines
+      <div className="bg-white/5 border border-white/10 rounded-3xl p-5 sm:p-8 space-y-4 sm:space-y-6">
+        <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-2.5 sm:gap-3 text-white">
+          <ShieldCheck className="w-6 h-6 sm:w-8 sm:h-8 text-cheerful-green shrink-0" />
+          <span>Community Guidelines</span>
         </h1>
-        <p className="text-lg text-white/80">
+        <p className="text-sm sm:text-lg text-white/80">
           Welcome to our parent community! This is a safe, supportive, and positive space where parents can ask questions, share real-life experiences, and grow together. To ensure our community remains trustworthy and constructive for everyone, please follow these guidelines:
         </p>
       </div>

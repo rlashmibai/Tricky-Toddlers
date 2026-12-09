@@ -939,7 +939,7 @@ export const ProfilePage: React.FC = () => {
               </span>
             )}
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight text-balance">
+          <h1 className="text-xl sm:text-4xl font-black text-white tracking-tight text-balance">
             Account &amp; Regional Profile Settings
           </h1>
           <p className="text-white/50 text-sm mt-1 max-w-3xl leading-relaxed text-balance">

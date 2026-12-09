@@ -1142,7 +1142,7 @@ export const VaccineTracker: React.FC = () => {
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.1]">
+            <h1 className="text-xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.15]">
               Pediatric <span className="bg-gradient-to-r from-blue-300 via-cyan-300 to-teal-300 bg-clip-text text-transparent">Vaccine Tracker</span>
             </h1>
 
@@ -1235,13 +1235,13 @@ export const VaccineTracker: React.FC = () => {
           
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by vaccine (e.g., MMR, Polio, Flu, BCG, Typhoid)..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#09111e] border border-white/10 text-white text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 transition-colors"
+              className="w-full pl-9 pr-3 sm:pl-10 sm:pr-4 py-2.5 rounded-xl bg-[#09111e] border border-white/10 text-white text-xs sm:text-sm placeholder:text-[11px] sm:placeholder:text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 transition-colors"
             />
             {searchQuery && (
               <button

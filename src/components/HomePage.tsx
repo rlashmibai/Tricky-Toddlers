@@ -423,7 +423,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="absolute -top-24 -right-24 w-80 h-80 bg-amber-500/10 blur-[100px] rounded-full pointer-events-none" />
 
         <div className="relative z-10 space-y-5 md:space-y-4 w-full">
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight text-center md:text-left">
+          <h2 className="text-lg sm:text-3xl md:text-4xl font-black text-white tracking-tight text-center md:text-left">
             What Makes <span className="notranslate" translate="no">Tricky Toddlers</span> Different?
           </h2>
 
@@ -521,7 +521,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <Layers className="w-3.5 h-3.5" />
               <span>16-in-1 Feature Directory</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight mt-1 text-balance">
+            <h2 className="text-xl sm:text-3xl md:text-4xl font-black text-white tracking-tight mt-1 text-balance">
               All Features at a Glance
             </h2>
           </div>
@@ -626,7 +626,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <Sparkles className="w-4 h-4" />
             <span>Connected Health Ecosystem</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight text-balance">
+          <h2 className="text-xl sm:text-3xl md:text-4xl font-black text-white tracking-tight text-balance">
             How It Works
           </h2>
         </div>
@@ -781,7 +781,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="absolute -top-24 -right-24 w-80 h-80 bg-cyan-500/10 blur-[100px] rounded-full pointer-events-none" />
 
         <div className="relative z-10 space-y-4 w-full">
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-snug text-balance">
+          <h2 className="text-lg sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-snug text-balance">
             <span className="notranslate" translate="no">Tricky Toddlers</span> speaks the language of Indian families.
           </h2>
 
@@ -818,7 +818,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>Safety, Trust &amp; Ethics First</span>
           </div>
-          <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight text-balance">
+          <h2 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight text-balance">
             How Responsible AI is Built into <span className="notranslate" translate="no">Tricky Toddlers</span>
           </h2>
         </div>

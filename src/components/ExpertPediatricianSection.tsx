@@ -2445,7 +2445,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                       className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1"
                     >
                       <div className="relative flex-1">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           aria-label="Search hospital name, facility type, locality, or PIN/ZIP code"
@@ -2456,7 +2456,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                             setHospitalSearch(val);
                             if (!val.trim()) setActiveFacilityChip('all');
                           }}
-                          className="w-full bg-[#141f38] border border-white/15 rounded-xl pl-11 pr-10 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-400 font-medium"
+                          className="w-full bg-[#141f38] border border-white/15 rounded-xl pl-10 pr-9 sm:pl-11 sm:pr-10 py-3 text-xs sm:text-sm text-white placeholder-slate-400 placeholder:text-[11px] sm:placeholder:text-sm focus:outline-none focus:border-indigo-400 font-medium"
                         />
                         {hospitalSearch && (
                           <button

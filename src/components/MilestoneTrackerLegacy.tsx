@@ -1384,7 +1384,7 @@ export const MilestoneTrackerLegacy: React.FC = () => {
           <Baby className="w-4 h-4 text-cheerful-blue animate-pulse" />
           <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-white/80">Indian IAP &amp; FSSAI Standards · Personalized for {childName}</span>
         </motion.div>
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1.5 tracking-tight uppercase">
+        <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-white mb-1.5 tracking-tight uppercase">
           {lt('heroTitle')}
         </h1>
         <p className="text-white/60 text-xs sm:text-sm w-full max-w-3xl mx-auto px-2 font-normal leading-relaxed">

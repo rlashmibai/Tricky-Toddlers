@@ -1099,7 +1099,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
           <div id="solid-guide-title" className="scroll-mt-24 relative overflow-hidden rounded-3xl border border-emerald-500/25 p-5 sm:p-6 mb-6 bg-gradient-to-br from-[#0a1626] via-[#0f2136] to-[#08121f] shadow-xl">
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-4xl">
-                <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-3xl font-black text-white tracking-tight flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <span>AI NutriChef:</span>
                   <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 bg-clip-text text-transparent">Your Kitchen Assistant</span>
                 </h1>

@@ -1088,17 +1088,17 @@ export const CommunityBoard: React.FC = () => {
   return (
     <div className="w-full space-y-6">
       {/* Header and Intro Section */}
-      <header className="bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-3 sm:space-y-4">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">Welcome to the Parent Circle</h1>
-        <p className="text-xs sm:text-base lg:text-xl text-white/70">A safe space to ask questions, share wins, and learn from other parents.</p>
+      <header className="bg-white/5 border border-white/10 rounded-3xl p-4 sm:p-8 text-center space-y-2.5 sm:space-y-4">
+        <h1 className="text-[17px] min-[390px]:text-lg sm:text-3xl lg:text-4xl font-bold text-white leading-tight">Welcome to the Parent Circle</h1>
+        <p className="text-[11px] sm:text-base lg:text-xl text-white/70 leading-relaxed">A safe space to ask questions, share wins, and learn from other parents.</p>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-2 sm:pt-4">
           <input
             type="text"
             placeholder="Search tips on sleep, potty training, or food..."
-            className="w-full sm:w-96 bg-white/5 border border-white/10 rounded-full px-6 py-3 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-cheerful-green"
+            className="w-full sm:w-96 bg-white/5 border border-white/10 rounded-full px-4 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-base text-white placeholder:text-[11px] sm:placeholder:text-sm placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-cheerful-green"
           />
-          <button onClick={() => navigate('/community-guidelines')} className="px-6 py-3 bg-white/10 text-white font-semibold rounded-full hover:bg-white/20 transition-all">
+          <button onClick={() => navigate('/community-guidelines')} className="px-5 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-base bg-white/10 text-white font-semibold rounded-full hover:bg-white/20 transition-all whitespace-nowrap">
             Read Community Guidelines
           </button>
         </div>
