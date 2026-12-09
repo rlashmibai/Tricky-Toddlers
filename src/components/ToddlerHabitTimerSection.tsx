@@ -8,16 +8,13 @@ import {
   Sparkles,
   Volume2,
   Trophy,
-  Bath,
-  Droplets,
-  Smile,
   Award
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { speakIndianEnglish } from '../lib/indianSpeech';
 
 export interface HabitTimerActivity {
-  id: 'potty' | 'brushing' | 'handwash' | 'bath';
+  id: 'potty' | 'brushing' | 'handwash' | 'bath' | 'food' | 'playtime' | 'reading';
   name: string;
   suggestedLabel: string;
   durationSeconds: number;
@@ -113,6 +110,66 @@ export const HABIT_TIMER_ACTIVITIES: HabitTimerActivity[] = [
     ],
     startVoicePrompt: 'Bath time timer started for 10 minutes. Have a happy splashy bath!',
     completeVoicePrompt: '10 minutes are up! Bath time is finished, time for a warm cozy towel!'
+  },
+  {
+    id: 'food',
+    name: 'Food / Mealtime',
+    suggestedLabel: '20 Minutes',
+    durationSeconds: 20 * 60,
+    emoji: '🍽️',
+    tagline: 'Calm, screen-free healthy eating without rushing',
+    color: 'from-rose-400 to-pink-500',
+    ringStroke: '#fb7185',
+    badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
+    borderClass: 'border-rose-400/40',
+    glowClass: 'shadow-rose-500/20',
+    steps: [
+      'Sit comfortably at the table with toys and screens put away.',
+      'Encourage small bites, unhurried chewing, and tasting new foods.',
+      'Wrap up cheerfully after 20 minutes without pressuring extra bites.'
+    ],
+    startVoicePrompt: 'Food timer started for 20 minutes. Let us sit nicely and enjoy a healthy meal!',
+    completeVoicePrompt: '20 minutes complete! Great job enjoying your meal! Time to wipe hands and face.'
+  },
+  {
+    id: 'playtime',
+    name: 'Playtime',
+    suggestedLabel: '30 Minutes',
+    durationSeconds: 30 * 60,
+    emoji: '🧸',
+    tagline: 'Active floor play, building blocks, and creative exploration',
+    color: 'from-lime-400 to-green-500',
+    ringStroke: '#84cc16',
+    badgeClass: 'bg-lime-500/20 text-lime-300 border-lime-400/40',
+    borderClass: 'border-lime-400/40',
+    glowClass: 'shadow-lime-500/20',
+    steps: [
+      'Set up a safe play mat with blocks, puzzles, or rolling balls.',
+      'Encourage open-ended imaginative play and joyful movement.',
+      'Give a friendly 2-minute heads-up before putting toys away together.'
+    ],
+    startVoicePrompt: 'Playtime timer started for 30 minutes. Have fun playing and exploring!',
+    completeVoicePrompt: '30 minutes complete! What awesome playtime! Now let us tidy up our toys together.'
+  },
+  {
+    id: 'reading',
+    name: 'Reading Time',
+    suggestedLabel: '15 Minutes',
+    durationSeconds: 15 * 60,
+    emoji: '📖',
+    tagline: 'Cozy picture-book reading for vocabulary and parent bonding',
+    color: 'from-violet-400 to-fuchsia-500',
+    ringStroke: '#c084fc',
+    badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-400/40',
+    borderClass: 'border-violet-400/40',
+    glowClass: 'shadow-violet-500/20',
+    steps: [
+      'Snuggle up in a quiet spot and let your child choose a picture book.',
+      'Point to colorful objects, act out sounds, and chat about the story.',
+      'Enjoy 15 minutes of relaxed reading to build early language skills.'
+    ],
+    startVoicePrompt: 'Reading timer started for 15 minutes. Let us open our story book and read together!',
+    completeVoicePrompt: '15 minutes complete! Wonderful reading together! Story time helps little minds grow.'
   }
 ];
 
@@ -267,7 +324,7 @@ export const ToddlerHabitTimerSection: React.FC = () => {
         <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight">
           ⏱️ Toddler Routine &amp; Habit Timers
         </h1>
-        <p className="text-white/65 text-[10px] sm:text-[11px] md:text-[11px] lg:text-sm font-medium max-w-none lg:max-w-2xl mx-auto leading-snug lg:leading-normal">
+        <p className="text-white/65 text-[10.5px] sm:text-[11px] md:text-[10.5px] lg:text-[13px] xl:text-sm font-medium max-w-none mx-auto md:whitespace-nowrap leading-snug lg:leading-normal px-1">
           Select an activity below and tap Start. The timer counts down automatically and stops with a cheerful voice alert when time is up!
         </p>
       </header>
@@ -288,7 +345,7 @@ export const ToddlerHabitTimerSection: React.FC = () => {
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-wider text-slate-300">
-                4 Activities
+                {HABIT_TIMER_ACTIVITIES.length} Activities
               </span>
             </div>
 
@@ -317,7 +374,7 @@ export const ToddlerHabitTimerSection: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs sm:text-base font-black text-white leading-snug sm:truncate">
+                          <span className="text-xs sm:text-base font-black text-white leading-snug">
                             {item.name}
                           </span>
                           {doneCount > 0 && (
@@ -327,7 +384,7 @@ export const ToddlerHabitTimerSection: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">
+                        <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
                           {item.tagline}
                         </p>
                       </div>

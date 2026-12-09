@@ -334,7 +334,7 @@ export const ALL_FAQ_ITEMS: FaqQuestionItem[] = [
     category: 'learning-community',
     question: 'What learning modules are included in Toddler Academy?',
     answer:
-      'Toddler Academy includes 10 interactive, voice-guided modules (with a quick Voice On/Off toggle): Habit Timers (Potty, Brush, Wash & Bath), Numbers (Talking Math & Calculator), Counting, First Words (100 Essential Words), Sentence Builder (A–Z Phonics & Words), Colors, Emotions, Body Parts, Shapes, and Animal Sounds.'
+      'Toddler Academy includes 10 interactive, voice-guided modules (with a quick Voice On/Off toggle): Habit Timers (Potty, Brush, Wash, Bath, Food, Playtime & Reading), Numbers (Talking Math & Calculator), Counting, First Words (100 Essential Words), Sentence Builder (A–Z Phonics & Words), Colors, Emotions, Body Parts, Shapes, and Animal Sounds.'
   },
   {
     id: 'lc-2',

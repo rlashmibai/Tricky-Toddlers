@@ -1900,7 +1900,7 @@ export const LearningCenter: React.FC = () => {
                 <span className="text-sm font-black uppercase tracking-widest text-white/60">Routine Builder</span>
               </motion.div>
               <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white mb-2 tracking-tighter uppercase">Routine Scheduler</h1>
-              <p className="text-white/40 font-bold max-w-lg mx-auto">
+              <p className="text-white/40 font-bold max-w-none mx-auto">
                 Check off your daily activities. Complete bedtime chores to sleep like a star, or morning ones to start the day!
               </p>
             </header>
@@ -2125,7 +2125,7 @@ export const LearningCenter: React.FC = () => {
               <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight uppercase">
                 My First Words Palace
               </h1>
-              <p className="text-white/60 text-[10.5px] sm:text-[11.5px] lg:text-sm font-medium mt-0.5 max-w-none lg:max-w-xl mx-auto leading-snug">
+              <p className="text-white/60 text-[10.5px] sm:text-[11.5px] lg:text-sm font-medium mt-0.5 max-w-none mx-auto leading-snug">
                 100 essential toddler first words: Family, Food, Nature, Animals, Daily Items & Actions
               </p>
             </header>
