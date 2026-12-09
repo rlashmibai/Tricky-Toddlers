@@ -144,8 +144,11 @@
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 .mobile-scroll-top-pos {
-  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
-  right: 0.875rem;
+  bottom: calc(max(0.625rem, env(safe-area-inset-bottom, 0px)) + 0.75rem);
+  left: calc(50% + 6.875rem);
+  right: auto;
+  width: 2rem;
+  height: 2rem;
 }
 .mobile-toast-pos {
   bottom: calc(4.85rem + env(safe-area-inset-bottom, 0px));
@@ -164,7 +167,10 @@
   }
   .mobile-scroll-top-pos {
     bottom: 1.5rem;
+    left: auto;
     right: 1.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
   .mobile-toast-pos {
     bottom: 1.25rem;
@@ -196,6 +202,36 @@
   }
   .landscape-hidden {
     display: none !important;
+  }
+}
+
+@keyframes tt-marquee-ltr {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100vw, 0, 0);
+  }
+}
+
+.tt-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  white-space: nowrap;
+  will-change: transform;
+  animation: tt-marquee-ltr 14s linear infinite;
+}
+
+@media (min-width: 640px) {
+  .tt-marquee-track {
+    animation-duration: 19s;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tt-marquee-track {
+    animation-duration: 26s;
   }
 }
 

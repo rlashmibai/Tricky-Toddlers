@@ -472,7 +472,40 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      <nav className="glass-nav border-b border-white/10 bg-[#070b14]/95 backdrop-blur-xl sticky top-0 z-[100] shadow-2xl">
+      <header className="sticky top-0 z-[100] w-full">
+        {/* Extreme Top Left-to-Right Single-Line Announcement Ticker (Mobile, Tablet & Laptop) */}
+        <div
+          role="region"
+          aria-label="Pilot version notice"
+          className="w-full overflow-hidden bg-gradient-to-r from-[#0e1736] via-[#1b1443] to-[#0d2438] border-b border-indigo-400/35 py-1.5 shadow-[0_2px_16px_rgba(79,70,229,0.22)] relative"
+        >
+          <div className="w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_2.5%,black_97.5%,transparent)]">
+            <div className="tt-marquee-track">
+              <span className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-semibold tracking-wide whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)] shrink-0" />
+                <span className="text-amber-300 font-black">Pilot Version</span>
+                <span className="text-slate-100">
+                  {' '}- Built for a school competition. Not for public release.{' '}
+                </span>
+                {!isSessionActive ? (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickGuestClick()}
+                    className="text-emerald-300 hover:text-emerald-200 font-extrabold underline decoration-emerald-400/60 underline-offset-2 cursor-pointer transition-colors"
+                  >
+                    Try Free Guest Access Demo
+                  </button>
+                ) : (
+                  <span className="text-emerald-300 font-extrabold">
+                    Try Free Guest Access Demo
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <nav className="border-b border-white/10 bg-[#070b14]/95 backdrop-blur-xl relative shadow-2xl">
         {/* Mobile Portrait & Landscape Slim 1-Row Top Bar: Logo, Guest/Profile, Language */}
         <div className="nav-mobile-only">
           <div className="px-3.5 py-2 landscape-compact-header flex items-center justify-between gap-2">
@@ -1331,6 +1364,7 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
       </nav>
+      </header>
 
       {/* Mandatory Profile Setup Notice if user attempts to leave profile before saving */}
       {setupNotice && (

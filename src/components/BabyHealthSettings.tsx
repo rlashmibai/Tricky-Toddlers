@@ -31,7 +31,7 @@ import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
-import { ALL_VACCINES } from './VaccineTracker';
+import { ALL_VACCINES, reconcileVaccinesWithSchedule } from './VaccineTracker';
 import { ChildProfileSelector } from './ChildProfileSelector';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
@@ -280,29 +280,43 @@ export const BabyHealthSettings: React.FC = () => {
     return ['Baby-led weaning (BLW)', 'Finger foods'];
   });
 
-  // Vaccinations (strictly 0% completed by default, all 42 official IAP vaccines Upcoming)
+  // Vaccinations (strictly 0% completed by default, reconciled to updated IAP-ACVIP 2025 schedule)
   const [vaccinations, setVaccinations] = useState<VaccineRecord[]>(() => {
+    const toRecords = (list: any[]): VaccineRecord[] =>
+      reconcileVaccinesWithSchedule(list).map(v => ({
+        id: v.id,
+        ageMilestone: v.ageMilestone,
+        vaccineName: v.vaccineName,
+        diseaseProtected: v.diseaseProtected,
+        status: v.status,
+        doseNumber: v.doseNumber,
+        recommendedDate: v.recommendedWindow,
+        dateAdministered: v.dateAdministered || '',
+        notes: v.notes || v.description || '',
+        isCustom: v.isCustom || false
+      }));
+
     try {
       const savedV2 = localStorage.getItem('comprehensive_baby_vaccines_v2');
       if (savedV2) {
         const parsed = JSON.parse(savedV2);
-        if (Array.isArray(parsed) && parsed.length >= 40) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return toRecords(parsed);
       }
       const savedV3 = localStorage.getItem('baby_vaccinations_v3');
       if (savedV3) {
         const parsed = JSON.parse(savedV3);
-        if (Array.isArray(parsed) && parsed.length >= 40) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return toRecords(parsed);
       }
       const savedV2Old = localStorage.getItem('baby_vaccinations_v2');
       if (savedV2Old) {
         const parsed = JSON.parse(savedV2Old);
-        if (Array.isArray(parsed) && parsed.length >= 40) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return toRecords(parsed);
       }
     } catch (e) {}
 
-    // Only load profile vaccinations if explicitly set in v2+ and has full 40+ schedule
-    if ((profile as any)?.vaccinationsVersion === 'v2' && profile?.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length >= 40) {
-      return profile.vaccinations;
+    // Only load profile vaccinations if explicitly set in v2+
+    if ((profile as any)?.vaccinationsVersion === 'v2' && profile?.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length > 0) {
+      return toRecords(profile.vaccinations);
     }
 
     return DEFAULT_VACCINES.map(v => ({ ...v, status: 'Upcoming' as const, dateAdministered: '' }));
@@ -369,8 +383,21 @@ export const BabyHealthSettings: React.FC = () => {
       if (profile.allergiesIntolerances && Array.isArray(profile.allergiesIntolerances)) setAllergiesIntolerances(profile.allergiesIntolerances);
       if (profile.otherAllergyIntolerance !== undefined) setOtherAllergyIntolerance(profile.otherAllergyIntolerance);
       if (profile.feedingStyles && Array.isArray(profile.feedingStyles)) setFeedingStyles(profile.feedingStyles);
-      if ((profile as any)?.vaccinationsVersion === 'v2' && profile.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length >= 40) {
-        setVaccinations(profile.vaccinations);
+      if ((profile as any)?.vaccinationsVersion === 'v2' && profile.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length > 0) {
+        setVaccinations(
+          reconcileVaccinesWithSchedule(profile.vaccinations).map(v => ({
+            id: v.id,
+            ageMilestone: v.ageMilestone,
+            vaccineName: v.vaccineName,
+            diseaseProtected: v.diseaseProtected,
+            status: v.status,
+            doseNumber: v.doseNumber,
+            recommendedDate: v.recommendedWindow,
+            dateAdministered: v.dateAdministered || '',
+            notes: v.notes || v.description || '',
+            isCustom: v.isCustom || false
+          }))
+        );
       }
     }
   }, [profile, isAccountUser, selectedChildId]);
@@ -382,8 +409,21 @@ export const BabyHealthSettings: React.FC = () => {
         const saved = localStorage.getItem('comprehensive_baby_vaccines_v2');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length >= 40) {
-            setVaccinations(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setVaccinations(
+              reconcileVaccinesWithSchedule(parsed).map(v => ({
+                id: v.id,
+                ageMilestone: v.ageMilestone,
+                vaccineName: v.vaccineName,
+                diseaseProtected: v.diseaseProtected,
+                status: v.status,
+                doseNumber: v.doseNumber,
+                recommendedDate: v.recommendedWindow,
+                dateAdministered: v.dateAdministered || '',
+                notes: v.notes || v.description || '',
+                isCustom: v.isCustom || false
+              }))
+            );
           }
         }
       } catch (e) {}

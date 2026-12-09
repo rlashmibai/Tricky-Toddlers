@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Sparkles, 
@@ -22,17 +21,16 @@ import {
   HeartPulse, 
   Check, 
   ArrowRight, 
+  ArrowDown,
   Zap, 
   Crown, 
   Layers,
   ChevronDown,
-  HelpCircle,
   ShieldAlert,
   Syringe,
   MessageSquare,
   FileText,
   Compass,
-  Languages,
   UserPlus,
   LogIn
 } from 'lucide-react';
@@ -55,7 +53,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const navigate = useNavigate();
   const { language, setLanguage, t } = useLanguage();
   const { isSessionActive, setSessionActive, loginAsGuest } = useAuth();
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [activeWorkflowStep, setActiveWorkflowStep] = useState<number | null>(0);
   const [featurePreviewGroup, setFeaturePreviewGroup] = useState<'all' | 'ai' | 'trackers' | 'wearables' | 'food-store' | 'doctors' | 'kids-parents'>('all');
   const [premiumActivated] = useState<boolean>(() => {
     return localStorage.getItem('tricky_toddlers_premium_unlocked') === 'true' || localStorage.getItem('user_plan') === 'comprehensive' || localStorage.getItem('user_plan') === 'essential';
@@ -633,7 +631,138 @@ export const HomePage: React.FC<HomePageProps> = ({
           </h2>
         </div>
 
-        <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-white/95 shadow-xl w-full flex items-center justify-center p-2.5 sm:p-4">
+        {/* Mobile-Only Vertical Step-by-Step Button Workflow (< 768px) */}
+        <div className="flex flex-col items-center md:hidden w-full">
+          {[
+            {
+              step: 1,
+              title: 'Register',
+              summary: 'Create your child’s profile with age and basic details.',
+              points: ["Child's Name & Date of Birth", 'Growth & Allergy Basics', 'Single Connected Child Profile'],
+              badgeBg: 'bg-blue-600 text-white',
+              activeBorder: 'border-blue-400/70 bg-blue-950/50',
+              idleBorder: 'border-blue-500/30 bg-[#0d182e]/90',
+              arrowColor: 'text-blue-400',
+            },
+            {
+              step: 2,
+              title: 'Collect',
+              summary: 'Gather daily inputs from FoodLens AI, NutriBand & Health Records.',
+              points: ['FoodLens AI scans food labels', 'NutriBand tracks daily wellness', 'Health Records & vaccinations'],
+              badgeBg: 'bg-cyan-500 text-slate-950',
+              activeBorder: 'border-cyan-400/70 bg-cyan-950/40',
+              idleBorder: 'border-cyan-500/30 bg-[#0d182e]/90',
+              arrowColor: 'text-cyan-400',
+            },
+            {
+              step: 3,
+              title: 'Analyse',
+              summary: 'AI analyses nutrition, wellness, and developmental patterns.',
+              points: ['AI Nutrition Data checks', 'Wellness & Sleep Data signals', 'Developmental Data tracking'],
+              badgeBg: 'bg-indigo-500 text-white',
+              activeBorder: 'border-indigo-400/70 bg-indigo-950/50',
+              idleBorder: 'border-indigo-500/30 bg-[#0d182e]/90',
+              arrowColor: 'text-indigo-400',
+            },
+            {
+              step: 4,
+              title: 'Personalise',
+              summary: 'Generates customised, age-appropriate recommendations.',
+              points: ['Healthier food choices', 'Better sleep routine', 'Age-appropriate activities & tips'],
+              badgeBg: 'bg-emerald-500 text-slate-950',
+              activeBorder: 'border-emerald-400/70 bg-emerald-950/40',
+              idleBorder: 'border-emerald-500/30 bg-[#0d182e]/90',
+              arrowColor: 'text-emerald-400',
+            },
+            {
+              step: 5,
+              title: 'Alert',
+              summary: 'Receive timely reminders and important safety notifications.',
+              points: ['Vaccination & checkup reminders', 'Unhealthy food warnings', 'Abnormal vitals alerts'],
+              badgeBg: 'bg-amber-500 text-slate-950',
+              activeBorder: 'border-amber-400/70 bg-amber-950/40',
+              idleBorder: 'border-amber-500/30 bg-[#0d182e]/90',
+              arrowColor: 'text-amber-400',
+            },
+            {
+              step: 6,
+              title: 'Monitor',
+              summary: 'Continuously updates your child’s wellness profile over time.',
+              points: ['Track Progress every week', 'Update Insights automatically', 'Continuous adaptive learning'],
+              badgeBg: 'bg-sky-500 text-slate-950',
+              activeBorder: 'border-sky-400/70 bg-sky-950/40',
+              idleBorder: 'border-sky-500/30 bg-[#0d182e]/90',
+              arrowColor: 'text-sky-400',
+            },
+          ].map((item, idx) => {
+            const isOpen = activeWorkflowStep === idx;
+            return (
+              <React.Fragment key={item.step}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => {
+                    playSound('click');
+                    setActiveWorkflowStep(isOpen ? null : idx);
+                  }}
+                  className={`w-full text-left rounded-2xl border p-4 transition-all active:scale-[0.99] shadow-lg ${
+                    isOpen ? item.activeBorder : item.idleBorder
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span
+                        className={`w-8 h-8 rounded-full font-black text-sm flex items-center justify-center shrink-0 shadow ${item.badgeBg}`}
+                      >
+                        {item.step}
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <div className="text-base font-extrabold text-white leading-tight">
+                          {item.title}
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-300 leading-snug">
+                          {item.summary}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 shrink-0 mt-1 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-white' : ''
+                      }`}
+                    />
+                  </div>
+
+                  {isOpen && (
+                    <ul className="mt-3 pt-2.5 border-t border-white/10 pl-11 space-y-1.5">
+                      {item.points.map((pt) => (
+                        <li key={pt} className="text-xs text-slate-200 flex items-center gap-2">
+                          <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </button>
+
+                <div className="flex flex-col items-center py-1.5" aria-hidden="true">
+                  <div className="w-7 h-7 rounded-full bg-white/[0.06] border border-white/15 flex items-center justify-center">
+                    <ArrowDown className={`w-4 h-4 ${item.arrowColor}`} />
+                  </div>
+                </div>
+              </React.Fragment>
+            );
+          })}
+
+          <div className="w-full rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-blue-600/20 via-cyan-500/20 to-emerald-500/20 px-4 py-3 text-center">
+            <span className="text-sm font-black text-white tracking-wide flex items-center justify-center gap-2">
+              <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
+              <span>A Brighter Tomorrow</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Tablet & Laptop View (Strictly Unchanged >= 768px) */}
+        <div className="hidden md:flex relative rounded-3xl overflow-hidden border border-white/10 bg-white/95 shadow-xl w-full items-center justify-center p-2.5 sm:p-4">
           <img 
             src="/child-wellness-journey.svg" 
             alt="Child Wellness Journey - A Brighter Tomorrow: 1 Register, 2 Collect, 3 Analyse, 4 Personalise, 5 Alert, 6 Monitor"
@@ -652,11 +781,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="absolute -top-24 -right-24 w-80 h-80 bg-cyan-500/10 blur-[100px] rounded-full pointer-events-none" />
 
         <div className="relative z-10 space-y-4 w-full">
-          <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-cyan-300 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-balance">
-            <Languages className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span>Speaking the Language of Indian Families</span>
-          </div>
-
           <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-snug text-balance">
             <span className="notranslate" translate="no">Tricky Toddlers</span> speaks the language of Indian families.
           </h2>
@@ -828,142 +952,6 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span>Smart fever &amp; movement alerts</span>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* =========================================================
-          8. FREQUENTLY ASKED QUESTIONS (FAQ) SECTION
-      ========================================================== */}
-      <section id="faq-section" className="w-full space-y-6 rounded-3xl sm:rounded-[2.25rem] border border-indigo-500/25 bg-gradient-to-b from-[#0c1322] via-[#090e1a] to-[#050810] p-6 sm:p-8 lg:p-10 shadow-2xl text-left scroll-mt-20">
-        <div className="w-full space-y-2 text-center md:text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-black tracking-wider uppercase">
-            <HelpCircle className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <span>Parenting &amp; Platform FAQs</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
-            Frequently Asked Questions
-          </h2>
-          <p className="text-xs sm:text-sm md:text-base text-slate-300 leading-relaxed">
-            Everything you need to know about tracking your child’s milestones, nutrition, safe learning, and pediatric care in one place.
-          </p>
-        </div>
-
-        <div className="w-full space-y-3">
-          {[
-            {
-              question: 'Which features are designed specifically for children, and can I track more than one child?',
-              answer:
-                'While interactive play tabs like Toddler Academy, Toddler Tales, and Toddler TV are specially designed for toddlers, all other features, including the AI Parenting Assistant, AI NutriChef, FoodLens AI, Pediatric Care, and Health Trackers, are common and support children across all growing stages. Yes, you can manage up to two child profiles and switch between them anytime to get personalized milestones, vaccine schedules, and meal ideas for each child.'
-            },
-            {
-              question: 'How do AI NutriChef and FoodLens AI help with picky eaters and food allergies?',
-              answer:
-                'AI NutriChef generates custom, age-appropriate recipes based on the ingredients you have at home and automatically respects your saved Dietary Preferences (such as Vegetarian, Jain, Eggitarian, zero refined sugar, or specific allergies). FoodLens AI lets you snap or upload a photo of any meal to get an instant nutritional breakdown, choking-hazard check, and child-friendly serving tips.'
-            },
-            {
-              question: 'Are the developmental milestones and immunization schedules aligned with Indian pediatric standards?',
-              answer:
-                'Yes. Our Milestone Tracker (covering motor, cognitive, speech, and social skills) and Vaccine Tracker follow standard Indian Academy of Pediatrics (IAP), ICMR-NIN, and FSSAI guidelines, complete with due-date tracking and downloadable PDF health summaries for your pediatrician visits.'
-            },
-            {
-              question: 'Is the AI Parenting Assistant a replacement for my child’s pediatrician?',
-              answer:
-                'No. The AI Parenting Assistant and Pediatric Care guides provide 24/7 educational support for everyday parenting questions, like sleep regressions, teething relief, and tantrum calming, while highlighting red-flag symptoms so you know when to consult your pediatrician directly.'
-            },
-            {
-              question: 'How is screen time kept safe in Toddler Academy, Toddler Tales, and Toddler TV?',
-              answer:
-                'Unlike passive, overstimulating video feeds, Toddler Academy focuses on interactive, bite-sized learning modules (First Words, Numbers, Emotions, Shapes, and Animal Sounds) with gentle audio feedback, while Toddler Tales and Toddler TV offer curated, ad-free stories and rhymes designed for calm co-viewing.'
-            },
-            {
-              question: 'Can I use Tricky Toddlers in Indian regional languages?',
-              answer:
-                'Yes! You can switch the app interface and AI guidance across 12 supported Indian languages, including English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, Punjabi, Assamese, and Odia, from the top language selector.'
-            },
-            {
-              question: 'How does Free Guest Access work, and is my family’s data private?',
-              answer:
-                'Clicking Free Guest Access gives you free access to explore all features immediately with a pre-loaded sample profile without signing up. When you create your own account, your child’s logs, photos, and health records are stored privately in your encrypted account and never shared publicly unless you choose to post in Community Help or Parent Connect.'
-            },
-            {
-              question: 'What is the difference between the Free plan and Premium plans?',
-              answer:
-                'Every parent gets access to core trackers, learning modules, and community support. Upgrading to a Monthly (₹299/mo), Yearly (₹2,499/yr), or Lifetime (₹4,999) plan unlocks unlimited AI Assistant consultations, unlimited FoodLens AI scans, personalized meal plans, downloadable pediatric PDF reports, and priority expert Q&A.'
-            }
-          ].map((faq, idx) => {
-            const isOpen = openFaqIndex === idx;
-            return (
-              <div
-                key={idx}
-                className={`w-full glass-card rounded-2xl border transition-all duration-200 overflow-hidden ${
-                  isOpen
-                    ? 'border-indigo-400/40 bg-indigo-950/30 shadow-lg shadow-indigo-500/10'
-                    : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/20'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('pop');
-                    setOpenFaqIndex(isOpen ? null : idx);
-                  }}
-                  aria-expanded={isOpen}
-                  className="w-full px-4 sm:px-6 py-4 sm:py-5 text-left flex items-center justify-between gap-4 cursor-pointer"
-                >
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-black shrink-0 mt-0.5 sm:mt-0">
-                      {idx + 1}
-                    </span>
-                    <span className="text-sm sm:text-base font-bold text-white leading-snug">
-                      {faq.question}
-                    </span>
-                  </div>
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center border shrink-0 transition-transform duration-200 ${
-                      isOpen
-                        ? 'bg-indigo-500/25 border-indigo-400/40 text-indigo-300 rotate-180'
-                        : 'bg-white/5 border-white/10 text-slate-400'
-                    }`}
-                  >
-                    <ChevronDown className="w-4 h-4" />
-                  </div>
-                </button>
-
-                <AnimatePresence initial={false}>
-                  {isOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2, ease: 'easeInOut' }}
-                    >
-                      <div className="px-4 sm:px-6 pb-4 sm:pb-5 pt-2 border-t border-white/10 text-[13px] sm:text-sm text-slate-300 leading-relaxed sm:pl-16">
-                        {faq.answer}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="pt-3 md:pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 md:gap-3 border-t border-white/10 text-center md:text-left">
-          <p className="text-xs sm:text-sm text-slate-300">
-            Want deeper answers by topic? Browse all 32 questions across 8 categories including Pediatric Care, AI NutriChef, FoodLens AI, NutriBand™, and Community Help.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              playSound('glass');
-              navigate('/faq');
-            }}
-            className="w-full max-w-xs sm:max-w-none sm:w-auto justify-center px-5 py-3 md:py-2.5 min-h-[44px] md:min-h-0 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 hover:text-white text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shrink-0 cursor-pointer"
-          >
-            <HelpCircle className="w-4 h-4 text-indigo-300" />
-            <span>View Full Categorized FAQs</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
         </div>
       </section>
 

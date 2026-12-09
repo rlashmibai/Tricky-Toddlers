@@ -64,7 +64,6 @@ import {
   Sunrise,
   Moon,
   UserPlus,
-  Globe,
   Star
 } from 'lucide-react';
 import { collection, addDoc, getDocs, query, where, orderBy, deleteDoc, doc, onSnapshot, serverTimestamp } from 'firebase/firestore';
@@ -1148,7 +1147,6 @@ export const ExpertPediatricianSection: React.FC = () => {
   const [selectedMapHospital, setSelectedMapHospital] = useState<GoogleListedHospital | null>(null);
   const [mapAnchorHospital, setMapAnchorHospital] = useState<GoogleListedHospital | null>(null);
   const [expandedReviewsPlaceId, setExpandedReviewsPlaceId] = useState<string | null>(null);
-  const [detailsHoursExpanded, setDetailsHoursExpanded] = useState<boolean>(false);
   const [executedSearchQuery, setExecutedSearchQuery] = useState<string>('');
   const [searchLabel, setSearchLabel] = useState<string>('');
   const [searchType, setSearchType] = useState<string>('city_browse');
@@ -1156,10 +1154,26 @@ export const ExpertPediatricianSection: React.FC = () => {
   const [searchBounds, setSearchBounds] = useState<MapSearchBounds | null>(null);
   const [searchRevision, setSearchRevision] = useState<number>(0);
   const [activeFacilityChip, setActiveFacilityChip] = useState<string>('all');
+  const mapWrapperRef = useRef<HTMLDivElement | null>(null);
   const suppressNextCityEffectRef = useRef<boolean>(false);
   const searchAbortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
   const debounceTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!selectedMapHospital) return;
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (mapWrapperRef.current?.contains(target)) return;
+      if (target.closest('[data-hospital-card="true"]')) return;
+      setSelectedMapHospital(null);
+    };
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+    };
+  }, [selectedMapHospital]);
 
   const FACILITY_TYPE_CHIPS = [
     { id: 'all', label: 'Pediatric & Children (Default)', query: '' },
@@ -1221,7 +1235,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       const clinicLabel = getHospitalClinicLabel(hosp, listToUse);
       const resolvedCity = extractCityFromAddress(hosp.address, selectedCity);
       setSelectedMapHospital(hosp);
-      setDetailsHoursExpanded(false);
       setSelectedClinic(clinicLabel);
       setSelectedHospitalAddress(hosp.address || '');
       const docs = getDoctorsForClinic(clinicLabel, resolvedCity, selectedState, hosp.address || '');
@@ -1283,7 +1296,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       setLoadingGoogleHospitals(true);
       setHospitalsError(null);
       setMapAnchorHospital(null);
-      setDetailsHoursExpanded(false);
 
       if (trimmedQuery) {
         void trackFeatureAction('Pediatric Care', `Hospital Map Searched: ${trimmedQuery}`, 'pediatric');
@@ -1358,7 +1370,7 @@ export const ExpertPediatricianSection: React.FC = () => {
             const first = hospitalsList[0];
             const firstLabel = getHospitalClinicLabel(first, hospitalsList);
             const resolvedCity = extractCityFromAddress(first.address, city);
-            setSelectedMapHospital(first);
+            setSelectedMapHospital(null);
             setSelectedClinic(firstLabel);
             setSelectedHospitalAddress(first.address || '');
             const docs = getDoctorsForClinic(firstLabel, resolvedCity, state, first.address || '');
@@ -1402,7 +1414,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       setLoadingGoogleHospitals(true);
       setHospitalsError(null);
       setMapAnchorHospital(null);
-      setDetailsHoursExpanded(false);
       setExecutedSearchQuery('');
       setActiveFacilityChip('all');
       setSearchLabel(`GPS (${radiusKm} km radius)`);
@@ -1459,7 +1470,7 @@ export const ExpertPediatricianSection: React.FC = () => {
             const first = hospitalsList[0];
             const firstLabel = getHospitalClinicLabel(first, hospitalsList);
             const resolvedCity = extractCityFromAddress(first.address, selectedCity);
-            setSelectedMapHospital(first);
+            setSelectedMapHospital(null);
             setSelectedClinic(firstLabel);
             setSelectedHospitalAddress(first.address || '');
             const docs = getDoctorsForClinic(firstLabel, resolvedCity, selectedState, first.address || '');
@@ -1582,7 +1593,7 @@ export const ExpertPediatricianSection: React.FC = () => {
         setHospitalsError(
           err.code === 1
             ? 'Location permission denied. Please allow GPS location access in your browser settings or search by City above.'
-            : 'Could not detect live GPS signal. Showing Google-listed hospitals for your selected city.'
+            : 'Could not detect live GPS signal. Showing hospitals for your selected city.'
         );
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -2304,14 +2315,11 @@ export const ExpertPediatricianSection: React.FC = () => {
                     </div>
                     <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                       {executedSearchQuery
-                        ? `Google-Listed Hospitals near "${searchLabel || executedSearchQuery}"`
+                        ? `Hospitals near "${searchLabel || executedSearchQuery}"`
                         : lookupMode === 'gps' && gpsLocation
-                        ? `Google-Listed Pediatric Hospitals Near Your GPS (${gpsRadiusKm} km)`
-                        : `Google-Listed Pediatric Hospitals in ${cleanCityName(selectedCity)}`}
+                        ? `Pediatric Hospitals Near Your GPS (${gpsRadiusKm} km)`
+                        : `Pediatric Hospitals in ${cleanCityName(selectedCity)}`}
                     </h2>
-                    <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                      100% real hospitals verified directly from Google Maps Places API (New) with live ratings, street addresses, and authentic Google Reviews.
-                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -2592,33 +2600,35 @@ export const ExpertPediatricianSection: React.FC = () => {
                   </div>
                 )}
 
-                {/* Interactive Google Map + Dynamic Live Facility Details Panel */}
+                {/* Interactive Full-Width Google Map */}
                 {mapsApiKey && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                    {/* Left Column (7 cols): Persistent Interactive Google Map */}
-                    <div className="lg:col-span-7 rounded-3xl overflow-hidden border border-white/15 shadow-2xl h-[440px] sm:h-[520px] lg:h-[560px] w-full relative bg-slate-900">
-                      <APIProvider apiKey={mapsApiKey} libraries={['marker']}>
-                        <GoogleMap
-                          mapId="DEMO_MAP_ID"
-                          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                          defaultZoom={12}
-                          defaultCenter={
-                            searchCenter ||
-                            selectedMapHospital?.location ||
-                            gpsLocation ||
-                            filteredGoogleHospitals[0]?.location ||
-                            { lat: 12.9716, lng: 77.5946 }
-                          }
-                          gestureHandling="greedy"
-                          zoomControl={true}
-                          scrollwheel={true}
-                          draggable={true}
-                          disableDoubleClickZoom={false}
-                          keyboardShortcuts={true}
-                          fullscreenControl={true}
-                          disableDefaultUI={false}
-                          className="w-full h-full"
-                        >
+                  <div
+                    ref={mapWrapperRef}
+                    className="rounded-3xl overflow-hidden border border-white/15 shadow-2xl h-[320px] sm:h-[380px] lg:h-[420px] w-full relative bg-slate-900"
+                  >
+                    <APIProvider apiKey={mapsApiKey} libraries={['marker']}>
+                      <GoogleMap
+                        mapId="DEMO_MAP_ID"
+                        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+                        defaultZoom={12}
+                        defaultCenter={
+                          searchCenter ||
+                          selectedMapHospital?.location ||
+                          gpsLocation ||
+                          filteredGoogleHospitals[0]?.location ||
+                          { lat: 12.9716, lng: 77.5946 }
+                        }
+                        gestureHandling="greedy"
+                        zoomControl={true}
+                        scrollwheel={true}
+                        draggable={true}
+                        disableDoubleClickZoom={false}
+                        keyboardShortcuts={true}
+                        fullscreenControl={true}
+                        disableDefaultUI={false}
+                        onClick={() => setSelectedMapHospital(null)}
+                        className="w-full h-full"
+                      >
                           <MapCameraController
                             selectedHospital={selectedMapHospital}
                             gpsLocation={lookupMode === 'gps' ? gpsLocation : null}
@@ -2669,7 +2679,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                             <InfoWindow
                               key={`iw-${searchRevision}-${selectedMapHospital.placeId}`}
                               position={selectedMapHospital.location}
-                              disableAutoPan={true}
+                              disableAutoPan={false}
                               onCloseClick={() => setSelectedMapHospital(null)}
                             >
                               <div className="text-slate-900 p-1.5 max-w-[250px] space-y-1.5">
@@ -2707,234 +2717,6 @@ export const ExpertPediatricianSection: React.FC = () => {
                           No hospitals matched &ldquo;{executedSearchQuery || hospitalSearch || searchLabel}&rdquo; in this view. Try clearing or switching facility filters.
                         </div>
                       )}
-                    </div>
-
-                    {/* Right Column (5 cols): Dynamically Populated Selected Facility Details Panel */}
-                    <aside
-                      aria-label="Selected Hospital Details Panel"
-                      className="lg:col-span-5 rounded-3xl bg-[#111b32] border border-indigo-400/25 p-5 sm:p-6 shadow-2xl flex flex-col justify-between min-h-[440px] lg:h-[560px]"
-                    >
-                      {loadingGoogleHospitals ? (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 py-10">
-                          <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
-                          <div className="text-sm font-bold text-white">Loading Facility Details...</div>
-                          <p className="text-xs text-slate-400 max-w-xs">
-                            Fetching verified Google Maps address, hours, phone, and reviews.
-                          </p>
-                        </div>
-                      ) : selectedMapHospital ? (
-                        <div key={`details-${searchRevision}-${selectedMapHospital.placeId}`} className="flex flex-col h-full justify-between gap-4 overflow-hidden">
-                          <div className="space-y-4 overflow-y-auto pr-1 flex-1">
-                            {/* Panel Header */}
-                            <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
-                              <div className="space-y-1">
-                                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5 flex-wrap">
-                                  <span>{selectedMapHospital.categoryLabel || 'Verified Medical Facility'}</span>
-                                  {typeof selectedMapHospital.distanceKm === 'number' && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="text-sky-300">{selectedMapHospital.distanceKm} km away</span>
-                                    </>
-                                  )}
-                                  {selectedMapHospital.openNow !== null && selectedMapHospital.openNow !== undefined && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className={selectedMapHospital.openNow ? 'text-emerald-300' : 'text-rose-300'}>
-                                        {selectedMapHospital.openNow ? 'Open Now' : 'Closed'}
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                                <h3 className="text-lg sm:text-xl font-black text-white leading-snug">
-                                  {selectedMapHospital.name}
-                                </h3>
-                              </div>
-                            </div>
-
-                            {/* Rating & Address */}
-                            <div className="space-y-2.5 text-xs sm:text-sm">
-                              {selectedMapHospital.rating !== null && (
-                                <div className="flex items-center gap-2 text-amber-300 font-bold">
-                                  <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
-                                  <span>{selectedMapHospital.rating.toFixed(1)}</span>
-                                  <span className="text-slate-400 font-medium">
-                                    ({selectedMapHospital.userRatingCount.toLocaleString()} Google reviews)
-                                  </span>
-                                </div>
-                              )}
-
-                              <div className="flex items-start gap-2.5 text-slate-200">
-                                <MapPin className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-                                <span className="leading-relaxed">{selectedMapHospital.address}</span>
-                              </div>
-
-                              {selectedMapHospital.editorialSummary && (
-                                <p className="text-xs text-slate-300 italic leading-relaxed">
-                                  {selectedMapHospital.editorialSummary}
-                                </p>
-                              )}
-                            </div>
-
-                            {/* Quick Contact & Links */}
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                              {selectedMapHospital.phone && (
-                                <a
-                                  href={`tel:${selectedMapHospital.phone.replace(/[^0-9+]/g, '')}`}
-                                  className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 flex items-center gap-1.5 transition-colors"
-                                >
-                                  <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                                  <span>{selectedMapHospital.phone}</span>
-                                </a>
-                              )}
-                              {selectedMapHospital.websiteUri && (
-                                <a
-                                  href={selectedMapHospital.websiteUri}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 flex items-center gap-1.5 transition-colors"
-                                >
-                                  <Globe className="w-3.5 h-3.5 text-sky-400" />
-                                  <span>Website</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                              )}
-                              <a
-                                href={selectedMapHospital.directionsUri}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 flex items-center gap-1.5 transition-colors"
-                              >
-                                <Navigation className="w-3.5 h-3.5 text-indigo-300" />
-                                <span>Directions</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                              <a
-                                href={selectedMapHospital.googleMapsUri}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 flex items-center gap-1.5 transition-colors"
-                              >
-                                <MapPin className="w-3.5 h-3.5 text-rose-400" />
-                                <span>Maps</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-
-                            {/* Opening Hours */}
-                            {selectedMapHospital.weekdayHours && selectedMapHospital.weekdayHours.length > 0 && (
-                              <div className="p-3.5 rounded-2xl bg-[#0d1424]/80 border border-white/10 space-y-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailsHoursExpanded((prev) => !prev)}
-                                  className="w-full flex items-center justify-between text-xs font-bold text-slate-200 cursor-pointer"
-                                >
-                                  <span className="flex items-center gap-2">
-                                    <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                                    <span>Weekly Opening Hours</span>
-                                  </span>
-                                  <ChevronDown
-                                    className={`w-4 h-4 text-slate-400 transition-transform ${
-                                      detailsHoursExpanded ? 'rotate-180' : ''
-                                    }`}
-                                  />
-                                </button>
-                                {detailsHoursExpanded && (
-                                  <ul className="space-y-1 text-[11px] text-slate-300 pt-1 border-t border-white/10">
-                                    {selectedMapHospital.weekdayHours.map((line, i) => (
-                                      <li key={i} className="leading-relaxed">
-                                        {line}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            )}
-
-                            {/* Google Review Summary & Top Reviews */}
-                            {selectedMapHospital.reviewSummary && (
-                              <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/20 text-xs text-indigo-100 leading-relaxed">
-                                <div className="font-bold text-indigo-300 uppercase tracking-wider text-[10px] mb-1">
-                                  Google Reviews Summary
-                                </div>
-                                {selectedMapHospital.reviewSummary}
-                              </div>
-                            )}
-
-                            {selectedMapHospital.reviews && selectedMapHospital.reviews.length > 0 && (
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="font-bold uppercase tracking-wider text-amber-300">
-                                    Latest Google Reviews
-                                  </span>
-                                  <a
-                                    href={selectedMapHospital.reviewsUri}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-amber-200 hover:text-white underline font-semibold flex items-center gap-1"
-                                  >
-                                    <span>All Reviews</span>
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                </div>
-                                {selectedMapHospital.reviews.slice(0, 2).map((rev, idx) => (
-                                  <div key={idx} className="p-3 rounded-2xl bg-[#0d1424]/70 border border-white/10 space-y-1 text-xs">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="font-bold text-white truncate">{rev.authorName}</span>
-                                      <span className="text-amber-300 font-bold shrink-0">
-                                        ★ {rev.rating} {rev.relativeTime && `· ${rev.relativeTime}`}
-                                      </span>
-                                    </div>
-                                    {rev.text && (
-                                      <p className="text-slate-300 leading-relaxed line-clamp-3">{rev.text}</p>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Panel Footer CTA Synced with Step 02 */}
-                          <div className="pt-3 border-t border-white/10 space-y-2.5 shrink-0">
-                            <div className="text-xs text-slate-300 flex items-center justify-between gap-2">
-                              <span className="truncate">
-                                Synced Specialist: <strong className="text-white">{selectedDoc.name}</strong>
-                              </span>
-                              <span className="text-emerald-300 font-bold shrink-0">Step 02 Ready</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectGoogleHospital(selectedMapHospital, true)}
-                              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
-                            >
-                              <span>Select &amp; Book Consultation</span>
-                              <ArrowRight className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 py-10 px-4">
-                          <Building2 className="w-10 h-10 text-slate-500" />
-                          <div className="text-base font-bold text-white">No Facility Selected</div>
-                          <p className="text-xs sm:text-sm text-slate-400 max-w-xs leading-relaxed">
-                            Search by ZIP/PIN code (e.g., 560100), facility type (e.g., hospital), or click any map pin to inspect verified hospital details here.
-                          </p>
-                          {(hospitalSearch || activeFacilityChip !== 'all') && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHospitalSearch('');
-                                setExecutedSearchQuery('');
-                                setActiveFacilityChip('all');
-                                void fetchCityGoogleHospitals(selectedCity, selectedState);
-                              }}
-                              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
-                            >
-                              Reset Search Filter
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </aside>
                   </div>
                 )}
 
@@ -2963,7 +2745,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                   <div className="p-14 rounded-3xl bg-white/[0.02] border border-white/10 flex flex-col items-center justify-center gap-3 text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
                     <div className="text-base font-bold text-white">
-                      Fetching live Google-listed hospitals from Google Maps Places API...
+                      Fetching live hospitals...
                     </div>
                   </div>
                 ) : displayedGoogleHospitals.length === 0 ? (
@@ -2996,6 +2778,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                         return (
                           <div
                             key={hosp.placeId || idx}
+                            data-hospital-card="true"
                             onClick={() => handleSelectGoogleHospital(hosp, false)}
                             className={`bg-[#121c33] border rounded-3xl p-6 sm:p-7 space-y-5 transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                               isSelectedHospital
@@ -3151,7 +2934,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                         <div className="text-xs sm:text-sm text-slate-300">
                           {showAllHospitals ? (
                             <span>
-                              Showing all <strong className="text-white">{orderedGoogleHospitals.length}</strong> Google-listed hospitals in {activeLocationDisplay}.
+                              Showing all <strong className="text-white">{orderedGoogleHospitals.length}</strong> hospitals in {activeLocationDisplay}.
                             </span>
                           ) : (
                             <span>

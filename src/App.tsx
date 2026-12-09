@@ -459,13 +459,13 @@ const ScrollToTopButton: React.FC = () => {
       }}
       aria-label="Scroll to top"
       title="Scroll to top"
-      className={`fixed mobile-scroll-top-pos z-50 w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg shadow-black/40 border border-slate-200 hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer group ${
+      className={`fixed mobile-scroll-top-pos z-[96] rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg shadow-black/40 border border-slate-200 hover:bg-slate-100 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer group ${
         isVisible
           ? 'opacity-100 translate-y-0 pointer-events-auto'
           : 'opacity-0 translate-y-3 pointer-events-none'
       }`}
     >
-      <ArrowUp className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-slate-900 stroke-[2.5] group-hover:-translate-y-0.5 transition-transform" />
+      <ArrowUp className="w-3.5 h-3.5 md:w-4.5 md:h-4.5 text-slate-900 stroke-[2.5] group-hover:-translate-y-0.5 transition-transform" />
     </button>
   );
 };

@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Clock, Sun, Moon, Calendar, Check, Star, RefreshCw, Sparkles, 
-  Trophy, Smile, HelpCircle, Shield, AlertCircle, Award, Compass, Heart,
-  Info, Loader2, ChevronRight
+  Clock, Check, Star, Trophy, Loader2
 } from 'lucide-react';
 import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -229,7 +227,7 @@ export const RoutineTracker: React.FC = () => {
       </div>
 
       {/* Child Profile Selector (Scoped to Routine Coach) */}
-      <div className="flex justify-center mb-6 max-w-2xl mx-auto">
+      <div className="flex justify-center mb-4 max-w-2xl mx-auto">
         <ChildProfileSelector
           selectedChildId={pageChildId}
           onSelectChild={(id) => {
@@ -241,157 +239,78 @@ export const RoutineTracker: React.FC = () => {
         />
       </div>
 
-      {/* Age Group Switcher */}
-      <div className="mb-8 bg-white/[0.03] p-2.5 rounded-[2rem] border border-white/10 shadow-lg">
-        <div className="text-xs font-black uppercase tracking-wider text-white/40 mb-2 px-3 text-left">
-          Select Child Age Bracket
-        </div>
-        {/* Mobile & Tablet (< lg): Age Bracket Dropdown */}
-        <div className="lg:hidden px-1 pb-1">
-          <select
-            aria-label="Select Child Age Bracket"
-            value={selectedAgeGroup}
-            onChange={(e) => {
-              playSound('click');
-              setSelectedAgeGroup(e.target.value);
-              setShowCelebration(false);
-            }}
-            className="w-full min-h-[44px] bg-[#0b1329] border border-cheerful-blue/40 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-black uppercase text-white focus:outline-none focus:border-cheerful-blue cursor-pointer"
-          >
-            {AGE_GROUPS.map((g) => (
-              <option key={g.id} value={g.id} className="bg-slate-900 text-white">
-                {g.emoji} {g.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Desktop (>= lg): Age Bracket Grid */}
-        <div className="hidden lg:grid lg:grid-cols-6 gap-2">
-          {AGE_GROUPS.map((g) => {
-            const isActive = selectedAgeGroup === g.id;
-            return (
-              <button
-                key={g.id}
-                onClick={() => {
+      {/* Main Checklist Card */}
+      <div className="bg-slate-900/60 border border-white/10 rounded-3xl md:rounded-[2rem] p-4 sm:p-6 shadow-2xl relative overflow-hidden mb-8">
+        
+        {/* Compact One-Line Two-Filter Control Bar (All Layouts: Mobile, Tablet, Desktop) */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10 mb-5">
+          
+          {/* Two Compact Filters Side-by-Side in One Line */}
+          <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto lg:flex lg:items-center lg:gap-3">
+            <div className="min-w-0 lg:w-52">
+              <select
+                aria-label="Select Child Age Bracket"
+                value={selectedAgeGroup}
+                onChange={(e) => {
                   playSound('click');
-                  setSelectedAgeGroup(g.id);
+                  setSelectedAgeGroup(e.target.value);
                   setShowCelebration(false);
                 }}
-                className={`px-3 py-3.5 rounded-2xl text-xs font-black tracking-tight flex flex-col items-center justify-center gap-1 transition-all transform hover:scale-[1.03] active:scale-95 cursor-pointer border ${
-                  isActive
-                    ? 'bg-cheerful-blue text-slate-950 shadow-xl shadow-cheerful-blue/30 border-white/20'
-                    : 'bg-white/5 text-white/50 border-transparent hover:bg-white/10 hover:text-white'
-                }`}
+                className="w-full h-10 bg-[#0b1329] border border-white/15 hover:border-cheerful-blue/50 rounded-xl px-3 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-cheerful-blue cursor-pointer truncate transition-colors"
               >
-                <span className="text-2xl leading-none">{g.emoji}</span>
-                <span className="uppercase">{g.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                {AGE_GROUPS.map((g) => (
+                  <option key={g.id} value={g.id} className="bg-slate-900 text-white">
+                    {g.emoji} {g.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-
-      {/* Main Checklist Card */}
-      <div className="bg-slate-900/60 border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-2xl relative overflow-hidden mb-8">
-        
-        {/* Toggle time-of-day selector */}
-        <div className="flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-6 pb-6 border-b border-white/5 mb-8">
-          
-          {/* Mobile & Tablet (< lg): Time-of-Day Dropdown */}
-          <div className="lg:hidden w-full">
-            <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block mb-1.5 px-1">
-              Routine Time Filter
-            </label>
-            <select
-              aria-label="Select Routine Time of Day"
-              value={selectedTimeType}
-              onChange={(e) => {
-                playSound('click');
-                setSelectedTimeType(e.target.value as 'morning' | 'evening' | 'bedtime' | 'all');
-              }}
-              className="w-full min-h-[44px] bg-[#0b1329] border border-white/15 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-black uppercase text-white focus:outline-none focus:border-cheerful-blue cursor-pointer"
-            >
-              <option value="morning" className="bg-slate-900 text-white">☀️ Morning</option>
-              <option value="evening" className="bg-slate-900 text-white">🌤️ Afternoon</option>
-              <option value="bedtime" className="bg-slate-900 text-white">🌙 Bedtime</option>
-              <option value="all" className="bg-slate-900 text-white">🌟 All Routines</option>
-            </select>
+            <div className="min-w-0 lg:w-44">
+              <select
+                aria-label="Select Routine Time of Day"
+                value={selectedTimeType}
+                onChange={(e) => {
+                  playSound('click');
+                  setSelectedTimeType(e.target.value as 'morning' | 'evening' | 'bedtime' | 'all');
+                  setShowCelebration(false);
+                }}
+                className="w-full h-10 bg-[#0b1329] border border-white/15 hover:border-cheerful-blue/50 rounded-xl px-3 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-cheerful-blue cursor-pointer truncate transition-colors"
+              >
+                <option value="all" className="bg-slate-900 text-white">🌟 All Routines</option>
+                <option value="morning" className="bg-slate-900 text-white">☀️ Morning</option>
+                <option value="evening" className="bg-slate-900 text-white">🌤️ Afternoon</option>
+                <option value="bedtime" className="bg-slate-900 text-white">🌙 Bedtime</option>
+              </select>
+            </div>
           </div>
 
-          {/* Desktop (>= lg): Time Tabs */}
-          <div className="hidden lg:flex bg-black/30 p-1.5 rounded-2xl border border-white/5 w-auto gap-1">
-            <button
-              onClick={() => { playSound('click'); setSelectedTimeType('morning'); }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                selectedTimeType === 'morning'
-                  ? 'bg-cheerful-yellow text-slate-950 shadow-lg font-black'
-                  : 'text-white/40 hover:text-white/60'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5 shrink-0" />
-              Morning ☀️
-            </button>
-            <button
-              onClick={() => { playSound('click'); setSelectedTimeType('evening'); }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                selectedTimeType === 'evening'
-                  ? 'bg-orange-500 text-white shadow-lg font-black'
-                  : 'text-white/40 hover:text-white/60'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5 shrink-0 text-white" />
-              Afternoon 🌤️
-            </button>
-            <button
-              onClick={() => { playSound('click'); setSelectedTimeType('bedtime'); }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                selectedTimeType === 'bedtime'
-                  ? 'bg-indigo-600 text-white shadow-lg font-black'
-                  : 'text-white/40 hover:text-white/60'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5 shrink-0 text-indigo-300" />
-              Bedtime 🌙
-            </button>
-            <button
-              onClick={() => { playSound('click'); setSelectedTimeType('all'); }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                selectedTimeType === 'all'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg font-black'
-                  : 'text-white/40 hover:text-white/60'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-              All 🌟
-            </button>
-          </div>
-
-          {/* Section scoreboard with All Done & Reset */}
-          <div className="flex items-center gap-4 bg-black/20 px-5 py-2.5 rounded-2xl border border-white/5 w-full md:w-auto justify-between select-none">
-            <div className="text-left">
-              <span className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Progress</span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xl font-black text-white">
+          {/* Compact Scoreboard with All Done & Reset */}
+          <div className="flex items-center justify-between lg:justify-end gap-3 bg-black/25 px-3.5 py-2 rounded-xl border border-white/10 w-full lg:w-auto shrink-0 select-none">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white/50">Progress</span>
+              <div className="flex items-center gap-1">
+                <span className="text-sm sm:text-base font-black text-white tabular-nums">
                   {completedCount} / {totalCount}
                 </span>
-                <Star className="w-4 h-4 text-cheerful-yellow fill-cheerful-yellow animate-pulse shrink-0" />
+                <Star className="w-3.5 h-3.5 text-cheerful-yellow fill-cheerful-yellow shrink-0" />
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={handleSelectAllSection}
-                className="px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-emerald-200 rounded-lg text-[9px] font-black uppercase tracking-widest border border-emerald-500/30 transition-all cursor-pointer flex items-center gap-1"
+                className="px-2.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-emerald-200 rounded-lg text-[10px] font-black uppercase tracking-wider border border-emerald-500/30 transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 title="Mark all items in this section completed"
               >
                 <Check className="w-3 h-3 stroke-[3]" />
-                All Done
+                <span>All Done</span>
               </button>
               <button
+                type="button"
                 onClick={handleResetSection}
-                className="px-3.5 py-1.5 bg-white/5 hover:bg-white/10 text-white/50 hover:text-white rounded-lg text-[9px] font-black uppercase tracking-widest border border-white/5 transition-all cursor-pointer"
+                className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 text-white/60 hover:text-white rounded-lg text-[10px] font-black uppercase tracking-wider border border-white/10 transition-all cursor-pointer whitespace-nowrap"
               >
                 Reset
               </button>

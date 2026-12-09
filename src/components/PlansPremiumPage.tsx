@@ -91,10 +91,15 @@ export const PlansPremiumPage: React.FC = () => {
       </div>
 
       {/* Pilot Version Notice */}
-      <div className="max-w-5xl mx-auto p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-semibold flex items-start gap-3 text-left">
-        <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+      <div className="max-w-5xl mx-auto p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-semibold flex flex-col items-center justify-center gap-1 text-center leading-relaxed">
+        <div className="inline-flex items-center justify-center gap-2 flex-wrap">
+          <Info className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
+          <span>
+            <strong>Pilot Version Notice:</strong> This site is a pilot version and is not yet completely deployed to the market.
+          </span>
+        </div>
         <span>
-          <strong>Pilot Version Notice:</strong> This site is a pilot version and is not yet completely deployed to the market. Subscription plans, billing tiers, and membership checkout currently operate in preview mode.
+          Subscription plans, billing tiers, and membership checkout currently operate in preview mode.
         </span>
       </div>
 

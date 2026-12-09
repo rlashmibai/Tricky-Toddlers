@@ -96,16 +96,16 @@ function getStrictQuestionExplainabilityFallback(
         "Fast, calm steps keep the airway open and protect your child's breathing. Following tested back blows and getting a doctor check right away stops small emergencies from turning serious.",
       standards: [
         {
-          title: 'How to stop a child from choking — NHS',
-          url: 'https://www.nhs.uk/baby/first-aid-and-safety/first-aid/how-to-stop-a-child-from-choking/',
-          authority: 'NHS (UK National Health Service)',
-          note: 'Step-by-step back blows, chest thrusts, and emergency calls.',
+          title: 'IAP: Guidelines for First Aid (PDF)',
+          url: 'https://iapindia.org/pdf/Guidelines-for-First-Aid.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Official Indian pediatric emergency stabilization steps.',
         },
         {
-          title: 'Choking & First Aid — MedlinePlus',
-          url: 'https://medlineplus.gov/choking.html',
-          authority: 'U.S. National Library of Medicine (NIH)',
-          note: 'Government medical guide for airway blockages and rescue steps.',
+          title: 'IAP: Prevention of Accidents and Injuries (PDF)',
+          url: 'https://iapindia.org/pdf/Guidelines-for-Parents-Prevention-of-Accidents-and-Injuries-updated.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Indian pediatric home and choking hazard safety guidelines.',
         },
       ],
     };
@@ -121,16 +121,16 @@ function getStrictQuestionExplainabilityFallback(
       summary: `${agePhrase} a child's big feelings grow faster than their talking and calm-down skills. Short, kind words keep everyone safe and help their body settle faster than long talks or shouting.`,
       standards: [
         {
-          title: 'Temper tantrums — NHS',
-          url: 'https://www.nhs.uk/baby/babys-development/behaviour/temper-tantrums/',
-          authority: 'NHS (UK National Health Service)',
-          note: 'Official guide on why tantrums happen and calm de-escalation steps.',
+          title: 'IAP: Thumb-sucking, Temper Tantrums and PICA (PDF)',
+          url: 'https://iapindia.org/pdf/IAP-Parental-Guideline-Thumb-sucking-Temper-Tantrums-and-PICA.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Official Indian pediatric guide for toddler tantrums and calm care.',
         },
         {
-          title: 'Temper tantrums — MedlinePlus Medical Encyclopedia',
-          url: 'https://medlineplus.gov/ency/article/001922.htm',
-          authority: 'U.S. National Library of Medicine (NIH)',
-          note: 'Government medical overview of toddler emotions and safe boundaries.',
+          title: 'WHO Positive Parenting & Safe Discipline Overview',
+          url: 'https://www.who.int/news-room/fact-sheets/detail/child-maltreatment',
+          authority: 'World Health Organization (WHO)',
+          note: 'WHO recommendations on calm, non-violent parenting routines.',
         },
       ],
     };
@@ -143,16 +143,16 @@ function getStrictQuestionExplainabilityFallback(
         'A mild fever means the body is fighting germs, while comfort and sips of fluids stop dehydration. Checking warning signs early lets you know right when a doctor needs to look.',
       standards: [
         {
-          title: 'Fever in children — NHS',
-          url: 'https://www.nhs.uk/symptoms/fever-in-children/',
-          authority: 'NHS (UK National Health Service)',
-          note: 'Home comfort care and warning signs for when to see a doctor.',
-        },
-        {
-          title: 'IAP Guidelines for Fever (PDF)',
+          title: 'IAP: Guidelines for Fever (PDF)',
           url: 'https://iapindia.org/pdf/IAP-Guidelines-for-Fever.pdf',
           authority: 'Indian Academy of Pediatrics (IAP)',
-          note: 'Safe temperature care, fluids, and pediatric red flags.',
+          note: 'Safe Indian fever comfort, fluids, and doctor warning signs.',
+        },
+        {
+          title: 'IAP: Child having Fever with Cough (PDF)',
+          url: 'https://iapindia.org/pdf/Ch-080-Fever-and-cough-IAP-Parental-Guidelines-28112021.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Official Indian pediatric guidance for cough, cold, and fever.',
         },
       ],
     };
@@ -162,19 +162,19 @@ function getStrictQuestionExplainabilityFallback(
     return {
       topicKey: 'potty_hygiene',
       summary:
-        'Children learn toilet habits smoothly once their body feels ready and feet sit flat without rushing. Gentle praise after meals works much better than pressure or scolding.',
+        'Children learn potty habits smoothly once their body feels ready and feet sit flat without rushing. Calm praise after meals helps their body relax and learn faster than pressure.',
       standards: [
         {
-          title: 'Toddler Development & Readiness — MedlinePlus',
-          url: 'https://medlineplus.gov/toddlerdevelopment.html',
-          authority: 'U.S. National Library of Medicine (NIH)',
-          note: 'Official signs that a toddler is body-ready for toilet routines.',
+          title: 'IAP: Guideline for Enuresis and Encopresis (PDF)',
+          url: 'https://iapindia.org/pdf/200921-Guideline-for-Enuresis-and-Encopresis.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Official Indian pediatric guide on bladder and bowel control.',
         },
         {
-          title: 'IAP Guideline for Dental Care, Diapers and Hygiene (PDF)',
-          url: 'https://iapindia.org/pdf/200921-Guideline-for-Dental-Care-Diapers-and-Clothing.pdf',
-          authority: 'Indian Academy of Pediatrics (IAP)',
-          note: 'Gentle diaper transitions and child hygiene guidance.',
+          title: 'WHO Nurturing Care for Early Childhood Development Framework',
+          url: 'https://www.who.int/publications/i/item/9789241514064',
+          authority: 'World Health Organization (WHO)',
+          note: 'WHO guidance on toddler developmental readiness and care.',
         },
       ],
     };
@@ -187,16 +187,16 @@ function getStrictQuestionExplainabilityFallback(
         'Young babies cry when their tummies have trapped air or their brains get tired in the evening. Soft rhythmic holding, upright burping, and gentle bicycle legs ease discomfort fast.',
       standards: [
         {
-          title: 'Colic & Infant Soothing — NHS',
-          url: 'https://www.nhs.uk/conditions/colic/',
-          authority: 'NHS (UK National Health Service)',
-          note: 'Gentle holding, burping, and soothing steps when babies cry.',
+          title: 'IAP: Identifying a Sick Newborn (PDF)',
+          url: 'https://iapindia.org/pdf/1409-Ch-052-Identifying-sick-newborn-IAP-parental-Guideline.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Official Indian guide on newborn cues, crying, and red flags.',
         },
         {
-          title: 'Why babies cry and how to calm them — UNICEF',
-          url: 'https://www.unicef.org/parenting/child-care/why-babies-cry',
-          authority: 'UNICEF Parenting',
-          note: 'Safe ways to read early baby cues and settle evening fussiness.',
+          title: 'IAP: Physiological Variations in a Newborn (PDF)',
+          url: 'https://iapindia.org/pdf/Ch-050-Variations-in-Newborn-IAP-Parental-Guidelines.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Normal infant digestion, soothing, and early care guidance.',
         },
       ],
     };
@@ -209,16 +209,16 @@ function getStrictQuestionExplainabilityFallback(
         "A calm bedtime routine without screens tells your child's brain it is time to rest. Going to bed at a steady hour stops overtired meltdowns and helps them sleep deeper.",
       standards: [
         {
-          title: 'IAP Guidelines for Normal Sleep & Physical Activity (PDF)',
+          title: 'IAP: Guidelines for Normal Sleep & Physical Activity (PDF)',
           url: 'https://iapindia.org/pdf/Guidelines-for-Normal-Sleep-and-Physical-Activity.pdf',
           authority: 'Indian Academy of Pediatrics (IAP)',
-          note: 'Age-wise sleep hours, bedtime calm, and daytime activity targets.',
+          note: 'Official Indian age-wise sleep hours and bedtime habits.',
         },
         {
-          title: 'Healthy Sleep — MedlinePlus',
-          url: 'https://medlineplus.gov/healthysleep.html',
-          authority: 'U.S. National Library of Medicine (NIH)',
-          note: 'How steady bedtime routines help children rest deeply.',
+          title: 'WHO Guidelines on Physical Activity, Sedentary Behaviour & Sleep Under 5',
+          url: 'https://www.who.int/publications/i/item/9789241550536',
+          authority: 'World Health Organization (WHO)',
+          note: 'WHO 24-hour rest and active play targets under 5 years.',
         },
       ],
     };
@@ -231,16 +231,16 @@ function getStrictQuestionExplainabilityFallback(
         'Children pick up words and skills by watching your face and hearing short, clear sentences during play. Copying their sounds and naming everyday things builds strong talking habits.',
       standards: [
         {
-          title: 'Speech and Language Problems in Children — MedlinePlus',
-          url: 'https://medlineplus.gov/speechandlanguageproblemsinchildren.html',
-          authority: 'U.S. National Library of Medicine (NIH)',
-          note: 'Early talking milestones and when to check speech progress.',
-        },
-        {
-          title: 'IAP Early Childhood Development Guideline (PDF)',
+          title: 'IAP: Early Childhood Development (PDF)',
           url: 'https://iapindia.org/pdf/Ch-008ECD-Early-Childhood-Development.pdf',
           authority: 'Indian Academy of Pediatrics (IAP)',
-          note: 'Play, responsive talking, and milestone building blocks.',
+          note: 'Indian pediatric milestones for play, speech, and talking.',
+        },
+        {
+          title: 'IAP: Normal Development Guideline (PDF)',
+          url: 'https://iapindia.org/pdf/Ch-023-IAP-Parental-Guideline-Normal-Development.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Motor, speech, and social development milestones.',
         },
       ],
     };
@@ -253,16 +253,16 @@ function getStrictQuestionExplainabilityFallback(
         'Putting a tiny bite of a new food next to a favorite dish takes away mealtime stress. Simple home meals with iron and safe soft textures give kids steady energy to grow.',
       standards: [
         {
-          title: 'What to feed young children — NHS',
-          url: 'https://www.nhs.uk/baby/weaning-and-feeding/what-to-feed-young-children/',
-          authority: 'NHS (UK National Health Service)',
-          note: 'Balanced everyday meals, dairy, iron, and portion balance.',
+          title: 'ICMR-NIN Dietary Guidelines for Indians (PDF)',
+          url: 'https://www.nin.res.in/downloads/DietaryGuidelinesforNINwebsite.pdf',
+          authority: 'ICMR-National Institute of Nutrition (India)',
+          note: 'Official Indian nutrition standards, meal portions, and safe foods.',
         },
         {
-          title: 'Infant and young child feeding Fact Sheet — WHO',
-          url: 'https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding',
-          authority: 'World Health Organization (WHO)',
-          note: 'Global child feeding and safe growth standards.',
+          title: 'IAP: Guidelines for Healthy Eating and Junk Food (PDF)',
+          url: 'https://iapindia.org/pdf/IAP-Parental-Guideline-Ch-01-JUNK-food.pdf',
+          authority: 'Indian Academy of Pediatrics (IAP)',
+          note: 'Indian pediatric guidance for balanced meals and picky eaters.',
         },
       ],
     };
@@ -273,16 +273,16 @@ function getStrictQuestionExplainabilityFallback(
     summary: `${agePhrase} simple daily routines, clear words, and safe play match how your child's brain and body grow best right now.`,
     standards: [
       {
-        title: 'IAP Normal Development Guideline (PDF)',
+        title: 'IAP: Normal Development Guideline (PDF)',
         url: 'https://iapindia.org/pdf/Ch-023-IAP-Parental-Guideline-Normal-Development.pdf',
         authority: 'Indian Academy of Pediatrics (IAP)',
-        note: 'Age milestones, emotional security, and everyday routines.',
+        note: 'Indian pediatric age milestones and daily routines.',
       },
       {
-        title: 'Toddler Development — MedlinePlus',
-        url: 'https://medlineplus.gov/toddlerdevelopment.html',
-        authority: 'U.S. National Library of Medicine (NIH)',
-        note: 'Trusted government overview of language, motor, and social growth.',
+        title: 'WHO Nurturing Care for Early Childhood Development Framework',
+        url: 'https://www.who.int/publications/i/item/9789241514064',
+        authority: 'World Health Organization (WHO)',
+        note: 'WHO guidance on early childhood care and health.',
       },
     ],
   };
@@ -318,6 +318,7 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
   useEffect(() => {
     if (prefetchedReferences) {
       setFetchedRefs(prefetchedReferences);
+      setIsLoadingRefs(false);
     }
   }, [prefetchedReferences]);
 
@@ -390,6 +391,8 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
     return getStrictQuestionExplainabilityFallback(query, childName, childAge);
   }, [fetchedRefs, query, childName, childAge]);
 
+  const isWaitingForLiveExplainability = isLoadingRefs && !fetchedRefs?.explainability;
+
   return (
     <div className={compact ? 'mt-3 pt-3 border-t border-white/10 space-y-3 text-left' : 'mt-6 pt-5 border-t border-white/15 space-y-5 text-left'}>
       {/* 1. TOP REFERENCES SECTION (ABOVE EXPLAINABILITY) */}
@@ -402,85 +405,89 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
         </div>
 
         {isLoadingRefs && googleLinks.length === 0 && youtubeVideos.length === 0 ? (
-          <p className="text-xs text-slate-400">Finding top links and videos for this question...</p>
+          <p className="text-xs text-slate-400">Matching Indian parenting blogs and English videos for this topic...</p>
         ) : (
           <div className="space-y-4">
             {/* Read More */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span>Read More</span>
-              </div>
+            {googleLinks.length > 0 && (
               <div className="space-y-2">
-                {googleLinks.map((item, idx) => (
-                  <a
-                    key={`g-${idx}-${item.url}`}
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[44px] flex items-start justify-between gap-3 p-3 rounded-xl bg-white/[0.04] hover:bg-cyan-500/10 border border-white/10 hover:border-cyan-400/40 transition-colors group no-underline"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-xs sm:text-sm font-semibold text-slate-100 group-hover:text-cyan-200 leading-snug line-clamp-2">
-                        {idx + 1}. {item.title}
-                      </p>
-                      {item.source && (
-                        <span className="text-[11px] text-cyan-300/80 font-medium block">
-                          {item.source}
-                        </span>
-                      )}
-                    </div>
-                    <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-cyan-300 shrink-0 mt-0.5" />
-                  </a>
-                ))}
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span>Read More</span>
+                </div>
+                <div className="space-y-2">
+                  {googleLinks.map((item, idx) => (
+                    <a
+                      key={`g-${idx}-${item.url}`}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] flex items-start justify-between gap-3 p-3 rounded-xl bg-white/[0.04] hover:bg-cyan-500/10 border border-white/10 hover:border-cyan-400/40 transition-colors group no-underline"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="text-xs sm:text-sm font-semibold text-slate-100 group-hover:text-cyan-200 leading-snug line-clamp-2">
+                          {idx + 1}. {item.title}
+                        </p>
+                        {item.source && (
+                          <span className="text-[11px] text-cyan-300/80 font-medium block">
+                            {item.source}
+                          </span>
+                        )}
+                      </div>
+                      <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-cyan-300 shrink-0 mt-0.5" />
+                    </a>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Watch Videos */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <PlayCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                <span>Watch Videos</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {youtubeVideos.map((vid, idx) => (
-                  <a
-                    key={`yt-${idx}-${vid.url}`}
-                    href={vid.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[48px] flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/10 border border-white/10 hover:border-rose-400/40 transition-colors group no-underline"
-                  >
-                    {vid.videoId ? (
-                      <div className="relative w-20 h-12 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-white/10">
-                        <img
-                          src={`https://i.ytimg.com/vi/${vid.videoId}/mqdefault.jpg`}
-                          alt={vid.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
-                        />
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                          <PlayCircle className="w-5 h-5 text-white drop-shadow" />
+            {youtubeVideos.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <PlayCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  <span>Watch Videos</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {youtubeVideos.map((vid, idx) => (
+                    <a
+                      key={`yt-${idx}-${vid.url}`}
+                      href={vid.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[48px] flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/10 border border-white/10 hover:border-rose-400/40 transition-colors group no-underline"
+                    >
+                      {vid.videoId ? (
+                        <div className="relative w-20 h-12 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-white/10">
+                          <img
+                            src={`https://i.ytimg.com/vi/${vid.videoId}/mqdefault.jpg`}
+                            alt={vid.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                            <PlayCircle className="w-5 h-5 text-white drop-shadow" />
+                          </div>
                         </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0">
+                          <PlayCircle className="w-5 h-5 text-rose-400" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-rose-200 leading-snug line-clamp-2">
+                          {vid.title}
+                        </p>
+                        <span className="text-[10px] text-rose-300/80 font-bold uppercase tracking-wide mt-0.5 inline-flex items-center gap-1">
+                          Watch on YouTube
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </span>
                       </div>
-                    ) : (
-                      <div className="w-10 h-10 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0">
-                        <PlayCircle className="w-5 h-5 text-rose-400" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-rose-200 leading-snug line-clamp-2">
-                        {vid.title}
-                      </p>
-                      <span className="text-[10px] text-rose-300/80 font-bold uppercase tracking-wide mt-0.5 inline-flex items-center gap-1">
-                        Watch on YouTube
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </span>
-                    </div>
-                  </a>
-                ))}
+                    </a>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </section>
@@ -492,40 +499,43 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
             <BrainCircuit className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>Explainability</span>
           </h4>
-          {isLoadingRefs && !fetchedRefs?.explainability && (
-            <span className="text-[11px] text-emerald-300/70">Matching official standards...</span>
-          )}
         </div>
 
-        <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
-          {explainability.summary}
-        </p>
+        {isWaitingForLiveExplainability ? (
+          <p className="text-xs text-slate-400">Matching Indian pediatric standards (IAP / ICMR-NIN) & WHO guidance...</p>
+        ) : (
+          <>
+            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+              {explainability.summary}
+            </p>
 
-        <div className="space-y-2 pt-1">
-          {explainability.standards.map((std, sIdx) => (
-            <a
-              key={`${sIdx}-${std.url}`}
-              href={std.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[48px] flex items-start justify-between gap-3 p-3 rounded-xl bg-emerald-500/[0.06] hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-400/40 transition-colors group no-underline"
-            >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-emerald-200 group-hover:text-white">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="line-clamp-1">{std.title}</span>
-                </div>
-                {std.authority && (
-                  <p className="text-[11px] text-emerald-300/80 font-medium pl-5.5 truncate">
-                    {std.authority} · {formatShortDisplayUrl(std.url)}
-                  </p>
-                )}
-                <p className="text-[11px] text-slate-300 pl-5.5">{std.note}</p>
-              </div>
-              <ExternalLink className="w-4 h-4 text-emerald-400/70 group-hover:text-emerald-200 shrink-0 mt-0.5" />
-            </a>
-          ))}
-        </div>
+            <div className="space-y-2 pt-1">
+              {explainability.standards.map((std, sIdx) => (
+                <a
+                  key={`${sIdx}-${std.url}`}
+                  href={std.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[48px] flex items-start justify-between gap-3 p-3 rounded-xl bg-emerald-500/[0.06] hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-400/40 transition-colors group no-underline"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-emerald-200 group-hover:text-white">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span className="line-clamp-1">{std.title}</span>
+                    </div>
+                    {std.authority && (
+                      <p className="text-[11px] text-emerald-300/80 font-medium pl-5.5 truncate">
+                        {std.authority} · {formatShortDisplayUrl(std.url)}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-300 pl-5.5">{std.note}</p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-emerald-400/70 group-hover:text-emerald-200 shrink-0 mt-0.5" />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

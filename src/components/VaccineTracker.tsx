@@ -16,8 +16,6 @@ import {
   AlertCircle, 
   Info, 
   Baby, 
-  ChevronDown, 
-  ChevronUp, 
   Sparkles, 
   Stethoscope, 
   FileText,
@@ -43,7 +41,7 @@ export interface ComprehensiveVaccine {
   status: 'Completed' | 'Upcoming' | 'Scheduled';
   doseNumber: string;
   recommendedWindow: string;
-  category: 'Mandatory / Universal' | 'Recommended' | 'Optional';
+  category: 'Mandatory / Universal' | 'Recommended' | 'Conditional' | 'Optional';
   sideEffects: string;
   description: string;
   dateAdministered?: string;
@@ -63,10 +61,10 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     diseaseProtected: 'Tuberculosis (TB) and TB Meningitis',
     status: 'Upcoming',
     doseNumber: 'Single Dose',
-    recommendedWindow: 'Within 24 to 48 hours of birth',
+    recommendedWindow: 'At birth, preferably before hospital discharge',
     category: 'Mandatory / Universal',
     sideEffects: 'Small red bump at injection site which forms a tiny harmless scar after several weeks.',
-    description: 'Vital infant protection against severe disseminated tuberculosis and tubercular meningitis.'
+    description: 'Administer at birth, preferably before hospital discharge (no strict 48-hour cutoff; catch-up up to 1 year in UIP). Protects infants against severe TB and TB meningitis.'
   },
   {
     id: 'v-birth-opv',
@@ -76,23 +74,23 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     diseaseProtected: 'Poliomyelitis (Infantile Paralysis)',
     status: 'Upcoming',
     doseNumber: 'Zero Dose (Birth)',
-    recommendedWindow: 'Within 24 hours of birth',
+    recommendedWindow: 'As early as possible after birth',
     category: 'Mandatory / Universal',
     sideEffects: 'Extremely well tolerated, occasional mild spit-up.',
-    description: 'Provides local gut immunity to prevent wild poliovirus transmission from early days of life.'
+    description: 'Administered orally as early as possible after birth (within the first 15 days under UIP if missed at delivery).'
   },
   {
     id: 'v-birth-hepb',
     ageMilestone: 'At Birth',
     ageGroup: 'birth',
-    vaccineName: 'Hepatitis B (Hep B-0)',
+    vaccineName: 'Hepatitis B (Birth Dose)',
     diseaseProtected: 'Hepatitis B Viral Liver Infection',
     status: 'Upcoming',
-    doseNumber: 'Birth Dose',
-    recommendedWindow: 'Within 24 hours of birth (crucial within 12 hrs)',
+    doseNumber: 'Birth Dose (Dose 0)',
+    recommendedWindow: 'Within 24 hours of birth',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild soreness or low-grade irritability for 24 hours.',
-    description: 'Prevents mother-to-child vertical transmission and protects newborn liver health.'
+    description: 'Birth dose given within 24 hours of delivery, followed by the 3-dose infant primary series (6, 10, and 14 weeks) to prevent perinatal and early childhood Hepatitis B.'
   },
 
   // ================= 6 WEEKS =================
@@ -113,27 +111,27 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     id: 'v-6w-ipv1',
     ageMilestone: '6 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'IPV-1 (Inactivated Poliovirus)',
+    vaccineName: 'IPV-1 (Full-Dose Inactivated Poliovirus)',
     diseaseProtected: 'Poliovirus Types 1, 2, and 3',
     status: 'Upcoming',
-    doseNumber: 'Dose 1',
+    doseNumber: 'Primary Dose 1',
     recommendedWindow: '6 Weeks (1.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild localized tenderness or redness.',
-    description: 'Injectable non-live polio vaccine conferring robust systemic bloodstream antibodies.'
+    description: 'IAP recommends a full-dose IPV primary series (6, 10, and 14 weeks). Govt. UIP uses OPV alongside fractional intradermal IPV.'
   },
   {
     id: 'v-6w-hepb1',
     ageMilestone: '6 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'Hepatitis B-1 (Hep B Dose 1)',
+    vaccineName: 'Hepatitis B-1 (Post-Birth Series)',
     diseaseProtected: 'Hepatitis B Chronic Liver Disease',
     status: 'Upcoming',
-    doseNumber: 'Dose 1 (Combined or Monovalent)',
+    doseNumber: 'Primary Series Dose 1 (after birth dose)',
     recommendedWindow: '6 Weeks (1.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild redness or fussiness.',
-    description: 'Continues the primary series for lifelong liver defense against viral hepatitis.'
+    description: 'First post-birth dose in the primary infant series (typically combined in pentavalent/hexavalent formulation).'
   },
   {
     id: 'v-6w-hib1',
@@ -152,7 +150,7 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     id: 'v-6w-rota1',
     ageMilestone: '6 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'Rotavirus-1 (RV-1 Oral Drops)',
+    vaccineName: 'Rotavirus-1 (Oral Drops)',
     diseaseProtected: 'Severe Rotaviral Gastroenteritis & Acute Dehydration',
     status: 'Upcoming',
     doseNumber: 'Dose 1 (Oral drops)',
@@ -168,11 +166,11 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'PCV-1 (Pneumococcal Conjugate Vaccine)',
     diseaseProtected: 'Streptococcus Pneumoniae, Bacteremia, Sepsis',
     status: 'Upcoming',
-    doseNumber: 'Dose 1',
+    doseNumber: 'Primary Dose 1 (IAP 3p+1 / UIP 2p+1)',
     recommendedWindow: '6 Weeks (1.5 Months)',
-    category: 'Recommended',
+    category: 'Mandatory / Universal',
     sideEffects: 'Mild fever, slight decreased appetite for a few hours.',
-    description: 'Protects against multiple strains of pneumococcal bacteria responsible for infant hospitalizations.'
+    description: 'Routinely recommended under IAP (3 primary doses + booster) and included in Govt. UIP (2 primary doses + booster).'
   },
 
   // ================= 10 WEEKS =================
@@ -187,46 +185,46 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     recommendedWindow: '10 Weeks (2.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild fever, temporary swelling or tenderness at thigh site.',
-    description: 'Second booster in the primary infant series to build antibody persistence.'
+    description: 'Second dose in the primary infant DTP series to build antibody persistence.'
   },
   {
     id: 'v-10w-ipv2',
     ageMilestone: '10 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'IPV-2 (Inactivated Polio Vaccine)',
+    vaccineName: 'IPV-2 (Full-Dose Inactivated Polio)',
     diseaseProtected: 'Poliovirus',
     status: 'Upcoming',
-    doseNumber: 'Dose 2',
+    doseNumber: 'Primary Dose 2',
     recommendedWindow: '10 Weeks (2.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Minimal tenderness.',
-    description: 'Reinforces circulating blood immunity against polio paralytic strains.'
+    description: 'Second full-dose injectable IPV primary dose under the IAP timetable.'
   },
   {
     id: 'v-10w-hib2',
     ageMilestone: '10 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'Hib-2 & Hep B-2',
+    vaccineName: 'Hib-2 & Hep B-2 (Post-Birth Series)',
     diseaseProtected: 'Haemophilus Type b & Hepatitis B',
     status: 'Upcoming',
-    doseNumber: 'Dose 2',
+    doseNumber: 'Primary Series Dose 2 (after birth dose)',
     recommendedWindow: '10 Weeks (2.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild fussiness.',
-    description: 'Combined pentavalent / hexavalent formulation providing dual organ and mucosal protection.'
+    description: 'Combined pentavalent / hexavalent dose continuing infant protection against Hib and Hepatitis B.'
   },
   {
     id: 'v-10w-rota2',
     ageMilestone: '10 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'Rotavirus-2 (RV-2 Oral Drops)',
+    vaccineName: 'Rotavirus-2 (Oral Drops)',
     diseaseProtected: 'Rotaviral Diarrhea',
     status: 'Upcoming',
     doseNumber: 'Dose 2 (Oral drops)',
     recommendedWindow: '10 Weeks (2.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Temporary tummy rumbling or loose stools.',
-    description: 'Second dose of oral drops strengthening infant gut immunity.'
+    description: 'Second dose of oral drops strengthening infant gut immunity (completes 2-dose Rotavirus brands).'
   },
   {
     id: 'v-10w-pcv2',
@@ -235,11 +233,11 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'PCV-2 (Pneumococcal Conjugate Vaccine)',
     diseaseProtected: 'Pneumococcal Meningitis & Pneumonia',
     status: 'Upcoming',
-    doseNumber: 'Dose 2',
+    doseNumber: 'Primary Dose 2',
     recommendedWindow: '10 Weeks (2.5 Months)',
-    category: 'Recommended',
+    category: 'Mandatory / Universal',
     sideEffects: 'Mild localized tenderness.',
-    description: 'Follow-up dose for invasive pneumococcal protection.'
+    description: 'Routinely recommended follow-up PCV primary dose under both IAP and Govt. UIP.'
   },
 
   // ================= 14 WEEKS =================
@@ -260,40 +258,40 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     id: 'v-14w-ipv3',
     ageMilestone: '14 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'IPV-3 (Inactivated Polio Vaccine)',
+    vaccineName: 'IPV-3 (Full-Dose Inactivated Polio)',
     diseaseProtected: 'Polio Infantile Paralysis',
     status: 'Upcoming',
-    doseNumber: 'Dose 3',
+    doseNumber: 'Primary Dose 3',
     recommendedWindow: '14 Weeks (3.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild soreness.',
-    description: 'Final infant primary dose for complete polio defense.'
+    description: 'Completes the 3-dose full-dose IPV primary series under IAP guidance.'
   },
   {
     id: 'v-14w-hib3',
     ageMilestone: '14 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'Hib-3 & Hep B-3',
+    vaccineName: 'Hib-3 & Hep B-3 (Post-Birth Series)',
     diseaseProtected: 'Hib Meningitis & Hepatitis B',
     status: 'Upcoming',
-    doseNumber: 'Dose 3',
+    doseNumber: 'Primary Series Dose 3 (after birth dose)',
     recommendedWindow: '14 Weeks (3.5 Months)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild irritability.',
-    description: 'Completes the infant primary hexavalent / pentavalent sequence.'
+    description: 'Completes the 3-dose post-birth infant primary series for Hib and Hepatitis B.'
   },
   {
     id: 'v-14w-rota3',
     ageMilestone: '14 Weeks',
     ageGroup: 'infant',
-    vaccineName: 'Rotavirus-3 (RV-3 Oral Drops)',
+    vaccineName: 'Rotavirus-3 (3-Dose Formulations Only)',
     diseaseProtected: 'Severe Rotavirus',
     status: 'Upcoming',
-    doseNumber: 'Dose 3 (if using 3-dose schedule)',
-    recommendedWindow: '14 Weeks (3.5 Months)',
-    category: 'Mandatory / Universal',
+    doseNumber: 'Conditional Dose 3 (skip for 2-dose formulations)',
+    recommendedWindow: '14 Weeks (only if 3-dose product used)',
+    category: 'Conditional',
     sideEffects: 'Mild loose stool.',
-    description: 'Final oral rotavirus dose ensuring comprehensive protection before solids introduction.'
+    description: 'Conditional: required only when using a 3-dose Rotavirus formulation; not required for 2-dose Rotavirus vaccine formulations.'
   },
   {
     id: 'v-14w-pcv3',
@@ -302,14 +300,14 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'PCV-3 (Pneumococcal Conjugate Vaccine)',
     diseaseProtected: 'Invasive Pneumonia & Sepsis',
     status: 'Upcoming',
-    doseNumber: 'Dose 3',
+    doseNumber: 'Primary Dose 3 (IAP routine)',
     recommendedWindow: '14 Weeks (3.5 Months)',
-    category: 'Recommended',
+    category: 'Mandatory / Universal',
     sideEffects: 'Mild fever or sleepiness.',
-    description: 'Concludes the 3-dose primary pneumococcal series.'
+    description: 'Completes the IAP 3-dose primary pneumococcal series (Govt. UIP administers 2 primary doses + 9m booster).'
   },
 
-  // ================= 6 MONTHS =================
+  // ================= 6 TO 9 MONTHS =================
   {
     id: 'v-6m-flu1',
     ageMilestone: '6 Months',
@@ -317,37 +315,24 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'Influenza-1 (Flu Shot Dose 1)',
     diseaseProtected: 'Seasonal Influenza A & B Viral Respiratory Illness',
     status: 'Upcoming',
-    doseNumber: 'Annual Flu Dose 1',
-    recommendedWindow: '6 Months',
+    doseNumber: 'Primer Dose 1',
+    recommendedWindow: '6 Months (≥4 weeks before Dose 2)',
     category: 'Recommended',
     sideEffects: 'Mild soreness in thigh, low fever.',
-    description: 'First annual flu shot. Protects against seasonal winter respiratory hospitalizations.'
+    description: 'Routine IAP childhood influenza recommendation starting at 6 months (not in Govt. UIP routine timetable).'
   },
   {
-    id: 'v-6m-opv1',
-    ageMilestone: '6 Months',
+    id: 'v-9m-tcv',
+    ageMilestone: '6 to 9 Months',
     ageGroup: 'infant',
-    vaccineName: 'OPV-1 & Vitamin A Dose 1',
-    diseaseProtected: 'Polio & Nutritional Eye / Immune Health',
+    vaccineName: 'Typhoid Conjugate Vaccine (TCV)',
+    diseaseProtected: 'Typhoid Bacterial Fever (Salmonella Typhi)',
     status: 'Upcoming',
-    doseNumber: 'Booster 1',
-    recommendedWindow: '6 Months',
-    category: 'Mandatory / Universal',
-    sideEffects: 'Well tolerated.',
-    description: 'Oral polio booster paired with high-potency Vitamin A drops to support retinal and epithelial defense.'
-  },
-  {
-    id: 'v-6m-covid19',
-    ageMilestone: '6 Months',
-    ageGroup: 'infant',
-    vaccineName: 'COVID-19 Pediatric Vaccine',
-    diseaseProtected: 'SARS-CoV-2 (COVID-19 Severe Respiratory & MIS-C Complications)',
-    status: 'Upcoming',
-    doseNumber: 'Pediatric Dose',
-    recommendedWindow: '6 Months onwards (Pediatrician Consultation)',
+    doseNumber: 'Single Routine Conjugate Dose',
+    recommendedWindow: '6 to 9 Months (updated IAP guidance)',
     category: 'Recommended',
-    sideEffects: 'Mild localized tenderness, low fever, temporary fussiness for 24-48 hours.',
-    description: 'Pediatric formulation providing antibody and T-cell defense against severe COVID-19 respiratory infection and multisystem inflammatory complications.'
+    sideEffects: 'Mild tenderness at injection site.',
+    description: 'Recommended at 6–9 months under updated IAP-ACVIP guidance; no routine 2-year TCV booster is recommended (not in Govt. UIP routine timetable).'
   },
 
   // ================= 7 MONTHS =================
@@ -358,11 +343,11 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'Influenza-2 (Flu Shot Dose 2)',
     diseaseProtected: 'Seasonal Influenza',
     status: 'Upcoming',
-    doseNumber: 'Annual Flu Dose 2 (Primer)',
-    recommendedWindow: '7 Months (4 weeks after dose 1)',
+    doseNumber: 'Primer Dose 2 (4 weeks after Dose 1)',
+    recommendedWindow: 'At least 4 weeks after Dose 1 (around 7 Months)',
     category: 'Recommended',
     sideEffects: 'Mild redness at site.',
-    description: 'Crucial second flu shot required for first-time vaccinated babies under age 9.'
+    description: 'Second priming flu shot required for first-time vaccinated children, administered at least 4 weeks after Dose 1.'
   },
 
   // ================= 9 MONTHS =================
@@ -370,40 +355,14 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     id: 'v-9m-mmr1',
     ageMilestone: '9 Months',
     ageGroup: 'toddler',
-    vaccineName: 'MMR-1 / MR-1 (Measles, Mumps, Rubella)',
-    diseaseProtected: 'Measles Rash & Encephalitis, Mumps, Rubella (German Measles)',
+    vaccineName: 'MMR-1 (Measles, Mumps, Rubella)',
+    diseaseProtected: 'Measles, Mumps, and Rubella',
     status: 'Upcoming',
-    doseNumber: 'Dose 1',
-    recommendedWindow: '9 Months (or 9-12 Months)',
-    category: 'Mandatory / Universal',
-    sideEffects: 'Mild rash or fever may appear 7 to 10 days post-vaccine as immune system develops memory.',
-    description: 'Essential shield against highly contagious measles outbreaks and associated pulmonary complications.'
-  },
-  {
-    id: 'v-9m-opv2',
-    ageMilestone: '9 Months',
-    ageGroup: 'toddler',
-    vaccineName: 'OPV-2 (Oral Polio Vaccine)',
-    diseaseProtected: 'Polio',
-    status: 'Upcoming',
-    doseNumber: 'Booster 2',
+    doseNumber: 'Dose 1 (IAP MMR; UIP uses MR)',
     recommendedWindow: '9 Months',
     category: 'Mandatory / Universal',
-    sideEffects: 'Well tolerated.',
-    description: 'Follow-up oral dose maintaining strong community herd immunity.'
-  },
-  {
-    id: 'v-9m-tcv',
-    ageMilestone: '9 Months',
-    ageGroup: 'toddler',
-    vaccineName: 'Typhoid Conjugate Vaccine (TCV-1)',
-    diseaseProtected: 'Typhoid Bacterial Fever (Salmonella Typhi)',
-    status: 'Upcoming',
-    doseNumber: 'Single Conjugate Dose',
-    recommendedWindow: '9 to 12 Months',
-    category: 'Mandatory / Universal',
-    sideEffects: 'Mild tenderness at injection site.',
-    description: 'Modern conjugate vaccine giving long-lasting defense against contaminated water and food-borne typhoid.'
+    sideEffects: 'Mild rash or fever may appear 7 to 10 days post-vaccine as immune system develops memory.',
+    description: 'IAP recommends MMR at 9 months to cover Measles, Mumps, and Rubella. Govt. UIP gives MR at 9 months, which does not protect against Mumps. (Note: Vitamin A is a UIP supplement starting at 9m, not a vaccine.)'
   },
 
   // ================= 12 MONTHS (1 YEAR) =================
@@ -411,30 +370,30 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     id: 'v-12m-hepa1',
     ageMilestone: '12 Months',
     ageGroup: 'toddler',
-    vaccineName: 'Hepatitis A (Hep A Dose 1)',
+    vaccineName: 'Hepatitis A-1 (Hep A Dose 1)',
     diseaseProtected: 'Hepatitis A Viral Jaundice & Liver Infection',
     status: 'Upcoming',
-    doseNumber: 'Dose 1 (Live or Inactivated)',
+    doseNumber: 'Dose 1 (Live single-dose or Inactivated series)',
     recommendedWindow: '12 Months (1 Year)',
-    category: 'Mandatory / Universal',
+    category: 'Recommended',
     sideEffects: 'Mild localized tenderness.',
-    description: 'Shields toddlers starting solid foods from viral hepatitis contracted through food and play surfaces.'
+    description: 'Routine IAP recommendation at 12 months (not included in Govt. UIP routine timetable).'
   },
   {
     id: 'v-12m-je1',
     ageMilestone: '12 Months',
     ageGroup: 'toddler',
-    vaccineName: 'Japanese Encephalitis (JE-1)',
+    vaccineName: 'Japanese Encephalitis (JE)',
     diseaseProtected: 'Japanese Encephalitis Viral Brain Infection',
     status: 'Upcoming',
-    doseNumber: 'Dose 1 (In endemic districts)',
-    recommendedWindow: '12 Months',
-    category: 'Optional',
+    doseNumber: 'Conditional (Endemic / Exposure Risk)',
+    recommendedWindow: '12 Months onwards (geographical exposure & risk-based)',
+    category: 'Conditional',
     sideEffects: 'Mild redness or low fever.',
-    description: 'Recommended for children living in or traveling to mosquito-endemic agricultural and riverine zones.'
+    description: 'Conditional under IAP based on geographical exposure, individual risk, and applicable 2-dose product schedule (included in UIP for endemic districts).'
   },
 
-  // ================= 15 MONTHS =================
+  // ================= 15 TO 19 MONTHS =================
   {
     id: 'v-15m-mmr2',
     ageMilestone: '15 Months',
@@ -442,24 +401,24 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'MMR-2 (Second MMR Dose)',
     diseaseProtected: 'Measles, Mumps, Rubella',
     status: 'Upcoming',
-    doseNumber: 'Dose 2 Booster',
-    recommendedWindow: '15 Months (1.25 Years)',
+    doseNumber: 'Dose 2',
+    recommendedWindow: '15 Months',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild transient rash or low fever 1 week later.',
-    description: 'Ensures nearly 99% lifelong protective antibody levels against measles and mumps.'
+    description: 'Retained at 15 months under IAP guidance to ensure durable immunity against measles, mumps, and rubella.'
   },
   {
     id: 'v-15m-var1',
     ageMilestone: '15 Months',
     ageGroup: 'toddler',
-    vaccineName: 'Varicella-1 (Chickenpox Vaccine)',
+    vaccineName: 'Varicella-1 (Chickenpox Dose 1)',
     diseaseProtected: 'Varicella-Zoster Virus (Chickenpox)',
     status: 'Upcoming',
     doseNumber: 'Dose 1',
     recommendedWindow: '15 Months',
     category: 'Recommended',
-    sideEffects: 'Mild soreness, occasionally 1-2 small chickenpox-like spots a week later.',
-    description: 'Prevents uncomfortable itchy pox blisters, bacterial skin superinfections, and shingles recurrence.'
+    sideEffects: 'Mild soreness, occasionally 1-2 small spots a week later.',
+    description: 'Routine IAP childhood recommendation at 15 months (not included in Govt. UIP routine timetable).'
   },
   {
     id: 'v-15m-pcvb',
@@ -469,13 +428,11 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     diseaseProtected: 'Streptococcus Pneumoniae',
     status: 'Upcoming',
     doseNumber: 'Toddler Booster',
-    recommendedWindow: '15 Months',
-    category: 'Recommended',
+    recommendedWindow: '12 to 15 Months (IAP) / 9m (UIP)',
+    category: 'Mandatory / Universal',
     sideEffects: 'Mild tenderness at injection site.',
-    description: 'Locks in long-term immunity against pneumococcal ear infections, sinus infections, and pneumonia.'
+    description: 'Retained PCV booster under IAP (12–15 months), locking in long-term pneumococcal protection.'
   },
-
-  // ================= 16 TO 18 MONTHS =================
   {
     id: 'v-18m-dtapb1',
     ageMilestone: '18 Months',
@@ -484,10 +441,10 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     diseaseProtected: 'Diphtheria, Tetanus, Whooping Cough',
     status: 'Upcoming',
     doseNumber: 'First Toddler Booster',
-    recommendedWindow: '16 to 18 Months (1.5 Years)',
+    recommendedWindow: '16 to 18 Months',
     category: 'Mandatory / Universal',
     sideEffects: 'Fever or localized swelling, manageable with pediatrician advice.',
-    description: 'Crucial toddler booster maintaining strong antibody defense before kindergarten social contact.'
+    description: 'Retained 16–18 month booster maintaining strong antibody defense.'
   },
   {
     id: 'v-18m-ipvb',
@@ -500,7 +457,7 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     recommendedWindow: '16 to 18 Months',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild tenderness.',
-    description: 'Reinforces circulating antibodies against poliovirus paralysis.'
+    description: 'Retained 16–18 month IPV booster reinforcing circulating polio immunity.'
   },
   {
     id: 'v-18m-hibb',
@@ -513,35 +470,48 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     recommendedWindow: '16 to 18 Months',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild soreness.',
-    description: 'Final booster safeguarding young toddlers against severe respiratory and brain infections.'
+    description: 'Retained 16–18 month Hib booster protecting young toddlers against severe invasive infection.'
   },
   {
     id: 'v-18m-hepa2',
     ageMilestone: '18 Months',
     ageGroup: 'toddler',
-    vaccineName: 'Hepatitis A-2 (Hep A Dose 2)',
+    vaccineName: 'Hepatitis A-2 (Conditional)',
     diseaseProtected: 'Hepatitis A Viral Liver Infection',
     status: 'Upcoming',
-    doseNumber: 'Dose 2 (if using inactivated vaccine)',
-    recommendedWindow: '18 Months (6 months after Dose 1)',
-    category: 'Mandatory / Universal',
+    doseNumber: 'Conditional Dose 2 (Inactivated Hep A only)',
+    recommendedWindow: '18 Months (depends on live vs inactivated vaccine)',
+    category: 'Conditional',
     sideEffects: 'Mild arm soreness.',
-    description: 'Final dose of the inactivated Hepatitis A schedule conferring decades of liver defense.'
+    description: 'Conditional: required 6 months after Dose 1 if using an inactivated Hepatitis A vaccine; live-attenuated Hep A is generally a single-dose schedule.'
+  },
+  {
+    id: 'v-18m-var2',
+    ageMilestone: '18 to 19 Months',
+    ageGroup: 'toddler',
+    vaccineName: 'Varicella-2 (Chickenpox Dose 2)',
+    diseaseProtected: 'Varicella-Zoster Virus (Chickenpox)',
+    status: 'Upcoming',
+    doseNumber: 'Dose 2',
+    recommendedWindow: '18 to 19 Months (updated IAP timetable)',
+    category: 'Recommended',
+    sideEffects: 'Mild tenderness.',
+    description: 'Moved to approximately 18–19 months under the updated IAP-ACVIP routine timetable (at least 3 months after Dose 1).'
   },
 
-  // ================= 2 YEARS (24 MONTHS) =================
+  // ================= 2 TO 5 YEARS (RECURRING ANNUAL FLU & CONDITIONAL MENACWY) =================
   {
-    id: 'v-2y-typhoid',
+    id: 'v-2y-flu',
     ageMilestone: '2 Years',
     ageGroup: 'toddler',
-    vaccineName: 'Typhoid Booster & Annual Flu',
-    diseaseProtected: 'Typhoid Fever & Seasonal Influenza',
+    vaccineName: 'Annual Influenza (Age 2 Reminder)',
+    diseaseProtected: 'Seasonal Influenza A & B',
     status: 'Upcoming',
-    doseNumber: 'Toddler Checkup Dose',
-    recommendedWindow: '24 Months (2 Years)',
+    doseNumber: 'Annual Dose (Year 2 of 5)',
+    recommendedWindow: '2 Years (Annual reminder through age 5)',
     category: 'Recommended',
     sideEffects: 'Mild site soreness.',
-    description: 'Yearly influenza booster update and clinical review for typhoid immunization status.'
+    description: 'Recurring annual influenza reminder (routine through age 5 under IAP; risk-based continuation beyond age 5).'
   },
   {
     id: 'v-2y-mening',
@@ -550,11 +520,37 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     vaccineName: 'Meningococcal Conjugate (ACWY)',
     diseaseProtected: 'Neisseria Meningitidis Types A, C, W, Y',
     status: 'Upcoming',
-    doseNumber: 'Optional',
-    recommendedWindow: '2 Years or older',
-    category: 'Optional',
-    sideEffects: 'Mild swelling at arm/thigh site.',
-    description: 'Protects against sudden bacterial meningitis outbreaks, especially prior to international travel or day-care.'
+    doseNumber: 'Conditional (Risk, Travel & Product Dependent)',
+    recommendedWindow: '2 Years+ (risk, travel & vaccine-product dependent)',
+    category: 'Conditional',
+    sideEffects: 'Mild swelling at injection site.',
+    description: 'Conditional recommendation dependent on clinical risk factors, international travel/group exposure, and licensed MenACWY product schedule.'
+  },
+  {
+    id: 'v-3y-flu',
+    ageMilestone: '3 Years',
+    ageGroup: 'toddler',
+    vaccineName: 'Annual Influenza (Age 3 Reminder)',
+    diseaseProtected: 'Seasonal Influenza A & B',
+    status: 'Upcoming',
+    doseNumber: 'Annual Dose (Year 3 of 5)',
+    recommendedWindow: '3 Years (Annual reminder through age 5)',
+    category: 'Recommended',
+    sideEffects: 'Mild site soreness.',
+    description: 'Recurring annual influenza reminder (routine through age 5 under IAP; risk-based continuation beyond age 5).'
+  },
+  {
+    id: 'v-4y-flu',
+    ageMilestone: '4 Years',
+    ageGroup: 'preschool',
+    vaccineName: 'Annual Influenza (Age 4 Reminder)',
+    diseaseProtected: 'Seasonal Influenza A & B',
+    status: 'Upcoming',
+    doseNumber: 'Annual Dose (Year 4 of 5)',
+    recommendedWindow: '4 Years (Annual reminder through age 5)',
+    category: 'Recommended',
+    sideEffects: 'Mild site soreness.',
+    description: 'Recurring annual influenza reminder (routine through age 5 under IAP; risk-based continuation beyond age 5).'
   },
 
   // ================= 4 TO 6 YEARS (SCHOOL ENTRY) =================
@@ -569,20 +565,20 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     recommendedWindow: '4 to 6 Years (School Entry)',
     category: 'Mandatory / Universal',
     sideEffects: 'Soreness at upper arm site, mild fatigue.',
-    description: 'Essential school-entry booster that protects growing kids as school classroom exposure begins.'
+    description: 'Essential school-entry booster protecting children as classroom exposure begins.'
   },
   {
     id: 'v-5y-opvb',
     ageMilestone: '4 to 6 Years',
     ageGroup: 'preschool',
-    vaccineName: 'OPV / IPV School Booster',
+    vaccineName: 'IPV Booster-2 (School-Entry Polio Booster)',
     diseaseProtected: 'Poliovirus',
     status: 'Upcoming',
-    doseNumber: 'Pre-School Booster',
-    recommendedWindow: '4 to 6 Years',
+    doseNumber: 'Pre-School IPV Booster',
+    recommendedWindow: '4 to 6 Years (IPV under IAP)',
     category: 'Mandatory / Universal',
     sideEffects: 'Minimal.',
-    description: 'Provides mucosal and bloodstream antibodies before primary school attendance.'
+    description: 'Use injectable IPV booster at school entry (4–6 years) under IAP guidance.'
   },
   {
     id: 'v-5y-mmr3',
@@ -595,20 +591,20 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     recommendedWindow: '4 to 6 Years',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild arm soreness.',
-    description: 'Ensures durable immunity against classroom measles and mumps transmission.'
+    description: 'Ensures durable immunity against measles, mumps, and rubella before primary school.'
   },
   {
-    id: 'v-5y-var2',
-    ageMilestone: '4 to 6 Years',
+    id: 'v-5y-flu',
+    ageMilestone: '5 Years',
     ageGroup: 'preschool',
-    vaccineName: 'Varicella-2 (Chickenpox Dose 2)',
-    diseaseProtected: 'Varicella (Chickenpox)',
+    vaccineName: 'Annual Influenza (Age 5 & Continuation Note)',
+    diseaseProtected: 'Seasonal Influenza A & B',
     status: 'Upcoming',
-    doseNumber: 'Dose 2 Booster',
-    recommendedWindow: '4 to 6 Years',
+    doseNumber: 'Annual Dose (Routine through age 5; risk-based >5y)',
+    recommendedWindow: '5 Years (risk-based annual continuation after age 5)',
     category: 'Recommended',
-    sideEffects: 'Mild tenderness.',
-    description: 'Second chickenpox dose to eliminate breakthrough chickenpox cases in elementary school.'
+    sideEffects: 'Mild site soreness.',
+    description: 'Completes routine annual influenza reminders through age 5; continue annually after age 5 based on asthma/chronic or clinical risk.'
   },
 
   // ================= 9 TO 14 YEARS (ADOLESCENCE) =================
@@ -616,29 +612,105 @@ export const ALL_VACCINES: ComprehensiveVaccine[] = [
     id: 'v-10y-hpv',
     ageMilestone: '9 to 14 Years',
     ageGroup: 'school',
-    vaccineName: 'HPV (Human Papillomavirus - 2 Doses)',
+    vaccineName: 'HPV (Human Papillomavirus Vaccine)',
     diseaseProtected: 'Cervical Cancer, Anogenital Cancers, Genital Warts',
     status: 'Upcoming',
-    doseNumber: '2 Doses (6 Months apart)',
-    recommendedWindow: '9 to 14 Years',
+    doseNumber: 'Age, Sex & Immune-Status Dependent',
+    recommendedWindow: '9 to 14 Years (verify eligible dosing schedule)',
     category: 'Recommended',
     sideEffects: 'Mild shoulder soreness, brief lightheadedness.',
-    description: 'Groundbreaking cancer-prevention vaccine recommended for both girls and boys before viral exposure.'
+    description: 'IAP-ACVIP 2025: dose count is not a universal 2-dose rule—exact dosing depends on age at initiation, sex, immune status, and licensed vaccine eligibility.'
   },
   {
     id: 'v-10y-tdap',
-    ageMilestone: '10 to 12 Years',
+    ageMilestone: '10 Years',
     ageGroup: 'school',
-    vaccineName: 'Tdap / Td Booster',
+    vaccineName: 'Tdap Booster (Preferred over Td under IAP)',
     diseaseProtected: 'Tetanus, Diphtheria, Pertussis',
     status: 'Upcoming',
-    doseNumber: 'Adolescent Booster',
-    recommendedWindow: '10 to 12 Years',
+    doseNumber: 'Adolescent Booster (Tdap preferred)',
+    recommendedWindow: '10 Years (IAP prefers Tdap; UIP uses Td)',
     category: 'Mandatory / Universal',
     sideEffects: 'Mild muscle soreness in shoulder.',
-    description: 'Boosts tetanus and whooping cough protection for teenagers and young adults.'
+    description: 'IAP prefers Tdap (includes acellular pertussis) at 10 years, whereas Govt. UIP uses Td.'
   }
 ];
+
+export const reconcileVaccinesWithSchedule = (savedList: any[]): ComprehensiveVaccine[] => {
+  const byId = new Map<string, any>();
+  const customItems: ComprehensiveVaccine[] = [];
+
+  for (const item of savedList) {
+    if (!item || typeof item !== 'object') continue;
+    if (item.isCustom) {
+      customItems.push(item as ComprehensiveVaccine);
+    } else if (item.id) {
+      // Carry completion status from legacy Varicella-2 ID if present
+      const normalizedId = item.id === 'v-5y-var2' ? 'v-18m-var2' : item.id;
+      byId.set(normalizedId, item);
+    }
+  }
+
+  const normalizedCore = ALL_VACCINES.map((def) => {
+    const existing = byId.get(def.id);
+    if (existing) {
+      return {
+        ...def,
+        status: (existing.status === 'Completed' ? 'Completed' : 'Upcoming') as 'Completed' | 'Upcoming',
+        dateAdministered: existing.dateAdministered || '',
+        clinicOrDoctor: existing.clinicOrDoctor || '',
+        batchNumber: existing.batchNumber || '',
+        notes: existing.notes || '',
+      };
+    }
+    return { ...def, status: 'Upcoming' as const, dateAdministered: '' };
+  });
+
+  return [...customItems, ...normalizedCore];
+};
+
+const addMonthsClamped = (base: Date, months: number): Date => {
+  const targetMonth = base.getMonth() + months;
+  const targetYear = base.getFullYear() + Math.floor(targetMonth / 12);
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+  const maxDayInTargetMonth = new Date(targetYear, normalizedMonth + 1, 0).getDate();
+  return new Date(targetYear, normalizedMonth, Math.min(base.getDate(), maxDayInTargetMonth));
+};
+
+const calculateVaccineDueDate = (dob: Date | null, milestone: string): Date | null => {
+  if (!dob || isNaN(dob.getTime())) return null;
+  const m = milestone.trim().toLowerCase();
+  if (m.includes('birth')) {
+    return new Date(dob.getFullYear(), dob.getMonth(), dob.getDate());
+  }
+  const weekMatch = m.match(/(\d+)\s*week/);
+  if (weekMatch) {
+    const weeks = parseInt(weekMatch[1], 10);
+    const d = new Date(dob.getFullYear(), dob.getMonth(), dob.getDate());
+    d.setDate(d.getDate() + weeks * 7);
+    return d;
+  }
+  const monthMatch = m.match(/(\d+)(?:\s*(?:to|-)\s*\d+)?\s*month/);
+  if (monthMatch) {
+    const months = parseInt(monthMatch[1], 10);
+    return addMonthsClamped(dob, months);
+  }
+  const yearMatch = m.match(/(\d+)(?:\s*(?:to|-)\s*\d+)?\s*year/);
+  if (yearMatch) {
+    const years = parseInt(yearMatch[1], 10);
+    return addMonthsClamped(dob, years * 12);
+  }
+  return null;
+};
+
+const formatVaccineDueDate = (date: Date | null): string => {
+  if (!date || isNaN(date.getTime())) return 'Set DOB to view due date';
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
 
 export const VaccineTracker: React.FC = () => {
   const { user, profile, childProfiles, activeChildIndex, isAccountUser } = useAuth();
@@ -650,60 +722,39 @@ export const VaccineTracker: React.FC = () => {
   }, [activeChildIndex]);
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
   const childName = currentChild?.name || profile?.babyName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath'));
+  const dobStr = currentChild?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' ? localStorage.getItem('baby_dob') : null);
+  const parsedDob = useMemo(() => {
+    if (!dobStr) return null;
+    const d = parseLocalBirthDate(dobStr);
+    return d && !isNaN(d.getTime()) ? d : null;
+  }, [dobStr]);
 
-  // Load vaccines from localStorage or profile or defaults - strictly 0% by default (all upcoming)
+  // Load vaccines from localStorage or profile or defaults, reconciled cleanly to IAP-ACVIP 2025 timetable
   const [vaccines, setVaccines] = useState<ComprehensiveVaccine[]>(() => {
     try {
       const saved = localStorage.getItem('comprehensive_baby_vaccines_v2');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Guarantee COVID-19 vaccine is included even for older cached data
-          const hasCovid = parsed.some((v: any) => v.id === 'v-6m-covid19');
-          if (!hasCovid) {
-            const covidDef = ALL_VACCINES.find(v => v.id === 'v-6m-covid19');
-            if (covidDef) {
-              const insertIdx = parsed.findIndex((v: any) => v.ageMilestone === '7 Months' || v.id === 'v-7m-flu2');
-              if (insertIdx !== -1) {
-                parsed.splice(insertIdx, 0, { ...covidDef, status: 'Upcoming' as const, dateAdministered: '' });
-              } else {
-                parsed.push({ ...covidDef, status: 'Upcoming' as const, dateAdministered: '' });
-              }
-            }
-          }
-          return parsed;
+          return reconcileVaccinesWithSchedule(parsed);
         }
       }
     } catch (e) {}
 
     // Check if user has explicitly saved v2 profile vaccinations
     if ((profile as any)?.vaccinationsVersion === 'v2' && profile?.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length > 0) {
-      const merged = ALL_VACCINES.map(def => {
-        const existing = profile.vaccinations.find((v: any) => v.id === def.id);
-        if (existing) {
-          return {
-            ...def,
-            status: existing.status || 'Upcoming',
-            dateAdministered: existing.dateAdministered || '',
-            clinicOrDoctor: existing.clinicOrDoctor || '',
-            batchNumber: existing.batchNumber || '',
-            notes: existing.notes || ''
-          };
-        }
-        return def;
-      });
-      return merged;
+      return reconcileVaccinesWithSchedule(profile.vaccinations);
     }
 
     // Default: Strictly 0 completed vaccines, 0% immunization progress, all Upcoming
     return ALL_VACCINES.map(v => ({ ...v, status: 'Upcoming' as const, dateAdministered: '' }));
   });
 
-  // Filter states
+  // Filter & guide states
   const [activeStatusFilter, setActiveStatusFilter] = useState<'All' | 'Completed' | 'Upcoming'>('All');
   const [activeAgeFilter, setActiveAgeFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedVaccineId, setExpandedVaccineId] = useState<string | null>(null);
+  const [showScheduleGuideModal, setShowScheduleGuideModal] = useState(false);
 
   // Custom vaccine modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -712,7 +763,7 @@ export const VaccineTracker: React.FC = () => {
   const [customMilestone, setCustomMilestone] = useState('Toddler (12-24 Months)');
   const [customDisease, setCustomDisease] = useState('');
   const [customDose, setCustomDose] = useState('Single Dose');
-  const [customCategory, setCustomCategory] = useState<'Recommended' | 'Mandatory / Universal' | 'Optional'>('Recommended');
+  const [customCategory, setCustomCategory] = useState<'Recommended' | 'Mandatory / Universal' | 'Conditional' | 'Optional'>('Recommended');
 
   // Saving state indicator
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
@@ -826,73 +877,49 @@ export const VaccineTracker: React.FC = () => {
   // 1-Tap Calendar Sync (.ics download for Apple Calendar, Google Calendar, Outlook)
   const handleSyncToCalendar = () => {
     playSound('pop');
-    
-    // Calculate reference birth date
-    const dobStr = currentChild?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' ? localStorage.getItem('baby_dob') : null);
-    const parsedDob = dobStr ? parseLocalBirthDate(dobStr) : null;
-    const baseDate = parsedDob && !isNaN(parsedDob.getTime()) ? parsedDob : new Date();
+
+    const baseDate = parsedDob ? new Date(parsedDob.getFullYear(), parsedDob.getMonth(), parsedDob.getDate()) : new Date();
 
     // Filter upcoming or scheduled vaccines
     const targetVaccines = vaccines.filter(v => v.status !== 'Completed');
-    
+
     if (targetVaccines.length === 0) {
       alert(`All vaccines for ${childName} are already marked as completed! No upcoming immunization dates to sync.`);
       return;
     }
 
-    // Format date helper for iCalendar: YYYYMMDDTHHMMSSZ
-    const formatICSDate = (date: Date): string => {
-      const pad = (n: number) => n < 10 ? `0${n}` : `${n}`;
-      const year = date.getUTCFullYear();
-      const month = pad(date.getUTCMonth() + 1);
-      const day = pad(date.getUTCDate());
-      return `${year}${month}${day}T090000Z`; // Default 9:00 AM UTC
-    };
-
-    const getDaysOffset = (milestone: string): number => {
-      const m = milestone.toLowerCase();
-      if (m.includes('birth')) return 1;
-      if (m.includes('6 week')) return 42;
-      if (m.includes('10 week')) return 70;
-      if (m.includes('14 week')) return 98;
-      if (m.includes('6 month')) return 180;
-      if (m.includes('9 month')) return 270;
-      if (m.includes('12 month')) return 365;
-      if (m.includes('15 month')) return 450;
-      if (m.includes('18 month') || m.includes('16')) return 540;
-      if (m.includes('2 year')) return 730;
-      if (m.includes('4') || m.includes('5') || m.includes('6 year')) return 1825;
-      if (m.includes('9') || m.includes('10') || m.includes('14 year')) return 3650;
-      return 30;
-    };
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    const formatICSAllDay = (date: Date): string =>
+      `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+    const formatICSTimestampUTC = (date: Date): string =>
+      `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
 
     const now = new Date();
-    const events = targetVaccines.map((vac, index) => {
-      const offsetDays = getDaysOffset(vac.ageMilestone);
-      const eventDate = new Date(baseDate.getTime() + offsetDays * 24 * 60 * 60 * 1000);
-      // If eventDate is in the past, stagger from today
-      const finalDate = eventDate < now ? new Date(now.getTime() + (index + 1) * 7 * 24 * 60 * 60 * 1000) : eventDate;
-      const endDate = new Date(finalDate.getTime() + 60 * 60 * 1000); // 1 hour duration
+    const events = targetVaccines.map((vac) => {
+      const computedDueDate = calculateVaccineDueDate(baseDate, vac.ageMilestone);
+      const dueDate = computedDueDate || new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 30);
+      const endDate = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate() + 1);
 
-      const dtStart = formatICSDate(finalDate);
-      const dtEnd = formatICSDate(endDate);
-      const uid = `${vac.id}-${Date.now()}@trickytoddlers.in`;
-      const cleanSummary = `Vaccine: ${vac.vaccineName} (${vac.doseNumber}) - ${childName}`;
-      const cleanDescription = `Pediatric Immunization Reminder for ${childName}\\n\\nVaccine: ${vac.vaccineName}\\nDose: ${vac.doseNumber}\\nTarget Disease: ${vac.diseaseProtected}\\nRecommended Window: ${vac.recommendedWindow}\\nCategory: ${vac.category}\\nOfficial Guideline: Indian IAP, UIP and FSSAI Pediatric Schedule\\nNotes: ${vac.description}`;
+      const dtStart = formatICSAllDay(dueDate);
+      const dtEnd = formatICSAllDay(endDate);
+      const dueDateReadable = formatVaccineDueDate(dueDate);
+      const uid = `${vac.id}-${dtStart}-${Date.now()}@trickytoddlers.in`;
+      const cleanSummary = `Vaccine Due: ${vac.vaccineName} (${vac.doseNumber}) - ${childName}`;
+      const cleanDescription = `Pediatric Immunization Reminder for ${childName}\\n\\nVaccine: ${vac.vaccineName}\\nDue Date: ${dueDateReadable}\\nAge Milestone: ${vac.ageMilestone}\\nDose: ${vac.doseNumber}\\nTarget Disease: ${vac.diseaseProtected}\\nRecommended Window: ${vac.recommendedWindow}\\nCategory: ${vac.category}\\nGuideline Reference: IAP-ACVIP 2025 (Primary); Govt. of India UIP (MoHFW 2025-26)`;
 
       return [
         'BEGIN:VEVENT',
         `UID:${uid}`,
-        `DTSTAMP:${formatICSDate(now)}`,
-        `DTSTART:${dtStart}`,
-        `DTEND:${dtEnd}`,
+        `DTSTAMP:${formatICSTimestampUTC(now)}`,
+        `DTSTART;VALUE=DATE:${dtStart}`,
+        `DTEND;VALUE=DATE:${dtEnd}`,
         `SUMMARY:${cleanSummary}`,
         `DESCRIPTION:${cleanDescription}`,
         'STATUS:CONFIRMED',
         'BEGIN:VALARM',
         'TRIGGER:-P1D',
         'ACTION:DISPLAY',
-        `DESCRIPTION:Reminder: Upcoming ${vac.vaccineName} immunization for ${childName} tomorrow`,
+        `DESCRIPTION:Reminder: ${vac.vaccineName} immunization due for ${childName} tomorrow (${dueDateReadable})`,
         'END:VALARM',
         'END:VEVENT'
       ].join('\r\n');
@@ -914,7 +941,7 @@ export const VaccineTracker: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `${childName.toLowerCase().replace(/\\s+/g, '-')}-iap-vaccines.ics`);
+    link.setAttribute('download', `${childName.toLowerCase().replace(/\s+/g, '-')}-iap-vaccines.ics`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -978,7 +1005,7 @@ export const VaccineTracker: React.FC = () => {
         <body>
           <div class="header">
             <h1>Official Child Immunization Record Card</h1>
-            <div class="subtitle">Indian IAP, UIP and FSSAI Universal National Schedule</div>
+            <div class="subtitle">Primary Reference: IAP-ACVIP 2025 (published 9 April 2026) · Comparison: Govt. UIP (MoHFW 2025–26)</div>
           </div>
           <div class="meta-grid">
             <div class="meta-item"><strong>Child Name</strong>${childName}</div>
@@ -998,16 +1025,20 @@ export const VaccineTracker: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              ${vaccines.map(v => `
+              ${vaccines.map(v => {
+                const due = calculateVaccineDueDate(parsedDob, v.ageMilestone);
+                const dueStr = due ? formatVaccineDueDate(due) : '-';
+                return `
                 <tr>
-                  <td><strong>${v.ageMilestone}</strong></td>
+                  <td><strong>${v.ageMilestone}</strong><br><span style="color:#475569;font-size:11px;">Due: ${dueStr}</span></td>
                   <td>${v.vaccineName}<br><span style="color:#64748b;font-size:11px;">(${v.doseNumber})</span></td>
                   <td>${v.diseaseProtected}</td>
                   <td><span class="${v.status === 'Completed' ? 'badge-done' : 'badge-up'}">${v.status}</span></td>
                   <td>${v.dateAdministered || '-'}</td>
                   <td>${v.clinicOrDoctor || '-'}</td>
                 </tr>
-              `).join('')}
+              `;
+              }).join('')}
             </tbody>
           </table>
           <div class="footer">
@@ -1102,7 +1133,7 @@ export const VaccineTracker: React.FC = () => {
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-bold tracking-wide">
                 <Stethoscope className="w-3.5 h-3.5" />
-                <span>Indian IAP, UIP and FSSAI Immunization Standards</span>
+                <span>Primary: IAP-ACVIP 2025 · Ref: Govt. UIP (2025–26)</span>
               </span>
               {saveStatus && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-xs font-bold animate-pulse">
@@ -1116,7 +1147,7 @@ export const VaccineTracker: React.FC = () => {
             </h1>
 
             <p className="text-xs sm:text-sm lg:text-base text-slate-300 leading-relaxed">
-              Track your child's complete immunization journey from birth to 12+ years. Mark administered doses, record clinic dates, view pediatric rationale, and keep your toddler fully protected.
+              Primary schedule aligned with IAP-ACVIP 2025 recommendations (published 9 April 2026), with Govt. of India UIP (MoHFW 2025–26) differences highlighted separately. Track due dates from birth to 14 years.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -1142,10 +1173,22 @@ export const VaccineTracker: React.FC = () => {
               <button
                 onClick={handleSyncToCalendar}
                 className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center gap-2 cursor-pointer border border-emerald-400/30"
-                title="Sync upcoming immunization milestone dates directly to Apple Calendar, Google Calendar, or Outlook with 1-day advance reminder alerts"
+                title="Sync upcoming immunization due dates directly to Apple Calendar, Google Calendar, or Outlook with 1-day advance reminder alerts"
               >
                 <Calendar className="w-4 h-4 text-emerald-200" />
                 <span>1-Tap Calendar Sync (.ics)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('click');
+                  setShowScheduleGuideModal(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 font-bold text-xs sm:text-sm tracking-wide transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Info className="w-4 h-4 text-amber-300" />
+                <span>IAP vs Govt. UIP Differences</span>
               </button>
             </div>
           </div>
@@ -1245,12 +1288,12 @@ export const VaccineTracker: React.FC = () => {
             }}
             className="flex-1 min-w-0 min-h-[42px] bg-[#09111e] border border-cyan-400/30 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
           >
-            <option value="All" className="bg-slate-900 text-white">All Ages (Birth - 12y)</option>
+            <option value="All" className="bg-slate-900 text-white">All Ages (Birth - 14y)</option>
             <option value="birth" className="bg-slate-900 text-white">At Birth</option>
-            <option value="infant" className="bg-slate-900 text-white">Infancy (6w - 7m)</option>
-            <option value="toddler" className="bg-slate-900 text-white">Toddler (9m - 24m)</option>
+            <option value="infant" className="bg-slate-900 text-white">Infancy (6w - 9m)</option>
+            <option value="toddler" className="bg-slate-900 text-white">Toddler (9m - 3y)</option>
             <option value="preschool" className="bg-slate-900 text-white">Preschool (4 - 6y)</option>
-            <option value="school" className="bg-slate-900 text-white">School Age (9 - 14y)</option>
+            <option value="school" className="bg-slate-900 text-white">Adolescence (9 - 14y)</option>
           </select>
         </div>
 
@@ -1259,12 +1302,12 @@ export const VaccineTracker: React.FC = () => {
             Age Stage:
           </span>
           {[
-            { id: 'All', label: 'All Ages (Birth - 12y)' },
+            { id: 'All', label: 'All Ages (Birth - 14y)' },
             { id: 'birth', label: 'At Birth' },
-            { id: 'infant', label: 'Infancy (6w - 7m)' },
-            { id: 'toddler', label: 'Toddler (9m - 24m)' },
+            { id: 'infant', label: 'Infancy (6w - 9m)' },
+            { id: 'toddler', label: 'Toddler (9m - 3y)' },
             { id: 'preschool', label: 'Preschool (4 - 6y)' },
-            { id: 'school', label: 'School Age (9 - 14y)' },
+            { id: 'school', label: 'Adolescence (9 - 14y)' },
           ].map(stage => (
             <button
               key={stage.id}
@@ -1296,7 +1339,12 @@ export const VaccineTracker: React.FC = () => {
         <div className="grid grid-cols-1 gap-3.5">
           {filteredVaccines.map((v) => {
             const isCompleted = v.status === 'Completed';
-            const isExpanded = expandedVaccineId === v.id;
+            const dueDate = calculateVaccineDueDate(parsedDob, v.ageMilestone);
+            const dueDateText = dueDate
+              ? formatVaccineDueDate(dueDate)
+              : v.ageMilestone.toLowerCase().includes('custom')
+                ? 'Custom schedule'
+                : 'Set child DOB to view due date';
 
             return (
               <div
@@ -1333,7 +1381,9 @@ export const VaccineTracker: React.FC = () => {
                             ? 'bg-purple-500/15 text-purple-300 border-purple-400/25' 
                             : v.category === 'Recommended' 
                               ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/25' 
-                              : 'bg-amber-500/15 text-amber-300 border-amber-400/25'
+                              : v.category === 'Conditional'
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-400/25'
+                                : 'bg-slate-500/20 text-slate-300 border-slate-400/25'
                         }`}>
                           {v.category}
                         </span>
@@ -1348,15 +1398,20 @@ export const VaccineTracker: React.FC = () => {
                         {v.vaccineName}
                       </h3>
 
-                      <p className="text-xs text-slate-300 font-medium">
+                      <p className="text-xs text-slate-300 font-medium leading-relaxed">
                         Protects against: <span className="text-cyan-300 font-semibold">{v.diseaseProtected}</span>
+                        <span className="mx-1.5 text-slate-500">•</span>
+                        Due Date:{' '}
+                        <span className={`font-bold ${isCompleted ? 'text-emerald-300' : dueDate ? 'text-amber-300' : 'text-slate-400'}`}>
+                          {dueDateText}
+                        </span>
                       </p>
                     </div>
                   </div>
 
                   {/* Actions & Meta */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-10 sm:pl-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/5">
-                    {/* Administered date input if completed */}
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-10 sm:pl-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/5 shrink-0">
+                    {/* Administered date input if completed, or recommended schedule window */}
                     {isCompleted ? (
                       <div className="flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-400/20">
                         <Calendar className="w-3.5 h-3.5" />
@@ -1369,117 +1424,23 @@ export const VaccineTracker: React.FC = () => {
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>{v.recommendedWindow}</span>
                       </div>
                     )}
 
-                    <div className="flex items-center gap-1">
+                    {v.isCustom && (
                       <button
                         type="button"
-                        onClick={() => setExpandedVaccineId(isExpanded ? null : v.id)}
-                        className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                        onClick={() => handleDeleteVaccine(v.id)}
+                        className="p-1.5 rounded-xl hover:bg-red-500/20 text-red-400 transition-colors cursor-pointer"
+                        title="Delete custom vaccine"
                       >
-                        <span>{isExpanded ? 'Hide Info' : 'Details'}</span>
-                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        <Trash2 className="w-4 h-4" />
                       </button>
-
-                      {v.isCustom && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteVaccine(v.id)}
-                          className="p-1.5 rounded-xl hover:bg-red-500/20 text-red-400 transition-colors"
-                          title="Delete custom vaccine"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
-
-                {/* Expanded Details Pane */}
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="border-t border-white/10 bg-black/30 p-5 space-y-4 text-xs"
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <div>
-                            <span className="text-slate-400 uppercase font-black text-[10px] block">Pediatric Clinical Rationale:</span>
-                            <p className="text-slate-200 mt-0.5 leading-relaxed">{v.description}</p>
-                          </div>
-
-                          <div>
-                            <span className="text-slate-400 uppercase font-black text-[10px] block">Possible Mild Side Effects & Home Care:</span>
-                            <p className="text-amber-200/90 mt-0.5 leading-relaxed">{v.sideEffects}</p>
-                          </div>
-                        </div>
-
-                        {/* Caregiver Input Fields */}
-                        <div className="space-y-3 bg-white/[0.02] p-4 rounded-xl border border-white/5">
-                          <span className="text-cyan-400 font-bold uppercase tracking-wider text-[10px] block">
-                            Administration Records (Optional)
-                          </span>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <div>
-                              <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Clinic / Pediatrician</label>
-                              <input
-                                type="text"
-                                placeholder="e.g., City Children Hospital"
-                                value={v.clinicOrDoctor || ''}
-                                onChange={(e) => handleUpdateDetails(v.id, 'clinicOrDoctor', e.target.value)}
-                                onBlur={(e) => {
-                                  if (e.target.value.trim()) {
-                                    void trackFeatureAction('Vaccine Tracker', 'Vaccine Updated', 'vaccine');
-                                  }
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-[#09111c] border border-white/10 text-white text-xs focus:outline-none focus:border-cyan-400"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Batch / Lot Number</label>
-                              <input
-                                type="text"
-                                placeholder="e.g., BTH-8902"
-                                value={v.batchNumber || ''}
-                                onChange={(e) => handleUpdateDetails(v.id, 'batchNumber', e.target.value)}
-                                onBlur={(e) => {
-                                  if (e.target.value.trim()) {
-                                    void trackFeatureAction('Vaccine Tracker', 'Vaccine Updated', 'vaccine');
-                                  }
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-[#09111c] border border-white/10 text-white text-xs focus:outline-none focus:border-cyan-400"
-                              />
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Caregiver Notes / Observations</label>
-                            <input
-                              type="text"
-                              placeholder="e.g., Had mild fever for 12 hours, responded well to hydration."
-                              value={v.notes || ''}
-                              onChange={(e) => handleUpdateDetails(v.id, 'notes', e.target.value)}
-                              onBlur={(e) => {
-                                if (e.target.value.trim()) {
-                                  void trackFeatureAction('Vaccine Tracker', 'Vaccine Updated', 'vaccine');
-                                }
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#09111c] border border-white/10 text-white text-xs focus:outline-none focus:border-cyan-400"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
             );
           })}
@@ -1550,13 +1511,17 @@ export const VaccineTracker: React.FC = () => {
                       <option value="10 Weeks">10 Weeks</option>
                       <option value="14 Weeks">14 Weeks</option>
                       <option value="6 Months">6 Months</option>
+                      <option value="6 to 9 Months">6 to 9 Months</option>
+                      <option value="7 Months">7 Months</option>
                       <option value="9 Months">9 Months</option>
                       <option value="12 Months">12 Months (1 Year)</option>
                       <option value="15 Months">15 Months</option>
                       <option value="18 Months">18 Months</option>
+                      <option value="18 to 19 Months">18 to 19 Months</option>
                       <option value="2 Years">2 Years</option>
                       <option value="4 to 6 Years">4 to 6 Years</option>
                       <option value="9 to 14 Years">9 to 14 Years</option>
+                      <option value="10 Years">10 Years</option>
                       <option value="Custom Window">Custom Window</option>
                     </select>
                   </div>
@@ -1572,6 +1537,7 @@ export const VaccineTracker: React.FC = () => {
                     >
                       <option value="Recommended">Recommended</option>
                       <option value="Mandatory / Universal">Mandatory / Universal</option>
+                      <option value="Conditional">Conditional</option>
                       <option value="Optional">Optional</option>
                     </select>
                   </div>
@@ -1693,7 +1659,7 @@ export const VaccineTracker: React.FC = () => {
                       Child Immunization & Vaccine Card
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                      Indian IAP, UIP and FSSAI Universal Child Health Standards
+                      Primary Reference: IAP-ACVIP 2025 · Comparison: Govt. of India UIP (MoHFW 2025–26)
                     </p>
                   </div>
                   <div className="px-3 py-1.5 rounded-xl bg-sky-100 border border-sky-300 text-sky-800 text-xs font-bold shrink-0 self-start sm:self-auto">
@@ -1735,9 +1701,15 @@ export const VaccineTracker: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {vaccines.map((v, i) => (
+                      {vaccines.map((v, i) => {
+                        const due = calculateVaccineDueDate(parsedDob, v.ageMilestone);
+                        const dueStr = due ? formatVaccineDueDate(due) : '-';
+                        return (
                         <tr key={v.id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                          <td className="p-2.5 border border-slate-200 font-bold text-slate-800 whitespace-nowrap">{v.ageMilestone}</td>
+                          <td className="p-2.5 border border-slate-200 font-bold text-slate-800 whitespace-nowrap">
+                            {v.ageMilestone}
+                            <span className="block text-[11px] font-medium text-slate-500">Due: {dueStr}</span>
+                          </td>
                           <td className="p-2.5 border border-slate-200">
                             <span className="font-semibold text-slate-900">{v.vaccineName}</span>
                             <span className="text-[11px] text-slate-500 block">({v.doseNumber})</span>
@@ -1757,7 +1729,8 @@ export const VaccineTracker: React.FC = () => {
                             {v.clinicOrDoctor || '-'}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1776,6 +1749,90 @@ export const VaccineTracker: React.FC = () => {
                     <span>Official Medical Stamp</span>
                     <span className="font-bold text-slate-700 mt-1">Pediatrician Signature</span>
                   </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+        {/* =========================================================
+            MODAL: IAP-ACVIP 2025 VS GOVT OF INDIA UIP DIFFERENCES
+        ========================================================== */}
+        {showScheduleGuideModal && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowScheduleGuideModal(false);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#0b1322] border border-white/20 rounded-3xl p-5 sm:p-8 max-w-4xl w-full shadow-2xl space-y-5 my-auto max-h-[92dvh] flex flex-col text-left"
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-amber-500/20 border border-amber-400/30 text-amber-300">
+                    <Stethoscope className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-bold text-white">IAP-ACVIP 2025 vs Govt. UIP Differences</h3>
+                    <p className="text-xs text-slate-400">IAP and Govt. of India NIS schedules are not interchangeable.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close modal"
+                  onClick={() => setShowScheduleGuideModal(false)}
+                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="overflow-y-auto space-y-5 pr-1 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-400/25">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-blue-300 block mb-1">Primary Schedule Used Here</span>
+                    <strong className="text-white text-sm block">Indian Academy of Pediatrics (IAP-ACVIP)</strong>
+                    <span className="text-slate-300">2025 recommendations (published 9 April 2026)</span>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/25">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block mb-1">Public Health Comparison Reference</span>
+                    <strong className="text-white text-sm block">Govt. of India – National Immunization Schedule (UIP)</strong>
+                    <span className="text-slate-300">MoHFW Annual Report 2025–2026</span>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-white/10">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-white/5 text-slate-300 border-b border-white/10">
+                        <th className="p-3 font-bold">Vaccine / Antigen</th>
+                        <th className="p-3 font-bold text-cyan-300">IAP-ACVIP 2025</th>
+                        <th className="p-3 font-bold text-emerald-300">Government UIP (MoHFW 2025–26)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10 text-slate-200">
+                      <tr><td className="p-3 font-semibold text-white">Polio</td><td className="p-3">Full-dose IPV primary series (6, 10, 14w + boosters)</td><td className="p-3">OPV and fractional IPV (fIPV) schedule</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">PCV</td><td className="p-3">Three primary doses + toddler booster (3p+1)</td><td className="p-3">Two primary doses + booster (2p+1)</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Measles</td><td className="p-3">MMR (protects against Measles, Mumps & Rubella)</td><td className="p-3">MR (does not protect against Mumps)</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Hepatitis A</td><td className="p-3">Routine recommendation (12m; Dose 2 conditional at 18m)</td><td className="p-3">Not in the cited routine timetable</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Typhoid (TCV)</td><td className="p-3">Routine recommendation at 6–9 months (no routine 2y booster)</td><td className="p-3">Not in the cited routine timetable</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Varicella</td><td className="p-3">Routine recommendation (15m & 18–19m)</td><td className="p-3">Not in the cited routine timetable</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Influenza</td><td className="p-3">Routine childhood annual reminders through age 5 (risk-based thereafter)</td><td className="p-3">Not in the cited routine timetable</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Japanese Encephalitis</td><td className="p-3">Risk & geographical-exposure based</td><td className="p-3">Endemic districts</td></tr>
+                      <tr><td className="p-3 font-semibold text-white">Adolescent Booster</td><td className="p-3">Tdap preferred at 10 years</td><td className="p-3">Td at 10 and 16 years</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 text-slate-300 leading-relaxed space-y-1">
+                  <p><strong className="text-white">Additional Schedule Notes:</strong></p>
+                  <p>• <strong className="text-amber-300">HPV:</strong> Dose count depends on age at initiation, sex, immune status, and approved vaccine product eligibility.</p>
+                  <p>• <strong className="text-amber-300">COVID-19:</strong> Removed from the routine pediatric timetable; Indian product approval and clinical eligibility should be verified separately with your pediatrician.</p>
+                  <p>• <strong className="text-amber-300">Vitamin A:</strong> Public-health supplement starting at 9 months under UIP, not a vaccine.</p>
                 </div>
               </div>
             </motion.div>
