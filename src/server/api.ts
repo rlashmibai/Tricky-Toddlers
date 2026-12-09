@@ -206,7 +206,7 @@ function classifyGeminiUpstreamError(err: any): {
       statusCode: 503,
       errorCode: 'MODEL_NOT_FOUND',
       userMessage: 'AI model endpoint could not be reached cleanly. Please try again in a moment.',
-      retryable: false,
+      retryable: true,
     };
   }
 
@@ -2532,10 +2532,8 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
 
       // Attempt 2+: Direct structured fallbacks across resilient Gemini Flash models
       const foodFallbackModels: Array<{ model: string; thinking?: boolean }> = [
-        { model: "gemini-4-hydrogen", thinking: true },
-        { model: "gemini-3.6-flash" },
-        { model: "gemini-3.5-flash" },
         { model: "gemini-3.1-flash-lite" },
+        { model: "gemini-4-hydrogen", thinking: true },
       ];
 
       for (const candidate of foodFallbackModels) {
@@ -2666,10 +2664,8 @@ RULES:
 
       const chatAttempts = [
         ...(canAttemptSearchGrounding() ? [{ model: "gemini-4-hydrogen", useSearch: true }] : []),
-        { model: "gemini-4-hydrogen", useSearch: false },
-        { model: "gemini-3.6-flash", useSearch: false },
-        { model: "gemini-3.5-flash", useSearch: false },
         { model: "gemini-3.1-flash-lite", useSearch: false },
+        { model: "gemini-4-hydrogen", useSearch: false },
       ];
 
       for (let idx = 0; idx < chatAttempts.length; idx++) {
@@ -2881,7 +2877,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
 
       let rawJsonText = "";
       let lastMilestoneErr: any = null;
-      const milestoneModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.1-flash-lite"];
+      const milestoneModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
 
       for (let i = 0; i < milestoneModels.length; i++) {
         const model = milestoneModels[i];
@@ -2964,6 +2960,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
     const {
       query,
       messages,
+      attachments,
       parentName,
       childName,
       childAge,
@@ -2973,8 +2970,20 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
       isGeneralMode,
     } = req.body;
 
-    if (!query && (!messages || !messages.length)) {
-      return res.status(400).json({ error: "Query or messages are required" });
+    const validAttachments: Array<{
+      name?: string;
+      mimeType: string;
+      dataBase64?: string;
+      textContent?: string;
+    }> = Array.isArray(attachments)
+      ? attachments
+          .filter((att: any) => att && typeof att === "object" && (att.dataBase64 || att.textContent))
+          .slice(0, 6)
+      : [];
+    const hasAttachments = validAttachments.length > 0;
+
+    if (!query && (!messages || !messages.length) && !hasAttachments) {
+      return res.status(400).json({ error: "Query, messages, or file attachments are required" });
     }
 
     const pName = parentName?.trim() || "Parent";
@@ -2999,8 +3008,8 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
       ? `${dietaryContext.dietType || ''}|${(dietaryContext.allergiesIntolerances || []).join(',')}|${(dietaryContext.foodsToAvoid || []).join(',')}`
       : '';
     const cacheKey = `v4_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
-    const cachedResponse = !isFollowUp ? aiAssistantServerCache.get(cacheKey) : undefined;
-    if (cachedResponse && !isFollowUp) {
+    const cachedResponse = !isFollowUp && !hasAttachments ? aiAssistantServerCache.get(cacheKey) : undefined;
+    if (cachedResponse && !isFollowUp && !hasAttachments) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.write(cachedResponse);
       return res.end();
@@ -3024,10 +3033,38 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         Boolean(isGeneralMode)
       );
 
+      // Build multimodal parts for any uploaded photos, PDFs, or text files
+      const attachmentParts: any[] = [];
+      for (const att of validAttachments) {
+        const safeName = String(att.name || "attachment").slice(0, 120);
+        if (att.textContent && typeof att.textContent === "string") {
+          attachmentParts.push({
+            text: `[Attached File: ${safeName}]\n${att.textContent.slice(0, 25000)}`,
+          });
+        } else if (att.dataBase64 && typeof att.dataBase64 === "string") {
+          let mimeType = String(att.mimeType || "image/jpeg").trim();
+          let rawBase64 = att.dataBase64;
+          if (rawBase64.includes(";base64,")) {
+            const splitParts = rawBase64.split(";base64,");
+            mimeType = splitParts[0].replace("data:", "").trim() || mimeType;
+            rawBase64 = splitParts[1];
+          }
+          rawBase64 = rawBase64.trim().replace(/\s+/g, "");
+          if (rawBase64) {
+            attachmentParts.push({
+              inlineData: {
+                mimeType,
+                data: rawBase64,
+              },
+            });
+          }
+        }
+      }
+
       let contents: any = query;
       if (Array.isArray(messages) && messages.length > 0) {
         const recentMessages = messages.slice(-10);
-        contents = recentMessages.map((m: any) => {
+        contents = recentMessages.map((m: any, idx: number) => {
           const role = m.role === "assistant" || m.role === "model" ? "model" : "user";
           let text = (
             m.content ||
@@ -3042,11 +3079,27 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
               text = text.slice(0, 1600) + "...";
             }
           }
+          const isLastUserTurn = role === "user" && idx === recentMessages.length - 1;
+          if (isLastUserTurn && attachmentParts.length > 0) {
+            const promptText = text || `Please analyze the uploaded file(s) and photo(s) carefully for ${cName} (${age}) and provide helpful parenting & pediatric guidance.`;
+            return {
+              role,
+              parts: [...attachmentParts, { text: promptText }],
+            };
+          }
           return {
             role,
             parts: [{ text }],
           };
         });
+      } else if (attachmentParts.length > 0) {
+        const promptText = String(query || "").trim() || `Please analyze the uploaded file(s) and photo(s) carefully for ${cName} (${age}) and provide helpful parenting & pediatric guidance.`;
+        contents = [
+          {
+            role: "user",
+            parts: [...attachmentParts, { text: promptText }],
+          },
+        ];
       }
 
       const CANDIDATE_ATTEMPTS: Array<{
@@ -3058,10 +3111,10 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         firstChunkTimeoutMs?: number;
         ignoreCooldown?: boolean;
       }> = [
-        // Fast low-latency stream first; reliable gemini-4-hydrogen & buffered gemini-3.1-flash-lite failovers
-        { model: "gemini-3.6-flash", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 5000, firstChunkTimeoutMs: 5000 },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 7000, firstChunkTimeoutMs: 7000 },
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 8000, ignoreCooldown: true },
+        // Lowest-latency reliable streaming model first (~1.5-2.5s TTFT), then Gemini 4 Hydrogen, then buffered failovers
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 6500, firstChunkTimeoutMs: 6500 },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 8000, firstChunkTimeoutMs: 8000 },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 9000, ignoreCooldown: true },
         { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 12000, ignoreCooldown: true },
       ];
 
@@ -3170,7 +3223,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
           }
 
           if (modelSucceeded) {
-            if (accumulatedOutput.length > 50 && !isFollowUp) {
+            if (accumulatedOutput.length > 50 && !isFollowUp && !hasAttachments) {
               if (aiAssistantServerCache.size > 250) {
                 const firstKey = aiAssistantServerCache.keys().next().value;
                 if (firstKey) aiAssistantServerCache.delete(firstKey);
@@ -3533,6 +3586,15 @@ Each JSON object MUST have these exact keys:
         const standardPrompt = `Create ${targetCount} authentic, real-world, traditional Indian or global recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}${webRefSection}`;
         const freeTierModels: Array<{ model: string; config: any }> = [
           {
+            model: "gemini-3.1-flash-lite",
+            config: {
+              systemInstruction:
+                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              responseMimeType: "application/json",
+              responseSchema: recipeSchema,
+            },
+          },
+          {
             model: "gemini-4-hydrogen",
             config: {
               systemInstruction:
@@ -3540,33 +3602,6 @@ Each JSON object MUST have these exact keys:
               responseMimeType: "application/json",
               responseSchema: recipeSchema,
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            },
-          },
-          {
-            model: "gemini-3.6-flash",
-            config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
-              responseMimeType: "application/json",
-              responseSchema: recipeSchema,
-            },
-          },
-          {
-            model: "gemini-3.5-flash",
-            config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
-              responseMimeType: "application/json",
-              responseSchema: recipeSchema,
-            },
-          },
-          {
-            model: "gemini-3.1-flash-lite",
-            config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
-              responseMimeType: "application/json",
-              responseSchema: recipeSchema,
             },
           },
         ];
@@ -3744,7 +3779,7 @@ Input JSON:
 ${JSON.stringify(payloadToTranslate)}
 `;
 
-      const candidateModels = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-4-hydrogen", "gemini-3.1-flash-lite"];
+      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       for (const model of candidateModels) {
         try {
           const result = await withTimeout(
@@ -3809,7 +3844,7 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
         });
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
+      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let routineText = "";
       for (const model of candidateModels) {
         try {
@@ -3879,7 +3914,7 @@ Always include a subtle reminder that for acute illnesses or high persistent fev
         });
       }
 
-      const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
+      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let replyText = "";
       for (const model of candidateModels) {
         try {
@@ -3954,7 +3989,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         return res.end();
       }
 
-      const streamModels = ["gemini-3.6-flash", "gemini-4-hydrogen"];
+      const streamModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let streamedAny = false;
 
       for (const modelName of streamModels) {

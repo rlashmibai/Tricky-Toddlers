@@ -5,7 +5,7 @@ import {
   HelpCircle, ChevronRight, RotateCcw, Send, User, 
   Mic, MicOff, RefreshCw, AlertTriangle, ShieldCheck,
   CheckCircle2, Info, ArrowRight, BookOpen, Check,
-  PhoneCall, Stethoscope, HeartPulse
+  PhoneCall, Stethoscope, HeartPulse, ImagePlus, FileText, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
@@ -25,15 +25,28 @@ import {
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { getChildDietaryContext } from '../lib/childDietaryContext';
 
+interface ChatAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeLabel: string;
+  isImage: boolean;
+  previewUrl?: string;
+  dataBase64?: string;
+  textContent?: string;
+}
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  attachments?: ChatAttachment[];
   isError?: boolean;
   errorTitle?: string;
   errorMessage?: string;
   failedQuery?: string;
+  failedAttachments?: ChatAttachment[];
   references?: QuestionReferencesPayload | null;
 }
 
@@ -83,7 +96,7 @@ export function detectEmergencyCondition(queryText: string, responseText: string
   }
 
   // 4. Severe Illness Detection (strict word boundaries to prevent "fits" or "102" false positives)
-  const severeIllnessRegex = /\b(high\s+fever|severe\s+fever|10[2345](\.\d+)?\s*(f|°f|degree|temp|fever)|fever\s+(of\s+|above\s+|over\s+)?10[2345]|trouble\s+breathing|difficulty\s+breathing|breathing\s+difficulty|not\s+breathing|can'?t\s+breathe|cannot\s+breathe|fast\s+breathing|stridor|blue\s+lips|turning\s+blue|cyanosis|ribs\s+pulling\s+in|chest\s+retractions|seizure|seizures|convulsion|convulsions|febrile\s+fits|epileptic\s+fits|having\s+fits\s+and\s+shaking|unresponsive|unconscious|fainted|lethargic\s+and\s+limp|severe\s+dehydration|sunken\s+fontanelle|sunken\s+eyes|projectile\s+vomiting|vomiting\s+blood|blood\s+in\s+(stool|vomit)|anaphylaxis|swollen\s+tongue|head\s+injury\s+vomiting|poison|drank\s+cleaner|swallowed\s+medicine)\b|तेज\s+बुखार|सांस\s+लेने\s+में\s+तकलीफ|दौरे\s+पड़ना|बेहोश|अचेत|கடுமையான\s+காய்ச்சல்|மூச்சு\s+விட\s+சிரமம்|வலிப்பு|மயக்கம்|తీవ్రమైన\s+జ్వరం|శ్వాస\s+తీసుకోవడంలో\s+ఇబ్బంది|మూర్ఛ|ತೀವ್ರ\s+ಜ್ವರ|ಉಸಿರಾಟದ\s+ತೊಂದರೆ|ಮೂರ್ಛೆ|കടുത്ത\s+പനി|ശ്വാസതടസ്സം|അപസ്മാരം|तीव्र\s+ताप|श्वास\s+घेण्यास\s+त्रास|प्रचंड\s+ताप|ભારે\s+તાવ|શ્વાસ\s+લેવામાં\s+તકલીફ|প্রচণ্ড\s+জ্বর|শ্বাসকষ্ট|ਤੇਜ਼\s+ਬੁਖਾਰ|ਸਾਹ\s+ਲੈਣ\s+ਵਿੱਚ\s+ਤਕਲੀਫ਼/i;
+  const severeIllnessRegex = /\b(high\s+fever|severe\s+fever|10[2345](\.\d+)?\s*(f|°f|degree|temp|fever)|fever\s+(of\s+|above\s+|over\s+)?10[2345]|trouble\s+breathing|difficulty\s+breathing|breathing\s+difficulty|not\s+breathing|can'?t\s+breathe|cannot\s+breathe|(?:not\s+able|unable|struggling|hard)\s+to\s+breathe|fast\s+breathing|stridor|blue\s+lips|turning\s+blue|cyanosis|ribs\s+pulling\s+in|chest\s+retractions|seizure|seizures|convulsion|convulsions|febrile\s+fits|epileptic\s+fits|having\s+fits\s+and\s+shaking|unresponsive|unconscious|fainted|lethargic\s+and\s+limp|severe\s+dehydration|sunken\s+fontanelle|sunken\s+eyes|projectile\s+vomiting|vomiting\s+blood|blood\s+in\s+(stool|vomit)|anaphylaxis|swollen\s+tongue|head\s+injury\s+vomiting|poison|drank\s+cleaner|swallowed\s+medicine)\b|तेज\s+बुखार|सांस\s+लेने\s+में\s+तकलीफ|दौरे\s+पड़ना|बेहोश|अचेत|கடுமையான\s+காய்ச்சல்|மூச்சு\s+விட\s+சிரமம்|வலிப்பு|மயக்கம்|తీవ్రమైన\s+జ్వరం|శ్వాస\s+తీసుకోవడంలో\s+ఇబ్బంది|మూర్ఛ|ತೀವ್ರ\s+ಜ್ವರ|ಉಸಿರಾಟದ\s+ತೊಂದರೆ|ಮೂರ್ಛೆ|കടുത്ത\s+പനി|ശ്വാസതടസ്സം|അപസ്മാരം|तीव्र\s+ताप|श्वास\s+घेण्यास\s+त्रास|प्रचंड\s+ताप|ભારે\s+તાવ|શ્વાસ\s+લેવામાં\s+તકલીફ|প্রচণ্ড\s+জ্বর|শ্বাসকষ্ট|ਤੇਜ਼\s+ਬੁਖਾਰ|ਸਾਹ\s+ਲੈਣ\s+ਵਿੱਚ\s+ਤਕਲੀਫ਼/i;
 
   const illnessMatch = cleanedQuery.match(severeIllnessRegex);
   if (illnessMatch) {
@@ -757,9 +770,13 @@ export const SearchSection: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
+  const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
+  const mainFileInputRef = useRef<HTMLInputElement>(null);
+  const followUpFileInputRef = useRef<HTMLInputElement>(null);
   const searchFormRef = useRef<HTMLDivElement>(null);
   const responseContainerRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -839,6 +856,161 @@ export const SearchSection: React.FC = () => {
     }
   }, [hasSearched]);
 
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const compressImageFile = (file: File): Promise<{ dataUrl: string; mimeType: string }> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rawDataUrl = String(reader.result || '');
+        const img = new Image();
+        img.onload = () => {
+          const MAX_DIM = 1400;
+          let { width, height } = img;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          } else if (file.size <= 700 * 1024) {
+            resolve({ dataUrl: rawDataUrl, mimeType: file.type || 'image/jpeg' });
+            return;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve({ dataUrl: rawDataUrl, mimeType: file.type || 'image/jpeg' });
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const outMime = file.type === 'image/png' && file.size < 900 * 1024 ? 'image/png' : 'image/jpeg';
+          const compressed = canvas.toDataURL(outMime, 0.84);
+          resolve({ dataUrl: compressed, mimeType: outMime });
+        };
+        img.onerror = () => resolve({ dataUrl: rawDataUrl, mimeType: file.type || 'image/jpeg' });
+        img.src = rawDataUrl;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFilesSelected = async (fileList: FileList | File[] | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setAttachmentNotice(null);
+    const incoming = Array.from(fileList);
+    const remainingSlots = Math.max(0, 5 - pendingAttachments.length);
+    if (remainingSlots <= 0) {
+      setAttachmentNotice('You can attach up to 5 photos or files per message.');
+      return;
+    }
+
+    const filesToProcess = incoming.slice(0, remainingSlots);
+    if (incoming.length > remainingSlots) {
+      setAttachmentNotice(`Attached the first ${remainingSlots} item(s). Maximum 5 attachments per message.`);
+    }
+
+    const newAttachments: ChatAttachment[] = [];
+    for (const file of filesToProcess) {
+      const lowerName = file.name.toLowerCase();
+      const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(lowerName);
+      const isTextLike =
+        file.type.startsWith('text/') ||
+        /\.(txt|csv|md|json|log)$/i.test(lowerName);
+
+      if (isImage) {
+        try {
+          const { dataUrl, mimeType } = await compressImageFile(file);
+          newAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name || 'photo.jpg',
+            mimeType,
+            sizeLabel: formatFileSize(file.size),
+            isImage: true,
+            previewUrl: dataUrl,
+            dataBase64: dataUrl,
+          });
+        } catch {
+          setAttachmentNotice(`Could not read image "${file.name}".`);
+        }
+      } else if (isTextLike) {
+        if (file.size > 2 * 1024 * 1024) {
+          setAttachmentNotice(`Text file "${file.name}" is too large (max 2 MB).`);
+          continue;
+        }
+        try {
+          const textContent = await file.text();
+          newAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            mimeType: file.type || 'text/plain',
+            sizeLabel: formatFileSize(file.size),
+            isImage: false,
+            textContent: textContent.slice(0, 25000),
+          });
+        } catch {
+          setAttachmentNotice(`Could not read file "${file.name}".`);
+        }
+      } else if (file.type === 'application/pdf' || lowerName.endsWith('.pdf')) {
+        if (file.size > 3.5 * 1024 * 1024) {
+          setAttachmentNotice(`PDF "${file.name}" exceeds the 3.5 MB limit. Please upload a smaller PDF or screenshots.`);
+          continue;
+        }
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          newAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            mimeType: 'application/pdf',
+            sizeLabel: formatFileSize(file.size),
+            isImage: false,
+            dataBase64: dataUrl,
+          });
+        } catch {
+          setAttachmentNotice(`Could not read PDF "${file.name}".`);
+        }
+      } else {
+        setAttachmentNotice(`Unsupported file "${file.name}". Please upload photos (JPG/PNG/WebP), PDF, or text/CSV files.`);
+      }
+    }
+
+    if (newAttachments.length > 0) {
+      playSound('pop');
+      setPendingAttachments((prev) => [...prev, ...newAttachments].slice(0, 5));
+    }
+  };
+
+  const removeAttachment = (id: string) => {
+    setPendingAttachments((prev) => prev.filter((a) => a.id !== id));
+    setAttachmentNotice(null);
+  };
+
+  const handlePasteImages = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const pastedFiles: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].kind === 'file') {
+        const f = items[i].getAsFile();
+        if (f) pastedFiles.push(f);
+      }
+    }
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      void handleFilesSelected(pastedFiles);
+    }
+  };
+
   const toggleVoiceInput = () => {
     if (!recognitionRef.current) {
       alert("Voice input is not supported in this browser. Please use keyboard input.");
@@ -880,6 +1052,8 @@ export const SearchSection: React.FC = () => {
     setLoading(false);
     setQuery('');
     setFollowUpText('');
+    setPendingAttachments([]);
+    setAttachmentNotice(null);
     setMessages([]);
     setHasSearched(false);
 
@@ -901,21 +1075,33 @@ export const SearchSection: React.FC = () => {
     }, 50);
   };
 
-  const handleExecuteQuery = async (userPrompt: string, existingHistory: ChatMessage[]) => {
-    const promptText = userPrompt.trim();
-    if (!promptText || loading) return;
+  const handleExecuteQuery = async (
+    userPrompt: string,
+    existingHistory: ChatMessage[],
+    explicitAttachments?: ChatAttachment[]
+  ) => {
+    const attachmentsToSend = explicitAttachments !== undefined ? explicitAttachments : pendingAttachments;
+    const rawPrompt = userPrompt.trim();
+    if ((!rawPrompt && attachmentsToSend.length === 0) || loading) return;
+
+    const promptText =
+      rawPrompt ||
+      `Please analyze the attached ${attachmentsToSend.length > 1 ? `${attachmentsToSend.length} files/photos` : attachmentsToSend[0]?.name || 'file/photo'} carefully for ${childName} (${childAge}).`;
 
     playSound('glass');
     setLoading(true);
     setHasSearched(true);
     setQuery('');
     setFollowUpText('');
+    setPendingAttachments([]);
+    setAttachmentNotice(null);
 
     const userMessage: ChatMessage = {
       id: `u_${Date.now()}`,
       role: 'user',
       content: promptText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      attachments: attachmentsToSend.length > 0 ? attachmentsToSend : undefined,
     };
 
     const assistantPlaceholderId = `a_${Date.now()}`;
@@ -925,6 +1111,7 @@ export const SearchSection: React.FC = () => {
       content: '',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       failedQuery: promptText,
+      failedAttachments: attachmentsToSend.length > 0 ? attachmentsToSend : undefined,
     };
 
     const newMessagesList = [...existingHistory, userMessage, initialAssistantMessage];
@@ -1051,6 +1238,12 @@ export const SearchSection: React.FC = () => {
         body: JSON.stringify({
           query: promptText,
           messages: conversationHistoryForApi,
+          attachments: attachmentsToSend.map((att) => ({
+            name: att.name,
+            mimeType: att.mimeType,
+            dataBase64: att.dataBase64,
+            textContent: att.textContent,
+          })),
           parentName,
           childName,
           childAge,
@@ -1071,6 +1264,12 @@ export const SearchSection: React.FC = () => {
               parsedServerErrorTitle = 'AI Quota Limit Reached';
             } else if (errBody?.errorCode === 'UNAVAILABLE') {
               parsedServerErrorTitle = 'AI Service Temporarily Busy';
+            } else if (errBody?.errorCode === 'UPSTREAM_TIMEOUT') {
+              parsedServerErrorTitle = 'Response Timed Out';
+            } else if (errBody?.errorCode === 'MODEL_NOT_FOUND') {
+              parsedServerErrorTitle = 'AI Endpoint Temporarily Unavailable';
+            } else if (errBody?.errorCode === 'UPSTREAM_ERROR') {
+              parsedServerErrorTitle = 'Temporary AI Interruption';
             } else if (errBody?.errorCode === 'API_KEY_INVALID' || response.status === 403) {
               parsedServerErrorTitle = 'API Key Verification Needed';
             }
@@ -1161,15 +1360,15 @@ export const SearchSection: React.FC = () => {
     }
   };
 
-  const handleRetry = (failedQuery?: string) => {
-    if (!failedQuery) return;
+  const handleRetry = (failedQuery?: string, failedAttachments?: ChatAttachment[]) => {
+    if (!failedQuery && (!failedAttachments || failedAttachments.length === 0)) return;
     // Strip the failed assistant message and re-run
     const cleanHistory = messages.filter(m => !m.isError && m.content);
     // Remove the last user message if it was the failed query
     if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].content === failedQuery) {
       cleanHistory.pop();
     }
-    handleExecuteQuery(failedQuery, cleanHistory);
+    handleExecuteQuery(failedQuery || '', cleanHistory, failedAttachments);
   };
 
   return (
@@ -1225,10 +1424,11 @@ export const SearchSection: React.FC = () => {
                 rows={2}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onPaste={handlePasteImages}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    if (query.trim() && !loading) {
+                    if ((query.trim() || pendingAttachments.length > 0) && !loading) {
                       handleExecuteQuery(query, []);
                     }
                   }
@@ -1244,11 +1444,81 @@ export const SearchSection: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2.5 pt-3 mt-2 border-t border-white/10">
+            {(pendingAttachments.length > 0 || attachmentNotice) && (
+              <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2">
+                {pendingAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {pendingAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="relative group/att flex items-center gap-2 pl-1.5 pr-7 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs text-slate-100 max-w-[220px]"
+                      >
+                        {att.isImage && att.previewUrl ? (
+                          <img
+                            src={att.previewUrl}
+                            alt={att.name}
+                            className="w-8 h-8 rounded-lg object-cover shrink-0 border border-white/20"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center shrink-0">
+                            <FileText className="w-4 h-4 text-cyan-300" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-bold text-[11px] truncate text-white">{att.name}</p>
+                          <p className="text-[10px] text-slate-400">{att.sizeLabel}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeAttachment(att.id)}
+                          aria-label={`Remove ${att.name}`}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-900/80 hover:bg-rose-500 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {attachmentNotice && (
+                  <p className="text-[11px] text-amber-300 font-medium">{attachmentNotice}</p>
+                )}
+              </div>
+            )}
+
+            <input
+              ref={mainFileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.txt,.csv,.md,.json"
+              className="hidden"
+              onChange={(e) => {
+                void handleFilesSelected(e.target.files);
+                e.target.value = '';
+              }}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 mt-2 border-t border-white/10">
               <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
                 Press <strong>Enter</strong> to submit · <strong>Shift+Enter</strong> for line break
               </span>
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => mainFileInputRef.current?.click()}
+                  disabled={loading || pendingAttachments.length >= 5}
+                  title="Upload photos, multiple images, PDFs, or text files"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer select-none bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 hover:text-white disabled:opacity-40"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Photos / Files</span>
+                  {pendingAttachments.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[10px] font-black leading-none">
+                      {pendingAttachments.length}
+                    </span>
+                  )}
+                </button>
+
                 <VoiceDictationButton
                   language={language}
                   label="Live Transcribe"
@@ -1258,7 +1528,7 @@ export const SearchSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleExecuteQuery(query, [])}
-                  disabled={loading || !query.trim()}
+                  disabled={loading || (!query.trim() && pendingAttachments.length === 0)}
                   className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:opacity-90 disabled:opacity-40 text-white rounded-xl font-black text-xs sm:text-sm transition-all shadow-lg shadow-indigo-500/25 active:scale-95 cursor-pointer flex items-center gap-2"
                 >
                   {loading ? (
@@ -1339,6 +1609,28 @@ export const SearchSection: React.FC = () => {
                         </span>
                         <span>{msg.timestamp}</span>
                       </div>
+                      {msg.attachments && msg.attachments.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-2.5">
+                          {msg.attachments.map((att) =>
+                            att.isImage && att.previewUrl ? (
+                              <img
+                                key={att.id}
+                                src={att.previewUrl}
+                                alt={att.name}
+                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-white/25 shadow-md"
+                              />
+                            ) : (
+                              <span
+                                key={att.id}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/15 border border-white/20 text-xs font-semibold text-white"
+                              >
+                                <FileText className="w-3.5 h-3.5 text-cyan-200 shrink-0" />
+                                <span className="truncate max-w-[150px]">{att.name}</span>
+                              </span>
+                            )
+                          )}
+                        </div>
+                      )}
                       <p className="text-sm sm:text-base font-medium leading-relaxed">
                         {msg.content}
                       </p>
@@ -1399,7 +1691,7 @@ export const SearchSection: React.FC = () => {
                           {msg.errorMessage || 'We were unable to complete the response due to a momentary network delay. Tap below to continue smoothly.'}
                         </p>
                         <button
-                          onClick={() => handleRetry(msg.failedQuery)}
+                          onClick={() => handleRetry(msg.failedQuery, msg.failedAttachments)}
                           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
@@ -1419,7 +1711,7 @@ export const SearchSection: React.FC = () => {
                           Tap below to load the guidance for this question.
                         </p>
                         <button
-                          onClick={() => handleRetry(msg.failedQuery)}
+                          onClick={() => handleRetry(msg.failedQuery, msg.failedAttachments)}
                           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
@@ -1427,6 +1719,102 @@ export const SearchSection: React.FC = () => {
                         </button>
                       </div>
                     )}
+
+                    {/* Instant Emergency First Aid Card (renders immediately during loading OR even if network error occurs!) */}
+                    {(() => {
+                      const prevUserMsg = index > 0 && messages[index - 1]?.role === 'user' ? messages[index - 1].content : '';
+                      const queryTextToCheck = msg.failedQuery || prevUserMsg || '';
+                      const emergencyInfo = detectEmergencyCondition(queryTextToCheck, msg.content);
+                      if (!emergencyInfo.isEmergency) return null;
+
+                      const isChoking = emergencyInfo.type === 'choking';
+                      const pediatricianPhone = profile?.pediatricianPhone || '108';
+
+                      return (
+                        <div className="mt-5 mb-2 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-br from-rose-950/90 via-[#1f0913]/95 to-slate-950 p-4 sm:p-6 shadow-2xl shadow-rose-500/20 space-y-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-500/30 pb-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-11 h-11 rounded-2xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-rose-300 shrink-0 shadow-inner">
+                                <HeartPulse className="w-6 h-6 text-rose-400 animate-pulse" />
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black uppercase tracking-widest">
+                                    Urgent Action Required
+                                  </span>
+                                  <span className="text-[11px] font-bold text-rose-300">
+                                    Indian IAP Emergency Protocol
+                                  </span>
+                                </div>
+                                <h3 className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
+                                  Emergency First Aid
+                                </h3>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <a
+                                href={`tel:${pediatricianPhone}`}
+                                onClick={() => playSound('pop')}
+                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-rose-500/30 transition-all active:scale-95 cursor-pointer no-underline"
+                              >
+                                <PhoneCall className="w-4 h-4" />
+                                <span>Call Pediatrician</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSound('click');
+                                  navigate('/?tab=pediatric&sub=consults');
+                                }}
+                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition-all active:scale-95 cursor-pointer"
+                              >
+                                <Stethoscope className="w-3.5 h-3.5 text-rose-300" />
+                                <span>Pediatric Care Hub</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2.5 text-xs sm:text-sm text-rose-100/95 leading-relaxed">
+                            <p className="font-bold text-rose-200">
+                              {isChoking
+                                ? 'Immediate Choking & Airway Relief Steps (Do Not Delay):'
+                                : 'Immediate Severe Illness First-Aid Steps (While Contacting Your Doctor):'}
+                            </p>
+                            {isChoking ? (
+                              <ol className="list-decimal pl-5 space-y-1.5 text-slate-100">
+                                <li>
+                                  <strong>5 Firm Back Blows:</strong> Position the child face-down along your forearm (for infants) or leaning forward (for toddlers/children) with head lower than chest, and deliver 5 firm blows between the shoulder blades with the heel of your hand.
+                                </li>
+                                <li>
+                                  <strong>5 Chest or Abdominal Thrusts:</strong> For infants under 1 year, turn face-up and give 5 two-finger chest thrusts in the center of the breastbone. For children over 1 year, perform 5 quick inward-and-upward abdominal thrusts (Heimlich).
+                                </li>
+                                <li>
+                                  <strong>Repeat 5 &amp; 5 Cycles &amp; Avoid Blind Finger Sweeps:</strong> Alternate 5 back blows and 5 thrusts until the object is expelled. Never sweep the mouth blindly unless you clearly see a loose object.
+                                </li>
+                              </ol>
+                            ) : (
+                              <ol className="list-decimal pl-5 space-y-1.5 text-slate-100">
+                                <li>
+                                  <strong>Airway &amp; Safe Positioning:</strong> Keep your child upright for breathing difficulty. If a seizure occurs, place them gently on their side (recovery position) on a flat surface and keep the mouth clear.
+                                </li>
+                                <li>
+                                  <strong>Temperature &amp; Hydration Care:</strong> Dress in one light cotton layer and sponge gently with lukewarm water for high fever (never use ice water). Offer small sips of Indian IAP-approved ORS or breastmilk if awake and alert.
+                                </li>
+                                <li>
+                                  <strong>Watch for Critical Red Flags:</strong> Seek immediate hospital care for chest retractions (ribs pulling in), blue lips, extreme drowsiness/lethargy, or fever in an infant under 3 months.
+                                </li>
+                              </ol>
+                            )}
+                          </div>
+
+                          <div className="pt-2.5 border-t border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-200/90 font-semibold">
+                            <span>🚨 National Emergency Helpline: <strong>112</strong> · Ambulance: <strong>108 / 102</strong></span>
+                            <span>Proceed to the nearest pediatric emergency hospital if symptoms persist.</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* Clean Markdown Response */}
                     {parsed.cleanContent && (
@@ -1535,102 +1923,6 @@ export const SearchSection: React.FC = () => {
                         {loading && index === messages.length - 1 && (
                           <span className="inline-block w-2 h-4 bg-indigo-400 animate-pulse ml-1 align-middle" />
                         )}
-
-                        {/* Prominent Emergency First Aid Card when Choking or Severe Illness is Detected */}
-                        {(() => {
-                          const prevUserMsg = index > 0 && messages[index - 1]?.role === 'user' ? messages[index - 1].content : '';
-                          const queryTextToCheck = msg.failedQuery || prevUserMsg || '';
-                          const emergencyInfo = detectEmergencyCondition(queryTextToCheck, msg.content);
-                          if (!emergencyInfo.isEmergency) return null;
-
-                          const isChoking = emergencyInfo.type === 'choking';
-                          const pediatricianPhone = profile?.pediatricianPhone || '108';
-
-                          return (
-                            <div className="mt-6 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-br from-rose-950/90 via-[#1f0913]/95 to-slate-950 p-4 sm:p-6 shadow-2xl shadow-rose-500/20 space-y-4">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-500/30 pb-3.5">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-11 h-11 rounded-2xl bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-rose-300 shrink-0 shadow-inner">
-                                    <HeartPulse className="w-6 h-6 text-rose-400 animate-pulse" />
-                                  </div>
-                                  <div>
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black uppercase tracking-widest">
-                                        Urgent Action Required
-                                      </span>
-                                      <span className="text-[11px] font-bold text-rose-300">
-                                        Indian IAP Emergency Protocol
-                                      </span>
-                                    </div>
-                                    <h3 className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
-                                      Emergency First Aid
-                                    </h3>
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <a
-                                    href={`tel:${pediatricianPhone}`}
-                                    onClick={() => playSound('pop')}
-                                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-rose-500/30 transition-all active:scale-95 cursor-pointer no-underline"
-                                  >
-                                    <PhoneCall className="w-4 h-4" />
-                                    <span>Call Pediatrician</span>
-                                  </a>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound('click');
-                                      navigate('/?tab=pediatric&sub=consults');
-                                    }}
-                                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs transition-all active:scale-95 cursor-pointer"
-                                  >
-                                    <Stethoscope className="w-3.5 h-3.5 text-rose-300" />
-                                    <span>Pediatric Care Hub</span>
-                                  </button>
-                                </div>
-                              </div>
-
-                              <div className="space-y-2.5 text-xs sm:text-sm text-rose-100/95 leading-relaxed">
-                                <p className="font-bold text-rose-200">
-                                  {isChoking
-                                    ? 'Immediate Choking & Airway Relief Steps (Do Not Delay):'
-                                    : 'Immediate Severe Illness First-Aid Steps (While Contacting Your Doctor):'}
-                                </p>
-                                {isChoking ? (
-                                  <ol className="list-decimal pl-5 space-y-1.5 text-slate-100">
-                                    <li>
-                                      <strong>5 Firm Back Blows:</strong> Position the child face-down along your forearm (for infants) or leaning forward (for toddlers/children) with head lower than chest, and deliver 5 firm blows between the shoulder blades with the heel of your hand.
-                                    </li>
-                                    <li>
-                                      <strong>5 Chest or Abdominal Thrusts:</strong> For infants under 1 year, turn face-up and give 5 two-finger chest thrusts in the center of the breastbone. For children over 1 year, perform 5 quick inward-and-upward abdominal thrusts (Heimlich).
-                                    </li>
-                                    <li>
-                                      <strong>Repeat 5 &amp; 5 Cycles &amp; Avoid Blind Finger Sweeps:</strong> Alternate 5 back blows and 5 thrusts until the object is expelled. Never sweep the mouth blindly unless you clearly see a loose object.
-                                    </li>
-                                  </ol>
-                                ) : (
-                                  <ol className="list-decimal pl-5 space-y-1.5 text-slate-100">
-                                    <li>
-                                      <strong>Airway &amp; Safe Positioning:</strong> Keep your child upright for breathing difficulty. If a seizure occurs, place them gently on their side (recovery position) on a flat surface and keep the mouth clear.
-                                    </li>
-                                    <li>
-                                      <strong>Temperature &amp; Hydration Care:</strong> Dress in one light cotton layer and sponge gently with lukewarm water for high fever (never use ice water). Offer small sips of Indian IAP-approved ORS or breastmilk if awake and alert.
-                                    </li>
-                                    <li>
-                                      <strong>Watch for Critical Red Flags:</strong> Seek immediate hospital care for chest retractions (ribs pulling in), blue lips, extreme drowsiness/lethargy, or fever in an infant under 3 months.
-                                    </li>
-                                  </ol>
-                                )}
-                              </div>
-
-                              <div className="pt-2.5 border-t border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-200/90 font-semibold">
-                                <span>🚨 National Emergency Helpline: <strong>112</strong> · Ambulance: <strong>108 / 102</strong></span>
-                                <span>Proceed to the nearest pediatric emergency hospital if symptoms persist.</span>
-                              </div>
-                            </div>
-                          );
-                        })()}
 
                         {/* Separated Top References (3 Google Links + 2 YouTube Videos) FIRST, then Explainability SECOND */}
                         {!isCurrentlyStreamingThisTurn && parsed.cleanContent && (() => {
@@ -1789,10 +2081,11 @@ export const SearchSection: React.FC = () => {
                     rows={2}
                     value={followUpText}
                     onChange={(e) => setFollowUpText(e.target.value)}
+                    onPaste={handlePasteImages}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
-                        if (followUpText.trim() && !loading) {
+                        if ((followUpText.trim() || pendingAttachments.length > 0) && !loading) {
                           handleExecuteQuery(followUpText, messages);
                         }
                       }
@@ -1803,11 +2096,81 @@ export const SearchSection: React.FC = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-2.5 pt-2.5 mt-2 border-t border-white/10">
+                {(pendingAttachments.length > 0 || attachmentNotice) && (
+                  <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2">
+                    {pendingAttachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {pendingAttachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="relative group/att flex items-center gap-2 pl-1.5 pr-7 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs text-slate-100 max-w-[220px]"
+                          >
+                            {att.isImage && att.previewUrl ? (
+                              <img
+                                src={att.previewUrl}
+                                alt={att.name}
+                                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-white/20"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center shrink-0">
+                                <FileText className="w-4 h-4 text-cyan-300" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="font-bold text-[11px] truncate text-white">{att.name}</p>
+                              <p className="text-[10px] text-slate-400">{att.sizeLabel}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeAttachment(att.id)}
+                              aria-label={`Remove ${att.name}`}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-900/80 hover:bg-rose-500 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {attachmentNotice && (
+                      <p className="text-[11px] text-amber-300 font-medium">{attachmentNotice}</p>
+                    )}
+                  </div>
+                )}
+
+                <input
+                  ref={followUpFileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*,.pdf,.txt,.csv,.md,.json"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleFilesSelected(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 mt-2 border-t border-white/10">
                   <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
                     Conversation remembers context · Press <strong>Enter</strong> to send
                   </span>
-                  <div className="flex items-center gap-2 ml-auto">
+                  <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => followUpFileInputRef.current?.click()}
+                      disabled={loading || pendingAttachments.length >= 5}
+                      title="Upload photos, multiple images, PDFs, or text files"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer select-none bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 hover:text-white disabled:opacity-40"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Photos / Files</span>
+                      {pendingAttachments.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[10px] font-black leading-none">
+                          {pendingAttachments.length}
+                        </span>
+                      )}
+                    </button>
+
                     <VoiceDictationButton
                       language={language}
                       label="Live Transcribe"
@@ -1817,7 +2180,7 @@ export const SearchSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleExecuteQuery(followUpText, messages)}
-                      disabled={loading || !followUpText.trim()}
+                      disabled={loading || (!followUpText.trim() && pendingAttachments.length === 0)}
                       className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:opacity-90 disabled:opacity-40 text-white rounded-xl font-bold text-xs sm:text-sm transition-all shadow-lg shadow-indigo-500/25 active:scale-95 cursor-pointer flex items-center gap-2"
                     >
                       {loading ? (
