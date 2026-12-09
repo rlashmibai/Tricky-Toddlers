@@ -5,9 +5,8 @@ import {
   Thermometer, 
   Activity, 
   Moon, 
-  Move, 
-  ShieldCheck, 
-  Sparkles, 
+  Move,
+  Sparkles,
   Check, 
   X, 
   ChevronDown, 
@@ -34,7 +33,6 @@ import {
   BellRing,
   Battery,
   Box,
-  Layers,
   Compass,
   RotateCcw,
   Sparkle,
@@ -280,79 +278,6 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
               Clips to Diapers. Straps to Wrists.
             </span>
           </h1>
-
-          {/* In-Page Navigation: Dropdown on Mobile & Tablet (< lg), Buttons on Laptop/Desktop (>= lg) */}
-          <div className="w-full py-2">
-            <div className="lg:hidden max-w-sm mx-auto flex items-center gap-2 bg-slate-900/90 p-2 rounded-2xl border border-cyan-500/30">
-              <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300 pl-1 shrink-0">
-                Jump To:
-              </span>
-              <select
-                aria-label="Jump to NutriBand Section"
-                defaultValue=""
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (!id) return;
-                  playSound('pop');
-                  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  e.target.value = '';
-                }}
-                className="flex-1 min-w-0 min-h-[40px] bg-slate-800/95 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
-              >
-                <option value="" disabled className="bg-slate-900 text-slate-400">Select Section...</option>
-                <option value="how-it-works" className="bg-slate-900 text-white">✨ How it Works</option>
-                <option value="six-signals" className="bg-slate-900 text-white">📡 Six Signals</option>
-                <option value="product-comparison" className="bg-slate-900 text-white">🛡️ Why Nutriband</option>
-                <option value="integrated-ecosystem" className="bg-slate-900 text-white">🔗 Nutriband Ecosystem</option>
-              </select>
-            </div>
-
-            <div className="hidden lg:flex lg:flex-wrap items-center justify-center gap-2.5 mx-auto px-2">
-              <a 
-                href="#how-it-works" 
-                onClick={(e) => {
-                  e.preventDefault();
-                  playSound('pop');
-                  document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-white/30 text-slate-200 hover:text-white font-bold text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer hover:scale-[1.02] active:scale-95 shadow-md"
-              >
-                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 shrink-0" />
-                <span>How it Works</span>
-              </a>
-
-              <a 
-                href="#six-signals" 
-                onClick={(e) => {
-                  e.preventDefault();
-                  playSound('pop');
-                  document.getElementById('six-signals')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-white/30 text-slate-200 hover:text-white font-bold text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer hover:scale-[1.02] active:scale-95 shadow-md"
-              >
-                <Radio className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-300 shrink-0" />
-                <span>Six Signals</span>
-              </a>
-
-              <a 
-                href="#product-comparison" 
-                onClick={() => playSound('pop')}
-                className="px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-white/30 text-slate-200 hover:text-white font-bold text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer hover:scale-[1.02] active:scale-95 shadow-md"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-400 shrink-0" />
-                <span>Why Nutriband</span>
-              </a>
-
-              <a 
-                href="#integrated-ecosystem" 
-                onClick={() => playSound('pop')}
-                className="px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-white/30 text-slate-200 hover:text-white font-bold text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer hover:scale-[1.02] active:scale-95 shadow-md"
-              >
-                <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 shrink-0" />
-                <span>Nutriband Ecosystem</span>
-              </a>
-            </div>
-          </div>
 
           {/* Effortless Everyday Use */}
           <div className="text-center pt-3 pb-1 space-y-1.5">
