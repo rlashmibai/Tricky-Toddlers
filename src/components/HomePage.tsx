@@ -51,7 +51,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenUpgrade 
 }) => {
   const navigate = useNavigate();
-  const { language, setLanguage, t } = useLanguage();
+  const { setLanguage, t } = useLanguage();
   const { isSessionActive, setSessionActive, loginAsGuest } = useAuth();
   const [activeWorkflowStep, setActiveWorkflowStep] = useState<number | null>(0);
   const [featurePreviewGroup, setFeaturePreviewGroup] = useState<'all' | 'ai' | 'trackers' | 'wearables' | 'food-store' | 'doctors' | 'kids-parents'>('all');
@@ -794,25 +794,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Supported Indian Languages Badges Grid (Click any language to switch immediately) */}
+          {/* Supported Indian Languages Display Boxes Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 landscape-grid-4 gap-2.5 pt-1">
             {indianLanguagesList.map((l) => (
-              <button
-                type="button"
+              <div
                 key={l.code}
-                onClick={() => {
-                  playSound('glass');
-                  setLanguage(l.code);
-                }}
-                className={`px-3 py-3 md:py-2.5 min-h-[52px] md:min-h-0 rounded-xl border text-center transition-all shadow-sm cursor-pointer active:scale-95 ${
-                  language === l.code
-                    ? 'bg-cyan-500/25 border-cyan-400 text-white shadow-cyan-500/20'
-                    : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] hover:border-cyan-400/40'
-                }`}
+                className="px-3 py-3 md:py-2.5 min-h-[52px] md:min-h-0 rounded-xl border text-center shadow-sm bg-white/[0.04] border-white/10 select-none"
               >
                 <div className="notranslate text-sm sm:text-base font-bold text-white" translate="no">{l.local}</div>
                 <div className="notranslate text-xs text-cyan-300 uppercase tracking-wider font-semibold font-mono mt-0.5" translate="no">{l.name}</div>
-              </button>
+              </div>
             ))}
           </div>
         </div>
