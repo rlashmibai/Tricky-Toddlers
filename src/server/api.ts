@@ -1231,6 +1231,7 @@ STRICT CURATION RULES:
 4. explainabilitySummary: Write 1 to 2 warm, crystal-clear Grade 5 spoken English sentences explaining WHY the pediatric advice itself works for this child's body, brain, or feelings at this age (${childAge || "2-3 years"}). Do NOT mention "links", "websites", or "these resources".`;
 
     const llmModels = [
+      { model: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL, timeoutMs: 4500 },
       { model: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL, timeoutMs: 4500 },
       { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW, timeoutMs: 7000 },
     ];
@@ -2532,6 +2533,7 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
 
       // Attempt 2+: Direct structured fallbacks across resilient Gemini Flash models
       const foodFallbackModels: Array<{ model: string; thinking?: boolean }> = [
+        { model: "gemini-3.5-flash-lite" },
         { model: "gemini-3.1-flash-lite" },
         { model: "gemini-4-hydrogen", thinking: true },
       ];
@@ -2664,6 +2666,7 @@ RULES:
 
       const chatAttempts = [
         ...(canAttemptSearchGrounding() ? [{ model: "gemini-4-hydrogen", useSearch: true }] : []),
+        { model: "gemini-3.5-flash-lite", useSearch: false },
         { model: "gemini-3.1-flash-lite", useSearch: false },
         { model: "gemini-4-hydrogen", useSearch: false },
       ];
@@ -2877,7 +2880,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
 
       let rawJsonText = "";
       let lastMilestoneErr: any = null;
-      const milestoneModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const milestoneModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
 
       for (let i = 0; i < milestoneModels.length; i++) {
         const model = milestoneModels[i];
@@ -3111,11 +3114,13 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         firstChunkTimeoutMs?: number;
         ignoreCooldown?: boolean;
       }> = [
-        // Lowest-latency reliable streaming model first (~1.5-2.5s TTFT), then Gemini 4 Hydrogen, then buffered failovers
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 6500, firstChunkTimeoutMs: 6500 },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 8000, firstChunkTimeoutMs: 8000 },
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 9000, ignoreCooldown: true },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 12000, ignoreCooldown: true },
+        // Lowest-latency reliable streaming model first (~0.4-1.5s TTFT), tight failover for serverless budgets
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5000, firstChunkTimeoutMs: 5000 },
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 8000, ignoreCooldown: true },
       ];
 
       let streamedAny = false;
@@ -3123,12 +3128,16 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
       let accumulatedOutput = "";
       let lastUpstreamErr: any = null;
       let searchQuotaHit = !canAttemptSearchGrounding();
+      const failedHardInThisRequest = new Set<string>();
 
       for (const attempt of CANDIDATE_ATTEMPTS) {
         if (modelSucceeded) break;
         const { model: modelName, useSearch, thinkingLevel, mode, startTimeoutMs, firstChunkTimeoutMs, ignoreCooldown } = attempt;
 
         if (useSearch && searchQuotaHit) {
+          continue;
+        }
+        if (failedHardInThisRequest.has(modelName)) {
           continue;
         }
         if (!ignoreCooldown && !canAttemptModel(modelName)) {
@@ -3245,10 +3254,17 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
           }
           if (
             classified.errorCode === 'UNAVAILABLE' ||
+            classified.errorCode === 'RESOURCE_EXHAUSTED' ||
+            classified.errorCode === 'MODEL_NOT_FOUND'
+          ) {
+            failedHardInThisRequest.add(modelName);
+          }
+          if (
+            classified.errorCode === 'UNAVAILABLE' ||
             classified.errorCode === 'UPSTREAM_TIMEOUT' ||
             classified.errorCode === 'RESOURCE_EXHAUSTED'
           ) {
-            markModelCooldown(modelName, 120_000);
+            markModelCooldown(modelName, 30_000);
           }
           if (useSearch && classified.errorCode === 'RESOURCE_EXHAUSTED') {
             searchQuotaHit = true;
@@ -3586,6 +3602,15 @@ Each JSON object MUST have these exact keys:
         const standardPrompt = `Create ${targetCount} authentic, real-world, traditional Indian or global recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}${webRefSection}`;
         const freeTierModels: Array<{ model: string; config: any }> = [
           {
+            model: "gemini-3.5-flash-lite",
+            config: {
+              systemInstruction:
+                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              responseMimeType: "application/json",
+              responseSchema: recipeSchema,
+            },
+          },
+          {
             model: "gemini-3.1-flash-lite",
             config: {
               systemInstruction:
@@ -3669,7 +3694,7 @@ Each JSON object MUST have these exact keys:
         try {
           const repairResp = await withTimeout(
             ai.models.generateContent({
-              model: "gemini-3.1-flash-lite",
+              model: "gemini-3.5-flash-lite",
               contents: `Convert the following recipe output into a valid JSON array of ${targetCount} recipe objects matching the schema. Preserve all authentic dish names, itemized quantities, and detailed steps:\n\n${resultText}`,
               config: {
                 responseMimeType: "application/json",
@@ -3779,7 +3804,7 @@ Input JSON:
 ${JSON.stringify(payloadToTranslate)}
 `;
 
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       for (const model of candidateModels) {
         try {
           const result = await withTimeout(
@@ -3844,7 +3869,7 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
         });
       }
 
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let routineText = "";
       for (const model of candidateModels) {
         try {
@@ -3914,7 +3939,7 @@ Always include a subtle reminder that for acute illnesses or high persistent fev
         });
       }
 
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let replyText = "";
       for (const model of candidateModels) {
         try {
@@ -3989,7 +4014,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         return res.end();
       }
 
-      const streamModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const streamModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let streamedAny = false;
 
       for (const modelName of streamModels) {
@@ -4026,12 +4051,12 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         }
       }
 
-      // Fast buffered fallback using gemini-3.1-flash-lite if streams failed
-      if (!streamedAny && canAttemptModel("gemini-3.1-flash-lite")) {
+      // Fast buffered fallback using gemini-3.5-flash-lite if streams failed
+      if (!streamedAny && canAttemptModel("gemini-3.5-flash-lite")) {
         try {
           const bufResp = await withTimeout(
             ai.models.generateContent({
-              model: "gemini-3.1-flash-lite",
+              model: "gemini-3.5-flash-lite",
               contents: prompt,
               config: {
                 systemInstruction,

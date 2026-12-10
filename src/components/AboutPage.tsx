@@ -47,7 +47,8 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
 
               <div className="flex-1 space-y-2.5 text-left">
                 <h1 className="text-xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight leading-snug text-balance">
-                  The Story Behind <span className="notranslate" translate="no">Tricky Toddlers</span>
+                  The Story Behind <span className="notranslate" translate="no">Tricky Toddlers</span> — by{' '}
+                  <span className="notranslate text-amber-300" translate="no">Ashwath Amudhan</span>
                 </h1>
                 <div className="text-slate-200 text-base sm:text-lg leading-relaxed space-y-2 text-left pt-2">
                   <p className="text-left">

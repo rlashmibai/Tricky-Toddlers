@@ -75,6 +75,49 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('gmp-quota-exceeded', handler);
   }, []);
 
+  React.useEffect(() => {
+    const p = (location.pathname || '/').toLowerCase();
+    const routeSeo: Record<string, { title: string; description: string }> = {
+      '/about': {
+        title: 'Ashwath Amudhan – Founder Story | Tricky Toddlers',
+        description:
+          'Read the story of Ashwath Amudhan, young innovator and founder of Tricky Toddlers—an AI toddler care, nutrition, and parenting ecosystem.',
+      },
+      '/faq': {
+        title: 'FAQ & Help – Tricky Toddlers by Ashwath Amudhan',
+        description:
+          'Answers to common questions about Tricky Toddlers AI Assistant, FoodLens AI, NutriBand, milestones, and parenting tools.',
+      },
+      '/contact': {
+        title: 'Contact Ashwath Amudhan | Tricky Toddlers',
+        description:
+          'Send feedback, partnership ideas, or support questions directly to Ashwath Amudhan and the Tricky Toddlers team.',
+      },
+      '/plans': {
+        title: 'Plans & Membership | Tricky Toddlers',
+        description:
+          'Explore Tricky Toddlers membership plans, AI food label scanning, pediatrician care hub access, and NutriBand tools.',
+      },
+    };
+    const match = routeSeo[p];
+    document.title = match?.title || 'Tricky Toddlers by Ashwath Amudhan – Toddler Care & AI';
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute(
+        'content',
+        match?.description ||
+          'Created by young innovator Ashwath Amudhan, Tricky Toddlers offers AI parenting advice, food label scans, milestone tracking, and pediatric consults.'
+      );
+    }
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (canonicalEl && typeof window !== 'undefined') {
+      const origin = window.location.origin.includes('vercel.app')
+        ? 'https://trickytoddlers.vercel.app'
+        : window.location.origin;
+      canonicalEl.setAttribute('href', `${origin}${location.pathname}`);
+    }
+  }, [location.pathname]);
+
   const currentUid = user?.uid || null;
 
   React.useEffect(() => {

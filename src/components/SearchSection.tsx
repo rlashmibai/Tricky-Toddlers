@@ -1227,91 +1227,125 @@ export const SearchSection: React.FC = () => {
 
     let parsedServerErrorTitle = 'Connection delay encountered';
     let parsedServerErrorMessage = 'We were unable to complete the response due to a momentary network delay. Tap below to continue smoothly.';
+    let isNonRetryableError = false;
+
+    const requestBodyJson = JSON.stringify({
+      query: promptText,
+      messages: conversationHistoryForApi,
+      attachments: attachmentsToSend.map((att) => ({
+        name: att.name,
+        mimeType: att.mimeType,
+        dataBase64: att.dataBase64,
+        textContent: att.textContent,
+      })),
+      parentName,
+      childName,
+      childAge,
+      isGeneralMode,
+      dietaryContext,
+      isFollowUp: existingHistory.length > 0,
+      languagePromptModifier: getAIPromptModifier(),
+    });
 
     try {
-      const response = await fetch('/api/ai-assistant', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        signal: abortController.signal,
-        body: JSON.stringify({
-          query: promptText,
-          messages: conversationHistoryForApi,
-          attachments: attachmentsToSend.map((att) => ({
-            name: att.name,
-            mimeType: att.mimeType,
-            dataBase64: att.dataBase64,
-            textContent: att.textContent,
-          })),
-          parentName,
-          childName,
-          childAge,
-          isGeneralMode,
-          dietaryContext,
-          isFollowUp: existingHistory.length > 0,
-          languagePromptModifier: getAIPromptModifier(),
-        }),
-      });
-
-      if (!response.ok || !response.body) {
-        try {
-          const contentType = response.headers.get('content-type') || '';
-          if (contentType.includes('application/json')) {
-            const errBody = await response.json();
-            if (errBody?.error) parsedServerErrorMessage = String(errBody.error);
-            if (errBody?.errorCode === 'RESOURCE_EXHAUSTED' || response.status === 429) {
-              parsedServerErrorTitle = 'AI Quota Limit Reached';
-            } else if (errBody?.errorCode === 'UNAVAILABLE') {
-              parsedServerErrorTitle = 'AI Service Temporarily Busy';
-            } else if (errBody?.errorCode === 'UPSTREAM_TIMEOUT') {
-              parsedServerErrorTitle = 'Response Timed Out';
-            } else if (errBody?.errorCode === 'MODEL_NOT_FOUND') {
-              parsedServerErrorTitle = 'AI Endpoint Temporarily Unavailable';
-            } else if (errBody?.errorCode === 'UPSTREAM_ERROR') {
-              parsedServerErrorTitle = 'Temporary AI Interruption';
-            } else if (errBody?.errorCode === 'API_KEY_INVALID' || response.status === 403) {
-              parsedServerErrorTitle = 'API Key Verification Needed';
-            }
-          }
-        } catch {
-          // keep default message if non-JSON error body
+      const MAX_CLIENT_ATTEMPTS = 2;
+      for (let attemptIdx = 0; attemptIdx < MAX_CLIENT_ATTEMPTS; attemptIdx++) {
+        if (attemptIdx > 0) {
+          await new Promise((r) => setTimeout(r, 450));
+          if (abortController.signal.aborted) break;
         }
-        throw new Error(`AI service responded with HTTP ${response.status}`);
-      }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let isFirstChunk = true;
-      let isHtmlErrorPayload = false;
+        try {
+          const response = await fetch('/api/ai-assistant', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            signal: abortController.signal,
+            body: requestBodyJson,
+          });
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        if (chunk) {
-          // Detect and discard raw HTML server error pages (504/502 gateway timeouts)
-          if (isFirstChunk) {
-            const trimmed = chunk.trim().toLowerCase();
-            if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html') || trimmed.startsWith('<head')) {
-              isHtmlErrorPayload = true;
-              break;
+          if (!response.ok || !response.body) {
+            try {
+              const contentType = response.headers.get('content-type') || '';
+              if (contentType.includes('application/json')) {
+                const errBody = await response.json();
+                const rawErrText =
+                  typeof errBody?.error === 'string'
+                    ? errBody.error
+                    : typeof errBody?.error?.message === 'string'
+                    ? errBody.error.message
+                    : '';
+                if (rawErrText) parsedServerErrorMessage = rawErrText;
+                if (errBody?.errorCode === 'RESOURCE_EXHAUSTED' || response.status === 429) {
+                  parsedServerErrorTitle = 'AI Quota Limit Reached';
+                  isNonRetryableError = true;
+                } else if (errBody?.errorCode === 'UNAVAILABLE') {
+                  parsedServerErrorTitle = 'AI Service Temporarily Busy';
+                } else if (errBody?.errorCode === 'UPSTREAM_TIMEOUT') {
+                  parsedServerErrorTitle = 'Response Timed Out';
+                } else if (errBody?.errorCode === 'MODEL_NOT_FOUND') {
+                  parsedServerErrorTitle = 'AI Endpoint Temporarily Unavailable';
+                } else if (errBody?.errorCode === 'UPSTREAM_ERROR') {
+                  parsedServerErrorTitle = 'Temporary AI Interruption';
+                } else if (errBody?.errorCode === 'API_KEY_INVALID' || response.status === 403) {
+                  parsedServerErrorTitle = 'API Key Verification Needed';
+                  isNonRetryableError = true;
+                }
+              }
+            } catch {
+              // keep default message if non-JSON error body
             }
-            playSound('pop');
-            isFirstChunk = false;
+            throw new Error(`AI service responded with HTTP ${response.status}`);
           }
 
-          accumulatedText += chunk;
-          startTypewriterLoop();
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let isFirstChunk = true;
+          let isHtmlErrorPayload = false;
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            const chunk = decoder.decode(value, { stream: true });
+            if (chunk) {
+              // Detect and discard raw HTML server error pages (504/502 gateway timeouts)
+              if (isFirstChunk) {
+                const trimmed = chunk.trim().toLowerCase();
+                if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html') || trimmed.startsWith('<head')) {
+                  isHtmlErrorPayload = true;
+                  break;
+                }
+                playSound('pop');
+                isFirstChunk = false;
+              }
+
+              accumulatedText += chunk;
+              startTypewriterLoop();
+            }
+          }
+
+          if (isHtmlErrorPayload || !accumulatedText.trim()) {
+            throw new Error("Invalid or empty response payload");
+          }
+
+          // Success
+          break;
+        } catch (attemptErr: any) {
+          const canRetrySilently =
+            attemptIdx === 0 &&
+            !isNonRetryableError &&
+            !abortController.signal.aborted &&
+            accumulatedText.trim().length === 0;
+          if (!canRetrySilently) {
+            throw attemptErr;
+          }
+          console.warn("AI Assistant first attempt failed cleanly, auto-retrying once...", attemptErr?.message);
         }
       }
 
       clearTimeout(timeoutId);
-
-      if (isHtmlErrorPayload || !accumulatedText.trim()) {
-        throw new Error("Invalid or empty response payload");
-      }
 
       streamCompleted = true;
       startTypewriterLoop();
