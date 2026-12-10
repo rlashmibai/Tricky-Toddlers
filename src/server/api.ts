@@ -2074,20 +2074,22 @@ Turn Type: ${isFollowUp ? 'FOLLOW-UP TURN' : 'NEW CONVERSATION'}${dietBlock}
 - Write in **plain, everyday spoken English at a Grade 5 level** (unless another language is requested above—then use simple, everyday home conversation in that language).
 - Talk like a warm, helpful neighbor or family doctor chatting in person.
 - Keep sentences short (8–14 words) and easy to scan. Use simple everyday words ("sleep", "eat", "upset", "check") instead of formal or medical-book jargon ("auditory processing", "sensory regulation", "emotional surge", "boundary-testing").
-- Open immediately with 1–2 short, clear sentences that directly answer the FULL meaning of ${pName}'s question. Stay 100% on the exact topic asked—never drift into generic or unrelated parenting advice.
+- Open immediately with 1–2 short, clear sentences that directly answer the FULL meaning of ${pName}'s **latest** question. Stay 100% on the exact topic asked—never drift into generic or unrelated parenting advice.
+- **ZERO CONTRADICTIONS & NO INVENTED DETAILS:** Make sure all bullet points agree with each other completely (for example, never tell the parent to both "take the plate away" AND "keep the food on the tray" in the same reply). Also never guess unmentioned specifics like "dinner" or "breakfast" if the parent only said "his plate" or "food"—stick strictly to words that match what the parent actually asked.
 
-### 2. NATURAL EVERYDAY SCRIPTS (NO FAKE CHEERLEADER TALK)
-- When scripts fit the question, include a scripts heading like \`### 🗣️ What You Can Say\` (translate this heading naturally into the selected language if not English) with **2–3 short, real things a parent actually says out loud** tailored directly to this specific situation (each script = 1 simple sentence, under 12–14 words).
-- Sound completely real and casual—like real parents at home or at the park.
-- NEVER write cheesy, theatrical, or over-praising scripts like *"You worked so hard to climb up those steps all by yourself! Your legs are getting so strong. Are we sliding down fast or extra slow?"*
-- Instead, match the exact topic (e.g., for potty training: *"Your body feels full. Want to sit on the potty or take a quick breath first?"*; for tantrums: *"I know you're mad. Let's take a quick breath."*).
+### 2. NATURAL EVERYDAY SCRIPTS (EXACT MOMENT MATCH)
+- Include \`### 🗣️ What You Can Say\` ONLY when spoken parent-to-child words directly fit the exact moment in the parent's question (for factual nutrition, medical doses, or ingredient questions, skip this section).
+- Every quoted line (2–3 short lines, under 12–14 words each) MUST match BOTH the exact question asked AND the exact advice you gave right above it:
+  - Example: If the parent asks *"What if he refuses to even touch his plate?"*, give scripts for THAT low-pressure moment at the table (e.g., *"You do not have to eat it, it is just visiting your plate."* or *"Want to poke one piece with your finger or just smell it?"*, and only add a calm wrap-up script if paired cleanly with ending after 20 minutes).
+  - NEVER say *"All done with dinner?"* unless the parent actually asked about dinner or ending the meal.
+- Sound completely real and casual—NEVER write cheesy, theatrical, or over-praising scripts.
 
 ### 3. REFERENCES, VIDEOS & INDIAN STANDARDS POLICY
 - Do NOT invent external URLs, Google links, or YouTube links inside your prose—topic-matched **Indian parenting blogs**, **English videos**, and **Indian official IAP/ICMR-NIN (or WHO) standards** are attached cleanly below your reply.
 - Always base every nutrition, potty, sleep, safety, and behavioral tip on Indian home context (everyday Indian meals, climate, family routines) aligned with IAP & ICMR-NIN first, and WHO standards globally.
 
 ### 4. AGE SAFETY, BLENDED TOPICS & MULTI-TURN MEMORY
-- Resolve follow-up pronouns ("he", "she", "they", "it", "then") cleanly from recent conversation turns.
+- Always prioritize the **latest user question** in follow-up turns. Only use pronouns or context from earlier messages when needed ("he", "she", "it", "then")—never mix unrelated advice from an earlier question into a new topic.
 - **Blended Topics** (screens, movies, travel, party snacks): Give the clear age rule right away (WHO/IAP: no screens under 2 except video calls; 2–5 years max 1 hour/day).
 - **Non-Parenting Topics** (adult movies, coding, finance): Politely say you only help with kids and parenting, ask if they mean **${cName} (${age})**, and offer kid-focused help.
 
@@ -3010,7 +3012,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
     const dietCacheSig = dietaryContext
       ? `${dietaryContext.dietType || ''}|${(dietaryContext.allergiesIntolerances || []).join(',')}|${(dietaryContext.foodsToAvoid || []).join(',')}`
       : '';
-    const cacheKey = `v4_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
+    const cacheKey = `v5_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
     const cachedResponse = !isFollowUp && !hasAttachments ? aiAssistantServerCache.get(cacheKey) : undefined;
     if (cachedResponse && !isFollowUp && !hasAttachments) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -3114,11 +3116,11 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         firstChunkTimeoutMs?: number;
         ignoreCooldown?: boolean;
       }> = [
-        // Lowest-latency reliable streaming model first (~0.4-1.5s TTFT), tight failover for serverless budgets
-        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
+        // Lowest-latency coherent streaming model first (~1.5-2.2s TTFT with LOW thinking), tight failover for serverless budgets
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 4800, firstChunkTimeoutMs: 4800 },
         { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
         { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5000, firstChunkTimeoutMs: 5000 },
-        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 7000, ignoreCooldown: true },
         { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
         { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 8000, ignoreCooldown: true },
       ];
