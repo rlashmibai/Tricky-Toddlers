@@ -21,6 +21,7 @@ interface VoiceDictationButtonProps {
   onTranscript: (text: string) => void;
   language?: string;
   label?: string;
+  mobileLabel?: string;
   compact?: boolean;
   className?: string;
 }
@@ -35,6 +36,7 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
   onTranscript,
   language = 'en',
   label = 'Voice Input',
+  mobileLabel,
   compact = false,
   className = '',
 }) => {
@@ -255,8 +257,17 @@ export const VoiceDictationButton: React.FC<VoiceDictationButtonProps> = ({
           </>
         ) : (
           <>
-            <Mic className="w-3.5 h-3.5 text-emerald-400" />
-            {!compact && <span>{label}</span>}
+            <Mic className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            {!compact && (
+              mobileLabel ? (
+                <>
+                  <span className="sm:hidden">{mobileLabel}</span>
+                  <span className="hidden sm:inline">{label}</span>
+                </>
+              ) : (
+                <span>{label}</span>
+              )
+            )}
           </>
         )}
       </button>

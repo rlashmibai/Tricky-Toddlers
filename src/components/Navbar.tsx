@@ -491,11 +491,11 @@ export const Navbar: React.FC = () => {
                     onClick={() => handleQuickGuestClick()}
                     className="text-emerald-300 hover:text-emerald-200 font-extrabold underline decoration-emerald-400/60 underline-offset-2 cursor-pointer transition-colors"
                   >
-                    Try Free Guest Access for Demo
+                    Try Free Guest Access to explore
                   </button>
                 ) : (
                   <span className="text-emerald-300 font-extrabold">
-                    Try Free Guest Access for Demo
+                    Try Free Guest Access to explore
                   </span>
                 )}
               </span>

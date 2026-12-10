@@ -31,8 +31,7 @@ import {
   Calendar,
   MessageCircle,
   Send,
-  Loader2,
-  Globe
+  Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
@@ -1789,28 +1788,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Verified Web Sources Bar (when Google Search grounded branded product / barcode) */}
-                  {Array.isArray(scanResult.webSources) && scanResult.webSources.length > 0 && (
-                    <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-400/30 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-black text-cyan-300 uppercase tracking-wider text-[11px] mr-1">
-                        <Globe className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Verified Product Sources:</span>
-                      </span>
-                      {scanResult.webSources.map((src, idx) => (
-                        <a
-                          key={idx}
-                          href={src.uri}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-cyan-500/25 border border-white/15 text-cyan-200 hover:text-white font-semibold text-[11px] transition-colors"
-                        >
-                          <span className="truncate max-w-[200px]">{src.title}</span>
-                          <ExternalLink className="w-3 h-3 shrink-0" />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
                   {/* Safety Warning Callout if Unsafe for Child */}
                   {!scanResult.isSafeForBaby && (
                     <div className="p-4 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-100 space-y-1">
@@ -1990,7 +1967,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                                     query={prevUserQuestion || (scanResult?.name ? `food safety nutrition ${scanResult.name}` : 'child food nutrition safety')}
                                     childName={evalChildName}
                                     childAge={evalChildAge}
-                                    extraWebSources={m.webSources}
                                     compact={true}
                                   />
                                 </>

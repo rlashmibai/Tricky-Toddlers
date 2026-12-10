@@ -396,7 +396,7 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
   return (
     <div className={compact ? 'mt-3 pt-2.5 border-t border-white/10 space-y-2.5 text-left' : 'mt-4 pt-3.5 border-t border-white/12 space-y-3 text-left'}>
       {/* 1. TOP REFERENCES SECTION (COMPACT & ELEGANT, ABOVE EXPLAINABILITY) */}
-      <section className="rounded-xl bg-[#0c1428]/85 border border-cyan-500/20 px-3.5 py-3 space-y-2.5">
+      <section className="rounded-none bg-transparent border-0 border-t border-white/10 px-0 pt-4 pb-1 sm:rounded-xl sm:bg-[#0c1428]/85 sm:border sm:border-cyan-500/20 sm:px-3.5 sm:py-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs sm:text-[13px] font-bold text-cyan-300 flex items-center gap-1.5 tracking-tight">
             <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -494,7 +494,7 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
       </section>
 
       {/* 2. EXPLAINABILITY SECTION (SEPARATE, COMPACT, BELOW TOP REFERENCES) */}
-      <section className="rounded-xl bg-[#0c1622]/85 border border-emerald-500/20 px-3.5 py-3 space-y-2">
+      <section className="rounded-none bg-transparent border-0 border-t border-white/10 px-0 pt-4 pb-1 sm:rounded-xl sm:bg-[#0c1622]/85 sm:border sm:border-emerald-500/20 sm:px-3.5 sm:py-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs sm:text-[13px] font-bold text-emerald-300 flex items-center gap-1.5 tracking-tight">
             <BrainCircuit className="w-3.5 h-3.5 text-emerald-400 shrink-0" />

@@ -228,7 +228,7 @@ function classifyGeminiUpstreamError(err: any): {
 }
 
 
-function sanitizeAIOutput(text: string, parentName?: string): string {
+function sanitizeAIOutput(text: string, parentName?: string, isEnglishOnly: boolean = true): string {
   const pName = (parentName?.trim() || "Parent").replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let result = text;
 
@@ -237,6 +237,18 @@ function sanitizeAIOutput(text: string, parentName?: string): string {
     result = result
       .replace(new RegExp(`\\b${pName}[, \\t]+${pName.slice(-2)}[!\\?, \\t]*`, 'gi'), `${parentName?.trim() || "Parent"}, `)
       .replace(new RegExp(`\\b${pName}[, \\t]+${pName}[!, \\t]*`, 'gi'), `${parentName?.trim() || "Parent"}, `);
+  }
+
+  if (isEnglishOnly) {
+    result = result
+      .replace(/\bNamaste\b/g, 'Hello')
+      .replace(/\bnamaste\b/g, 'hello')
+      .replace(/(^|[\s,"'“‘(])(beta)\b(?!\s*-|\s+(?:carotene|glucan|blockers?|cells?|test|version))/gi, (_m, prefix: string, word: string) =>
+        prefix + (word[0] === word[0].toUpperCase() ? 'Dear' : 'dear')
+      )
+      .replace(/(^|[\s,"'“‘(])(beti)\b/gi, (_m, prefix: string, word: string) =>
+        prefix + (word[0] === word[0].toUpperCase() ? 'Dear' : 'dear')
+      );
   }
 
   return result
@@ -1397,7 +1409,7 @@ function generateTailoredFallback(q: string, parentName?: string, childName?: st
   // Format greeting based on whether this is the first turn of a new session or a follow-up turn
   const greetingPrefix = isFollowUp
     ? `${pName}, building on our conversation, here`
-    : `Namaste ${pName}! Here`;
+    : `Hello ${pName}! Here`;
   let formatted = rawBody.replace(new RegExp(`^Hello\\s+${pName},\\s+here`, 'i'), greetingPrefix);
 
   // Inject separated Top References FIRST, then Explainability SECOND right before delimiters
@@ -2055,9 +2067,19 @@ ${languagePromptModifier}
     ? `\nChild Dietary & Allergy Profile (STRICTLY RESPECT IN ALL FOOD SUGGESTIONS):\n- ${dietLines.join('\n- ')}\n`
     : '';
 
+  const isEnglishMode = !languagePromptModifier || !String(languagePromptModifier).trim();
+
   const greetingInstruction = isFollowUp
-    ? `- FOLLOW-UP TURN: Do NOT say "Namaste", "Hello", or "Hi" again. Answer ${pName}'s question right away.`
-    : `- FIRST TURN: Start warmly with "Namaste ${pName}! " followed immediately by the direct answer.`;
+    ? isEnglishMode
+      ? `- FOLLOW-UP TURN: Do NOT say "Hello", "Hi", or "Namaste" again. Answer ${pName}'s question right away in plain English.`
+      : `- FOLLOW-UP TURN: Do NOT repeat a greeting again. Answer ${pName}'s question right away.`
+    : isEnglishMode
+    ? `- FIRST TURN: Start warmly with "Hello ${pName}! " followed immediately by the direct answer.`
+    : `- FIRST TURN: Start warmly with an appropriate greeting in the selected language for ${pName} followed immediately by the direct answer.`;
+
+  const englishStrictRule = isEnglishMode
+    ? `- **ENGLISH-ONLY GREETINGS & ENDEARMENTS (STRICT):** Write 100% in English. Use ONLY English words like "Hello", "Dear", or "your child"—NEVER use "Namaste", "beta", "beti", or "ji" in English responses (reserve "Namaste"/"beta" strictly for Hindi or regional language selections).`
+    : `- **LANGUAGE-APPROPRIATE GREETINGS:** Use natural warm greetings and terms of endearment authentic to the selected language (for example "नमस्ते" / "बेटा" when Hindi is selected).`;
 
   const activeProfileDescriptor = isGeneralMode
     ? 'General Parenting Mode (All Ages 0–18 Years)'
@@ -2076,6 +2098,7 @@ Turn Type: ${isFollowUp ? 'FOLLOW-UP TURN' : 'NEW CONVERSATION'}${dietBlock}
 
 ### 1. SIMPLE GRADE 5 SPOKEN CONVERSATION STYLE (CRITICAL)
 - Write in **plain, everyday spoken English at a Grade 5 level** (unless another language is requested above—then use simple, everyday home conversation in that language).
+${englishStrictRule}
 - Talk like a warm, experienced pediatric guide or wise neighbor chatting in person.
 - Keep sentences short (8–15 words) and easy to scan. Use everyday words ("sleep", "eat", "tired", "upset") instead of medical jargon ("auditory processing", "sensory regulation", "emotional surge").
 - Open immediately with 1–2 short, clear sentences that directly answer the FULL meaning of ${pName}'s **latest** question. Stay 100% on the exact topic asked.
@@ -3047,7 +3070,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
     const dietCacheSig = dietaryContext
       ? `${dietaryContext.dietType || ''}|${(dietaryContext.allergiesIntolerances || []).join(',')}|${(dietaryContext.foodsToAvoid || []).join(',')}`
       : '';
-    const cacheKey = `v7_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
+    const cacheKey = `v8_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
     const cachedResponse = !isFollowUp && !hasAttachments ? aiAssistantServerCache.get(cacheKey) : undefined;
     if (cachedResponse && !isFollowUp && !hasAttachments) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -3205,7 +3228,8 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
               }),
               startTimeoutMs
             );
-            const rawText = directResp.text ? sanitizeAIOutput(directResp.text, parentName) : "";
+            const isEnglishResp = !languagePromptModifier || !String(languagePromptModifier).trim();
+            const rawText = directResp.text ? sanitizeAIOutput(directResp.text, parentName, isEnglishResp) : "";
             if (rawText.trim()) {
               if (!res.headersSent) {
                 res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -3225,6 +3249,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
 
             const responseStream = await withTimeout(streamPromise, startTimeoutMs);
             const collectedGroundingChunks: any[] = [];
+            const isEnglishResp = !languagePromptModifier || !String(languagePromptModifier).trim();
 
             for await (const chunk of readStreamWithTimeout(responseStream, 10000, firstChunkTimeoutMs)) {
               const gChunks = (chunk as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
@@ -3232,7 +3257,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
                 collectedGroundingChunks.push(...gChunks);
               }
               if (chunk?.text) {
-                const cleanedText = sanitizeAIOutput(chunk.text, parentName);
+                const cleanedText = sanitizeAIOutput(chunk.text, parentName, isEnglishResp);
                 if (cleanedText) {
                   if (!res.headersSent) {
                     res.setHeader("Content-Type", "text/plain; charset=utf-8");

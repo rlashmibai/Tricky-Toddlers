@@ -119,7 +119,8 @@ function parseAIResponse(
   isFirstTurn: boolean = true,
   parentName: string = 'Parent',
   queryContext: string = '',
-  isStreaming: boolean = false
+  isStreaming: boolean = false,
+  language: string = 'en'
 ): ParsedResponse {
   if (!rawText) {
     return { cleanContent: '', clarificationOptions: [], relatedQuestions: [] };
@@ -222,34 +223,47 @@ function parseAIResponse(
   // 5. Clean up any trailing double pipe at end of lines
   text = text.replace(/\|\s*\|\s*$/gm, '|');
 
-  // 6. Enforce First-Conversation vs Follow-Up Greeting Rule
+  // 6. Enforce First-Conversation vs Follow-Up Language-Appropriate Greeting Rule
   const pName = (parentName || 'Parent').trim();
   const escapedName = pName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const isEnglishLang = !language || language === 'en';
+
+  if (isEnglishLang) {
+    text = text
+      .replace(/\bNamaste\b/g, 'Hello')
+      .replace(/\bnamaste\b/g, 'hello')
+      .replace(/(^|[\s,"'“‘(])(beta)\b(?!\s*-|\s+(?:carotene|glucan|blockers?|cells?|test|version))/gi, (_m, prefix: string, word: string) =>
+        prefix + (word[0] === word[0].toUpperCase() ? 'Dear' : 'dear')
+      )
+      .replace(/(^|[\s,"'“‘(])(beti)\b/gi, (_m, prefix: string, word: string) =>
+        prefix + (word[0] === word[0].toUpperCase() ? 'Dear' : 'dear')
+      );
+  }
+
   if (isFirstTurn) {
-    // First conversation turn in the session: normalize greeting to "Namaste Lashmi! "
-    const firstTurnGreetRegex = new RegExp(
-      `^(?:Namaste[,\\s]*${escapedName}[!,.\\s]*|Hello[,\\s]*${escapedName}[!,.\\s]*|Hi[,\\s]*${escapedName}[!,.\\s]*|${escapedName}[,!\\s]+)`,
-      'i'
-    );
-    if (firstTurnGreetRegex.test(text)) {
-      text = text.replace(firstTurnGreetRegex, () => {
-        return `Namaste ${pName}! `;
-      });
-      // Ensure the character immediately after "Namaste Lashmi! " is capitalized
-      const prefix = `Namaste ${pName}! `;
-      if (text.startsWith(prefix) && text.length > prefix.length) {
-        const nextChar = text.charAt(prefix.length);
-        if (/[a-z]/.test(nextChar)) {
-          text = prefix + nextChar.toUpperCase() + text.slice(prefix.length + 1);
+    if (isEnglishLang) {
+      // First conversation turn in English: normalize greeting to "Hello <Parent>! "
+      const firstTurnGreetRegex = new RegExp(
+        `^(?:Namaste[,\\s]*${escapedName}[!,.\\s]*|Hello[,\\s]*${escapedName}[!,.\\s]*|Hi[,\\s]*${escapedName}[!,.\\s]*|${escapedName}[,!\\s]+)`,
+        'i'
+      );
+      if (firstTurnGreetRegex.test(text)) {
+        text = text.replace(firstTurnGreetRegex, () => `Hello ${pName}! `);
+        const prefix = `Hello ${pName}! `;
+        if (text.startsWith(prefix) && text.length > prefix.length) {
+          const nextChar = text.charAt(prefix.length);
+          if (/[a-z]/.test(nextChar)) {
+            text = prefix + nextChar.toUpperCase() + text.slice(prefix.length + 1);
+          }
         }
+      } else if (!text.startsWith('#') && text.length > 20 && !/^(?:hello|hi)\b/i.test(text)) {
+        text = `Hello ${pName}! ${text}`;
       }
-    } else if (!text.startsWith('#') && text.length > 20 && !/^namaste/i.test(text)) {
-      text = `Namaste ${pName}! ${text}`;
     }
   } else {
-    // Follow-up conversation turn: NEVER repeat "Namaste" or "Hello"; keep it conversational with parent's name
+    // Follow-up conversation turn: NEVER repeat greeting; start cleanly with parent's name
     const followUpGreetRegex = new RegExp(
-      `^(?:Namaste[,\\s]*${escapedName}[!,.\\s]*|Hello[,\\s]*${escapedName}[!,.\\s]*|Hi[,\\s]*${escapedName}[!,.\\s]*|Namaste[!,.\\s]+|Hello[!,.\\s]+)`,
+      `^(?:Namaste[,\\s]*${escapedName}[!,.\\s]*|Hello[,\\s]*${escapedName}[!,.\\s]*|Hi[,\\s]*${escapedName}[!,.\\s]*|Namaste[!,.\\s]+|Hello[!,.\\s]+|Hi[!,.\\s]+)`,
       'i'
     );
     if (followUpGreetRegex.test(text)) {
@@ -775,6 +789,7 @@ export const SearchSection: React.FC = () => {
   const [isListening, setIsListening] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
+  const [thinkingElapsedSec, setThinkingElapsedSec] = useState<number>(0);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
@@ -785,6 +800,22 @@ export const SearchSection: React.FC = () => {
   const recognitionRef = useRef<any>(null);
   const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const activeAbortRef = useRef<AbortController | null>(null);
+
+  const isWaitingForAnswer =
+    loading &&
+    messages.some((m, idx) => idx === messages.length - 1 && m.role === 'assistant' && !m.content && !m.isError);
+
+  useEffect(() => {
+    if (!isWaitingForAnswer) {
+      return;
+    }
+    const startMs = Date.now();
+    setThinkingElapsedSec(0);
+    const timer = setInterval(() => {
+      setThinkingElapsedSec((Date.now() - startMs) / 1000);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [isWaitingForAnswer]);
 
   useEffect(() => {
     return () => {
@@ -1409,7 +1440,7 @@ export const SearchSection: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-full mx-auto py-2 sm:py-4 px-2 sm:px-4 lg:px-6 text-center">
+    <div className="w-full max-w-full mx-auto py-2 sm:py-4 px-1.5 sm:px-4 lg:px-6 text-center">
       {/* AI Powered Parenting Header */}
       <div className="flex flex-col items-center justify-center text-center space-y-2 mb-6">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-indigo-500/15 via-purple-500/15 to-pink-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-black uppercase tracking-wider shadow-sm">
@@ -1632,13 +1663,13 @@ export const SearchSection: React.FC = () => {
             ref={responseContainerRef}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="w-full max-w-5xl mx-auto text-left space-y-6 mb-8"
+            className="w-full max-w-5xl mx-auto text-left space-y-5 sm:space-y-6 mb-6 sm:mb-8"
           >
             {messages.map((msg, index) => {
               if (msg.role === 'user') {
                 return (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-2xl bg-gradient-to-r from-indigo-600 to-indigo-700 text-white px-5 py-3.5 rounded-3xl rounded-tr-sm shadow-xl border border-indigo-400/20">
+                    <div className="max-w-[88%] sm:max-w-2xl bg-gradient-to-r from-indigo-600 to-indigo-700 text-white px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl sm:rounded-3xl rounded-tr-sm shadow-xl border border-indigo-400/20">
                       <div className="flex items-center justify-between gap-3 mb-1 text-[10px] text-indigo-200 font-bold uppercase tracking-wider">
                         <span className="flex items-center gap-1.5">
                           <User className="w-3 h-3" />
@@ -1684,34 +1715,39 @@ export const SearchSection: React.FC = () => {
                 isFirstAssistantTurn,
                 parentName,
                 msg.failedQuery || '',
-                isCurrentlyStreamingThisTurn
+                isCurrentlyStreamingThisTurn,
+                language
               );
 
               return (
-                <div key={msg.id} className="flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-indigo-500/20 mt-1">
+                <div key={msg.id} className="flex flex-col sm:flex-row sm:items-start gap-0 sm:gap-3.5">
+                  <div className="hidden sm:flex w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 items-center justify-center text-white shrink-0 shadow-lg shadow-indigo-500/20 mt-1">
                     <Sparkles className="w-5 h-5" />
                   </div>
 
-                  <div className="flex-1 bg-[#090f1f]/90 border border-white/10 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden backdrop-blur-xl">
-                    <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-white/10 text-xs text-slate-400">
-                      <span className="font-bold text-indigo-300 flex items-center gap-1.5">
-                        <Baby className="w-3.5 h-3.5 text-indigo-400" />
-                        <span>
+                  <div className="flex-1 min-w-0 bg-transparent border-0 rounded-none px-0.5 py-1 shadow-none sm:bg-[#090f1f]/90 sm:border sm:border-white/10 sm:rounded-3xl sm:p-7 sm:shadow-2xl relative sm:overflow-hidden sm:backdrop-blur-xl">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 mb-3.5 sm:pb-3 sm:mb-4 border-b border-white/10 text-xs text-slate-400">
+                      <span className="font-bold text-indigo-300 flex items-center gap-1.5 min-w-0">
+                        <Sparkles className="w-4 h-4 text-indigo-400 sm:hidden shrink-0" />
+                        <Baby className="w-3.5 h-3.5 text-indigo-400 hidden sm:inline shrink-0" />
+                        <span className="truncate">
                           {isGeneralMode
                             ? 'General Parenting & Pediatric Guidance'
                             : `Guidance for ${childName} (${childAge})`}
                         </span>
                       </span>
-                      <span className="text-[10px]">{msg.timestamp}</span>
+                      <span className="text-[10px] shrink-0">{msg.timestamp}</span>
                     </div>
 
-                    {/* Immediate Typewriter Start State */}
+                    {/* Immediate Typewriter Start State with Live Elapsed Seconds Counter across all devices */}
                     {!msg.content && loading && !msg.isError && (
-                      <div className="flex items-center gap-2.5 text-indigo-300 py-4">
+                      <div className="flex flex-wrap items-center gap-2.5 text-indigo-300 py-4">
                         <Loader2 className="w-4 h-4 animate-spin text-indigo-400 shrink-0" />
                         <span className="text-sm font-semibold">
                           Thinking for {childName}...
+                        </span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-indigo-200 font-mono text-xs font-bold tabular-nums">
+                          {thinkingElapsedSec.toFixed(1)}s
                         </span>
                         <span className="inline-block w-2 h-4 bg-indigo-400 animate-pulse rounded-xs" />
                       </div>
@@ -1918,8 +1954,8 @@ export const SearchSection: React.FC = () => {
                               );
                             },
                             table: ({ children }) => (
-                              <div className="overflow-x-auto my-6 rounded-2xl border border-indigo-500/30 bg-[#090f1f]/95 shadow-xl shadow-black/40">
-                                <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[540px]">{children}</table>
+                              <div className="w-full overflow-x-auto my-5 sm:my-6 rounded-xl sm:rounded-2xl border border-indigo-500/25 bg-[#090f1f]/50 sm:bg-[#090f1f]/95 sm:shadow-xl sm:shadow-black/40">
+                                <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-0 sm:min-w-[540px]">{children}</table>
                               </div>
                             ),
                             thead: ({ children }) => (
@@ -1928,7 +1964,7 @@ export const SearchSection: React.FC = () => {
                               </thead>
                             ),
                             th: ({ children }) => (
-                              <th className="p-3.5 sm:p-4 text-indigo-200 font-extrabold text-xs sm:text-sm tracking-wide border-r border-white/10 last:border-r-0">
+                              <th className="px-2.5 py-2 sm:p-4 text-indigo-200 font-extrabold text-[11px] sm:text-sm tracking-wide border-r border-white/10 last:border-r-0 align-top whitespace-normal break-words">
                                 {children}
                               </th>
                             ),
@@ -1943,12 +1979,12 @@ export const SearchSection: React.FC = () => {
                               </tr>
                             ),
                             td: ({ children }) => (
-                              <td className="p-3.5 sm:p-4 border-r border-white/10 last:border-r-0 text-slate-200 text-xs sm:text-sm leading-relaxed align-top">
+                              <td className="px-2.5 py-2 sm:p-4 border-r border-white/10 last:border-r-0 text-slate-200 text-xs sm:text-sm leading-snug sm:leading-relaxed align-top whitespace-normal break-words">
                                 {children}
                               </td>
                             ),
                             blockquote: ({ children }) => (
-                              <blockquote className="my-5 p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-100 italic font-medium leading-7">
+                              <blockquote className="my-4 sm:my-5 px-3 py-2.5 sm:p-4 rounded-xl bg-indigo-500/10 border-0 sm:border sm:border-indigo-500/30 text-indigo-100 italic font-medium leading-7">
                                 {children}
                               </blockquote>
                             ),
@@ -2107,10 +2143,14 @@ export const SearchSection: React.FC = () => {
             })}
 
             {/* Conversation Follow-Up Omnibox (Docked at Bottom of Chat) */}
-            <div className="pt-4">
-              <div className="relative rounded-3xl bg-[#090f1f]/90 border border-indigo-500/30 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-500/20 transition-all p-3 sm:p-4 shadow-2xl backdrop-blur-xl">
-                <div className="flex items-start gap-3">
-                  <div className="text-indigo-400 pt-1.5 shrink-0">
+            <div className="pt-3 sm:pt-4">
+              <div className="relative rounded-2xl sm:rounded-3xl bg-[#0b1224]/95 sm:bg-[#090f1f]/90 border border-indigo-500/35 sm:border-indigo-500/30 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-500/20 transition-all p-3.5 sm:p-4 shadow-2xl backdrop-blur-xl">
+                <div className="flex sm:hidden items-center gap-2 text-xs font-bold text-indigo-300 mb-2">
+                  <MessageCircle className="w-4 h-4 text-indigo-400 shrink-0" />
+                  <span>Ask a follow-up for {childName}</span>
+                </div>
+                <div className="flex items-start sm:gap-3">
+                  <div className="hidden sm:block text-indigo-400 pt-1.5 shrink-0">
                     <MessageCircle className="w-5 h-5" />
                   </div>
                   <textarea
@@ -2127,9 +2167,9 @@ export const SearchSection: React.FC = () => {
                         }
                       }
                     }}
-                    placeholder={`Reply or ask follow-up for ${childName}... (e.g. "What if ${childName} refuses that?" or "How long should I wait?")`}
+                    placeholder={`Type your follow-up question for ${childName}...`}
                     disabled={loading}
-                    className="w-full bg-transparent border-none text-sm sm:text-base text-white placeholder:text-slate-500 focus:outline-none resize-none leading-relaxed min-h-[50px]"
+                    className="w-full bg-transparent border-none text-[15px] sm:text-base text-white placeholder:text-slate-400 sm:placeholder:text-slate-500 focus:outline-none resize-none leading-relaxed min-h-[120px] sm:min-h-[52px]"
                   />
                 </div>
 
@@ -2187,20 +2227,21 @@ export const SearchSection: React.FC = () => {
                   }}
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 mt-2 border-t border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 mt-2.5 border-t border-white/10">
                   <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
                     Conversation remembers context · Press <strong>Enter</strong> to send
                   </span>
-                  <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                  <div className="grid grid-cols-[auto_auto_1fr] sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
                     <button
                       type="button"
                       onClick={() => followUpFileInputRef.current?.click()}
                       disabled={loading || pendingAttachments.length >= 5}
                       title="Upload photos, multiple images, PDFs, or text files"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer select-none bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 hover:text-white disabled:opacity-40"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-xl font-bold text-xs transition-all cursor-pointer select-none bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 hover:text-white disabled:opacity-40 whitespace-nowrap"
                     >
-                      <ImagePlus className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Photos / Files</span>
+                      <ImagePlus className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-cyan-400 shrink-0" />
+                      <span className="sm:hidden">Photos</span>
+                      <span className="hidden sm:inline">Photos / Files</span>
                       {pendingAttachments.length > 0 && (
                         <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[10px] font-black leading-none">
                           {pendingAttachments.length}
@@ -2211,6 +2252,8 @@ export const SearchSection: React.FC = () => {
                     <VoiceDictationButton
                       language={language}
                       label="Live Transcribe"
+                      mobileLabel="Voice"
+                      className="min-h-[42px] sm:min-h-0 py-2.5 sm:py-2 whitespace-nowrap"
                       onTranscript={(spoken) => setFollowUpText((prev) => (prev ? `${prev} ${spoken}` : spoken))}
                     />
 
@@ -2218,7 +2261,7 @@ export const SearchSection: React.FC = () => {
                       type="button"
                       onClick={() => handleExecuteQuery(followUpText, messages)}
                       disabled={loading || (!followUpText.trim() && pendingAttachments.length === 0)}
-                      className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:opacity-90 disabled:opacity-40 text-white rounded-xl font-bold text-xs sm:text-sm transition-all shadow-lg shadow-indigo-500/25 active:scale-95 cursor-pointer flex items-center gap-2"
+                      className="justify-self-end sm:justify-self-auto px-4 sm:px-5 py-2.5 min-h-[42px] sm:min-h-0 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:opacity-90 disabled:opacity-40 text-white rounded-xl font-bold text-xs sm:text-sm transition-all shadow-lg shadow-indigo-500/25 active:scale-95 cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap"
                     >
                       {loading ? (
                         <>
@@ -2238,18 +2281,14 @@ export const SearchSection: React.FC = () => {
             </div>
 
             {/* Bottom Actions: Clear / New Topic */}
-            <div className="flex items-center justify-between pt-2 px-1 text-xs text-slate-400">
+            <div className="flex items-center justify-start pt-2 px-1 text-xs text-slate-400">
               <button
                 onClick={handleStartNewTopic}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white font-bold transition-all cursor-pointer active:scale-95"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] sm:min-h-0 sm:py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white font-bold transition-all cursor-pointer active:scale-95"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Start New Topic</span>
               </button>
-
-              <span className="italic text-[11px] text-slate-400">
-                Pediatric guidance aligned with Indian IAP, ICMR-NIN &amp; FSSAI
-              </span>
             </div>
           </motion.div>
         )}

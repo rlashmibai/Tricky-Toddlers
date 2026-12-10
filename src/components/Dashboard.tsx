@@ -356,7 +356,7 @@ export const Dashboard: React.FC = () => {
       </div>
       )}
 
-      <div className="w-full max-w-[1720px] mx-auto px-3.5 sm:px-4 lg:px-6 mt-5 md:mt-4">
+      <div className={`w-full max-w-[1720px] mx-auto mt-5 md:mt-4 ${activeTab === 'ai' ? 'px-2 sm:px-4 lg:px-6' : 'px-3.5 sm:px-4 lg:px-6'}`}>
         <AnimatePresence mode="wait">
           {showBlog ? (
             <motion.div
@@ -392,7 +392,7 @@ export const Dashboard: React.FC = () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.2 }}
-              className="w-full max-w-[1680px] mx-auto px-1 sm:px-3 my-2"
+              className="w-full max-w-[1680px] mx-auto px-0 sm:px-3 my-2 pb-20 sm:pb-0"
             >
               <div className="relative">
                 <div className="absolute -top-10 -left-10 w-40 h-40 bg-cheerful-yellow/10 blur-[80px] rounded-full animate-pulse" />

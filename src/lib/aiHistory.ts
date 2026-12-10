@@ -276,7 +276,7 @@ export function getAISearchRecords(): AISearchRecord[] {
         ...r,
         answer: r.answer
           .replace(/\bLakshmi\b/g, 'Lashmi')
-          .replace(/\bNamaste Parent\b/g, 'Namaste Lashmi')
+          .replace(/\bNamaste Parent\b/g, 'Hello Lashmi')
           .replace(/^Parent,/gm, 'Lashmi,')
           .replace(/\bChild 1\b/g, 'Ashwath')
           .replace(/\bChild 2\b/g, 'Ananya')

@@ -340,7 +340,7 @@ const SEED_POSTS = [
         id: 'r3_3',
         userId: 'seed_9',
         username: 'DrMeenakshi_SleepCare',
-        content: 'Use the silent return method: first time say softly "It is sleep time, beta", and after that, quietly hold their hand and walk them back to bed without talking or turning on lights.',
+        content: 'Use the silent return method: first time say softly "It is sleep time, dear", and after that, quietly hold their hand and walk them back to bed without talking or turning on lights.',
         createdAt: null
       },
       {
