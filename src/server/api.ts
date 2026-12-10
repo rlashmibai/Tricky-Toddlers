@@ -3115,6 +3115,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         ];
       }
 
+      const baseTimeoutBoost = hasAttachments ? 3500 : 0;
       const CANDIDATE_ATTEMPTS: Array<{
         model: string;
         useSearch: boolean;
@@ -3124,13 +3125,13 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         firstChunkTimeoutMs?: number;
         ignoreCooldown?: boolean;
       }> = [
-        // Lowest-latency coherent streaming model first (~1.5-2.2s TTFT with LOW thinking), tight failover for serverless budgets
-        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5200, firstChunkTimeoutMs: 5200 },
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5000, firstChunkTimeoutMs: 5000 },
-        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 7500, ignoreCooldown: true },
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 8000, ignoreCooldown: true },
+        // Lowest-latency coherent streaming model first (~0.8-2.5s typical TTFT, generous 8.5s ceiling to avoid premature aborts)
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 8500 + baseTimeoutBoost, firstChunkTimeoutMs: 8500 + baseTimeoutBoost },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 5500 + baseTimeoutBoost, firstChunkTimeoutMs: 5500 + baseTimeoutBoost },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 6500 + baseTimeoutBoost, firstChunkTimeoutMs: 6500 + baseTimeoutBoost },
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 9500 + baseTimeoutBoost, ignoreCooldown: true },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 7500 + baseTimeoutBoost, ignoreCooldown: true },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 9000 + baseTimeoutBoost, ignoreCooldown: true },
       ];
 
       let streamedAny = false;
@@ -3258,8 +3259,8 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
             break;
           }
           const classified = classifyGeminiUpstreamError(err);
-          console.warn(`AI Assistant attempt (${modelName}, search=${useSearch}, mode=${mode}) failed [${classified.errorCode}]:`, err?.message || err);
           if (!classified.retryable) {
+            console.warn(`AI Assistant non-retryable failure (${modelName}):`, err?.message || err);
             break;
           }
           if (

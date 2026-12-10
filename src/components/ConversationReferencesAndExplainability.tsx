@@ -394,47 +394,48 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
   const isWaitingForLiveExplainability = isLoadingRefs && !fetchedRefs?.explainability;
 
   return (
-    <div className={compact ? 'mt-3 pt-3 border-t border-white/10 space-y-3 text-left' : 'mt-6 pt-5 border-t border-white/15 space-y-5 text-left'}>
-      {/* 1. TOP REFERENCES SECTION (ABOVE EXPLAINABILITY) */}
-      <section className="rounded-2xl bg-[#0c1428]/90 border border-cyan-500/25 p-4 sm:p-5 space-y-4">
+    <div className={compact ? 'mt-3 pt-2.5 border-t border-white/10 space-y-2.5 text-left' : 'mt-4 pt-3.5 border-t border-white/12 space-y-3 text-left'}>
+      {/* 1. TOP REFERENCES SECTION (COMPACT & ELEGANT, ABOVE EXPLAINABILITY) */}
+      <section className="rounded-xl bg-[#0c1428]/85 border border-cyan-500/20 px-3.5 py-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-sm sm:text-base font-extrabold text-cyan-300 flex items-center gap-2 tracking-tight">
-            <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
+          <h4 className="text-xs sm:text-[13px] font-bold text-cyan-300 flex items-center gap-1.5 tracking-tight">
+            <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
             <span>Top References</span>
           </h4>
         </div>
 
         {isLoadingRefs && googleLinks.length === 0 && youtubeVideos.length === 0 ? (
-          <p className="text-xs text-slate-400">Matching Indian parenting blogs and English videos for this topic...</p>
+          <p className="text-[11px] text-slate-400">Matching Indian parenting blogs and English videos...</p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {/* Read More */}
             {googleLinks.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                  <Globe className="w-3 h-3 text-cyan-400 shrink-0" />
                   <span>Read More</span>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1">
                   {googleLinks.map((item, idx) => (
                     <a
                       key={`g-${idx}-${item.url}`}
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[44px] flex items-start justify-between gap-3 p-3 rounded-xl bg-white/[0.04] hover:bg-cyan-500/10 border border-white/10 hover:border-cyan-400/40 transition-colors group no-underline"
+                      className="flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.07] hover:border-cyan-400/35 transition-colors group no-underline"
                     >
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <p className="text-xs sm:text-sm font-semibold text-slate-100 group-hover:text-cyan-200 leading-snug line-clamp-2">
-                          {idx + 1}. {item.title}
-                        </p>
+                      <p className="min-w-0 flex-1 text-xs font-medium text-slate-100 group-hover:text-cyan-200 truncate">
+                        <span className="text-cyan-400/80 font-semibold mr-1">{idx + 1}.</span>
+                        {item.title}
+                      </p>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {item.source && (
-                          <span className="text-[11px] text-cyan-300/80 font-medium block">
+                          <span className="text-[10px] text-cyan-300/80 font-medium hidden sm:inline">
                             {item.source}
                           </span>
                         )}
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-300 shrink-0" />
                       </div>
-                      <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-cyan-300 shrink-0 mt-0.5" />
                     </a>
                   ))}
                 </div>
@@ -443,22 +444,22 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
 
             {/* Watch Videos */}
             {youtubeVideos.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <PlayCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                  <PlayCircle className="w-3 h-3 text-rose-400 shrink-0" />
                   <span>Watch Videos</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {youtubeVideos.map((vid, idx) => (
                     <a
                       key={`yt-${idx}-${vid.url}`}
                       href={vid.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[48px] flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/10 border border-white/10 hover:border-rose-400/40 transition-colors group no-underline"
+                      className="flex items-center gap-2.5 p-2 rounded-lg bg-white/[0.03] hover:bg-rose-500/10 border border-white/[0.07] hover:border-rose-400/35 transition-colors group no-underline"
                     >
                       {vid.videoId ? (
-                        <div className="relative w-20 h-12 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-white/10">
+                        <div className="relative w-16 h-10 rounded-md overflow-hidden bg-slate-900 shrink-0 border border-white/10">
                           <img
                             src={`https://i.ytimg.com/vi/${vid.videoId}/mqdefault.jpg`}
                             alt={vid.title}
@@ -466,20 +467,20 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
                             className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
                           />
                           <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                            <PlayCircle className="w-5 h-5 text-white drop-shadow" />
+                            <PlayCircle className="w-4 h-4 text-white drop-shadow" />
                           </div>
                         </div>
                       ) : (
-                        <div className="w-10 h-10 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0">
-                          <PlayCircle className="w-5 h-5 text-rose-400" />
+                        <div className="w-9 h-9 rounded-md bg-rose-500/20 flex items-center justify-center shrink-0">
+                          <PlayCircle className="w-4 h-4 text-rose-400" />
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-rose-200 leading-snug line-clamp-2">
+                        <p className="text-xs font-semibold text-slate-100 group-hover:text-rose-200 leading-snug line-clamp-1">
                           {vid.title}
                         </p>
-                        <span className="text-[10px] text-rose-300/80 font-bold uppercase tracking-wide mt-0.5 inline-flex items-center gap-1">
-                          Watch on YouTube
+                        <span className="text-[10px] text-rose-300/80 font-semibold mt-0.5 inline-flex items-center gap-1">
+                          YouTube
                           <ExternalLink className="w-2.5 h-2.5" />
                         </span>
                       </div>
@@ -492,45 +493,45 @@ export const ConversationReferencesAndExplainability: React.FC<ConversationRefer
         )}
       </section>
 
-      {/* 2. EXPLAINABILITY SECTION (SEPARATE, BELOW TOP REFERENCES) */}
-      <section className="rounded-2xl bg-[#0c1622]/90 border border-emerald-500/25 p-4 sm:p-5 space-y-3">
+      {/* 2. EXPLAINABILITY SECTION (SEPARATE, COMPACT, BELOW TOP REFERENCES) */}
+      <section className="rounded-xl bg-[#0c1622]/85 border border-emerald-500/20 px-3.5 py-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-sm sm:text-base font-extrabold text-emerald-300 flex items-center gap-2 tracking-tight">
-            <BrainCircuit className="w-4 h-4 text-emerald-400 shrink-0" />
+          <h4 className="text-xs sm:text-[13px] font-bold text-emerald-300 flex items-center gap-1.5 tracking-tight">
+            <BrainCircuit className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>Explainability</span>
           </h4>
         </div>
 
         {isWaitingForLiveExplainability ? (
-          <p className="text-xs text-slate-400">Matching Indian pediatric standards (IAP / ICMR-NIN) & WHO guidance...</p>
+          <p className="text-[11px] text-slate-400">Matching Indian pediatric standards (IAP / ICMR-NIN) & WHO guidance...</p>
         ) : (
           <>
-            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+            <p className="text-xs text-slate-200 leading-relaxed">
               {explainability.summary}
             </p>
 
-            <div className="space-y-2 pt-1">
+            <div className="space-y-1.5">
               {explainability.standards.map((std, sIdx) => (
                 <a
                   key={`${sIdx}-${std.url}`}
                   href={std.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[48px] flex items-start justify-between gap-3 p-3 rounded-xl bg-emerald-500/[0.06] hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-400/40 transition-colors group no-underline"
+                  className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg bg-emerald-500/[0.05] hover:bg-emerald-500/12 border border-emerald-500/20 hover:border-emerald-400/35 transition-colors group no-underline"
                 >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-emerald-200 group-hover:text-white">
-                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span className="line-clamp-1">{std.title}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200 group-hover:text-white">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="truncate">{std.title}</span>
+                      {std.authority && (
+                        <span className="text-[10px] text-emerald-300/75 font-medium shrink-0 hidden sm:inline">
+                          · {std.authority}
+                        </span>
+                      )}
                     </div>
-                    {std.authority && (
-                      <p className="text-[11px] text-emerald-300/80 font-medium pl-5.5 truncate">
-                        {std.authority} · {formatShortDisplayUrl(std.url)}
-                      </p>
-                    )}
-                    <p className="text-[11px] text-slate-300 pl-5.5">{std.note}</p>
+                    <p className="text-[11px] text-slate-300/90 pl-5 truncate">{std.note}</p>
                   </div>
-                  <ExternalLink className="w-4 h-4 text-emerald-400/70 group-hover:text-emerald-200 shrink-0 mt-0.5" />
+                  <ExternalLink className="w-3.5 h-3.5 text-emerald-400/70 group-hover:text-emerald-200 shrink-0" />
                 </a>
               ))}
             </div>
