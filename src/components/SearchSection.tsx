@@ -201,7 +201,10 @@ function parseAIResponse(
     text = text.replace(disclaimerMatch[0], '').trim();
   }
 
-  // Robust Markdown Table Normalization
+  // Robust Markdown Heading, Callout & Table Normalization
+  text = text.replace(/([^\n])\s*(>\s*💡)/g, '$1\n\n$2');
+  text = text.replace(/([^\n])\s*(#{2,4}\s+)/g, '$1\n\n$2');
+
   // 1. If rows are joined by '| |' or '||' on a single line, split them with newlines
   text = text.replace(/\|\s*\|\s*/g, '|\n| ');
   text = text.replace(/\|:(-+)/g, '| :$1');

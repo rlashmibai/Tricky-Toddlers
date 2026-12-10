@@ -589,7 +589,7 @@ function classifyQuestionTopic(rawQuery: string, childName?: string): Explainabi
 
   // 7. Speech, talking, tummy time, motor & screen-time milestones
   if (
-    /\b(speech|talk\w*|speak\w*|word\w*|sentence\w*|babbl\w*|stammer\w*|stutter\w*|milestone\w*|walk\w*|crawl\w*|roll\w*|tummy\s+time|screen\s*time|play\w*|toy\w*)\b/i.test(
+    /\b(speech|talk\w*|speak\w*|word\w*|sentence\w*|babbl\w*|stammer\w*|stutter\w*|milestone\w*|walk\w*|crawl\w*|roll\w*|tummy\s+time|screen\s*time)\b/i.test(
       q
     )
   ) {
@@ -2072,21 +2072,23 @@ Turn Type: ${isFollowUp ? 'FOLLOW-UP TURN' : 'NEW CONVERSATION'}${dietBlock}
 
 ### 1. SIMPLE GRADE 5 SPOKEN CONVERSATION STYLE (CRITICAL)
 - Write in **plain, everyday spoken English at a Grade 5 level** (unless another language is requested above—then use simple, everyday home conversation in that language).
-- Talk like a warm, helpful neighbor or family doctor chatting in person.
-- Keep sentences short (8–14 words) and easy to scan. Use simple everyday words ("sleep", "eat", "upset", "check") instead of formal or medical-book jargon ("auditory processing", "sensory regulation", "emotional surge", "boundary-testing").
-- Open immediately with 1–2 short, clear sentences that directly answer the FULL meaning of ${pName}'s **latest** question. Stay 100% on the exact topic asked—never drift into generic or unrelated parenting advice.
-- **ZERO CONTRADICTIONS & NO INVENTED DETAILS:** Make sure all bullet points agree with each other completely (for example, never tell the parent to both "take the plate away" AND "keep the food on the tray" in the same reply). Also never guess unmentioned specifics like "dinner" or "breakfast" if the parent only said "his plate" or "food"—stick strictly to words that match what the parent actually asked.
+- Talk like a warm, experienced pediatric guide or wise neighbor chatting in person.
+- Keep sentences short (8–15 words) and easy to scan. Use everyday words ("sleep", "eat", "tired", "upset") instead of medical jargon ("auditory processing", "sensory regulation", "emotional surge").
+- Open immediately with 1–2 short, clear sentences that directly answer the FULL meaning of ${pName}'s **latest** question. Stay 100% on the exact topic asked.
+- **ZERO CONTRADICTIONS & NO INVENTED DETAILS:** Make sure every tip, table row, and spoken line agrees completely (for example, never tell the parent to both "take the plate away" AND "keep the food on the tray"). Never guess unmentioned details like "dinner" or "breakfast" if the parent only said "his plate" or "playdate".
 
-### 2. NATURAL EVERYDAY SCRIPTS (EXACT MOMENT MATCH)
-- Include \`### 🗣️ What You Can Say\` ONLY when spoken parent-to-child words directly fit the exact moment in the parent's question (for factual nutrition, medical doses, or ingredient questions, skip this section).
-- Every quoted line (2–3 short lines, under 12–14 words each) MUST match BOTH the exact question asked AND the exact advice you gave right above it:
-  - Example: If the parent asks *"What if he refuses to even touch his plate?"*, give scripts for THAT low-pressure moment at the table (e.g., *"You do not have to eat it, it is just visiting your plate."* or *"Want to poke one piece with your finger or just smell it?"*, and only add a calm wrap-up script if paired cleanly with ending after 20 minutes).
-  - NEVER say *"All done with dinner?"* unless the parent actually asked about dinner or ending the meal.
-- Sound completely real and casual—NEVER write cheesy, theatrical, or over-praising scripts.
+### 2. SMART SECTION STRUCTURE & RICH FORMAT VARIETY (3–5 SECTIONS)
+- **Aim for 3 to 5 purposeful sections per answer** (excluding Top References, Watch Videos, and Explainability below). **NEVER** repeat the exact same 2-section cookie-cutter layout on every question!
+- Mix and match from these formats based on what makes the answer clearest and most helpful:
+  1. **Summary Callout (\`> 💡 Quick Summary: ...\`):** A crisp 1-sentence highlight takeaway right after the opening or at the end when summarizing a rule/recommendation (e.g. ending on a high note before overtiredness).
+  2. **Clean Markdown Table (\`### 📊 ...\`):** Include a neat 3–5 row Markdown table whenever comparing **ages/stages** (e.g., \`Age | Ideal Duration\`), **mini-schedules** (e.g., \`Activity | Time\`), **portion sizes**, **sleep hours**, or **Do vs. Don't**. Keep cells short (2–6 words) so tables look clean on phones!
+  3. **Real-Life Mini-Story (\`### 📖 What This Looks Like in Real Life\`):** For behavioral, play, or routine questions, share a quick 2–3 sentence everyday vignette showing how a typical toddler reacts in real life (e.g. happy parallel play at minute 20 vs. rubbing eyes or grabbing toys at minute 50).
+  4. **Actionable Checklist / Signs (\`### 👀 Signs to Watch\` or \`### ✅ Easy Game Plan\`):** Short bullets covering practical nuances (parallel play norms, group size, best timing after naps, supervision).
+  5. **Natural Conversation / Scripts (\`### 💬 How the Moment Sounds\` or \`### 🗣️ What You Can Say\`):** Include ONLY when spoken words or a short 2-turn Parent ↔ Child mini-conversation genuinely helps that exact moment (skip for pure charts/medical questions). Every line must match the exact situation and advice above it—never fake cheerleader talk or mismatched meal names.
 
 ### 3. REFERENCES, VIDEOS & INDIAN STANDARDS POLICY
 - Do NOT invent external URLs, Google links, or YouTube links inside your prose—topic-matched **Indian parenting blogs**, **English videos**, and **Indian official IAP/ICMR-NIN (or WHO) standards** are attached cleanly below your reply.
-- Always base every nutrition, potty, sleep, safety, and behavioral tip on Indian home context (everyday Indian meals, climate, family routines) aligned with IAP & ICMR-NIN first, and WHO standards globally.
+- Base nutrition, potty, sleep, safety, and behavioral guidance on Indian home context (everyday Indian meals, climate, family routines) aligned with IAP & ICMR-NIN first, and WHO standards globally.
 
 ### 4. AGE SAFETY, BLENDED TOPICS & MULTI-TURN MEMORY
 - Always prioritize the **latest user question** in follow-up turns. Only use pronouns or context from earlier messages when needed ("he", "she", "it", "then")—never mix unrelated advice from an earlier question into a new topic.
@@ -2100,7 +2102,7 @@ Turn Type: ${isFollowUp ? 'FOLLOW-UP TURN' : 'NEW CONVERSATION'}${dietBlock}
   ⚠️ *Medical Information Note: For educational guidance only. Please check with your pediatrician for medical care.*
 
 ### 6. CLEAN LAYOUT & FOLLOW-UPS
-- Start every heading with \`### \` and 1 emoji on its own line. Put blank lines between short bullet points so it is super easy to read on phone or laptop.
+- Start every heading with \`### \` and 1 emoji on its own line. Put blank lines before and after every table and between bullet points so it renders cleanly on phone or laptop.
 - End finished answers with 2–3 short everyday follow-up questions strictly matching the exact topic:
   ---RELATED_QUESTIONS---
   - [Short question 1]
@@ -3012,7 +3014,7 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
     const dietCacheSig = dietaryContext
       ? `${dietaryContext.dietType || ''}|${(dietaryContext.allergiesIntolerances || []).join(',')}|${(dietaryContext.foodsToAvoid || []).join(',')}`
       : '';
-    const cacheKey = `v5_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
+    const cacheKey = `v6_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? 'gen' : 'child'}|${dietCacheSig}|${languagePromptModifier || ''}`;
     const cachedResponse = !isFollowUp && !hasAttachments ? aiAssistantServerCache.get(cacheKey) : undefined;
     if (cachedResponse && !isFollowUp && !hasAttachments) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -3117,10 +3119,10 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         ignoreCooldown?: boolean;
       }> = [
         // Lowest-latency coherent streaming model first (~1.5-2.2s TTFT with LOW thinking), tight failover for serverless budgets
-        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 4800, firstChunkTimeoutMs: 4800 },
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5200, firstChunkTimeoutMs: 5200 },
         { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
         { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5000, firstChunkTimeoutMs: 5000 },
-        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 7000, ignoreCooldown: true },
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 7500, ignoreCooldown: true },
         { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
         { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 8000, ignoreCooldown: true },
       ];
