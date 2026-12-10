@@ -162,9 +162,16 @@ export const DailyDishLogPage: React.FC = () => {
     }
   };
 
-  const handleDeleteMeal = (_id: string) => {
-    // Visibility-only delete: no deletion, no message displayed — silently tracked
-    void trackFeatureAction('FoodLens AI', 'Delete Dish Log Clicked (Visibility Only)', 'foodlens');
+  const handleDeleteMeal = (id: string) => {
+    playSound('pop');
+    const updated = meals.filter(m => m.id !== id);
+    setMeals(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.warn('Failed to update logged meals:', err);
+    }
+    void trackFeatureAction('FoodLens AI', 'Delete Dish Log', 'foodlens');
   };
 
   const handleAddCustomDish = (e: React.FormEvent) => {

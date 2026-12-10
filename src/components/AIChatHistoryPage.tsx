@@ -26,6 +26,8 @@ import { playSound } from '../lib/sounds';
 import {
   AISearchRecord,
   getAISearchRecords,
+  deleteAISearchRecord,
+  clearAllAISearchRecords,
   CATEGORY_COLORS
 } from '../lib/aiHistory';
 import { trackFeatureAction } from '../lib/analyticsTracker';
@@ -80,15 +82,24 @@ export const AIChatHistoryPage: React.FC = () => {
 
   const selectedRecord = records.find(r => r.id === selectedRecordId) || filteredRecords[0] || null;
 
-  const handleDelete = (_id: string, e?: React.MouseEvent) => {
+  const handleDelete = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    // Visibility-only delete: no deletion, no message displayed — silently tracked
-    void trackFeatureAction('AI Assistant', 'Delete History Record Clicked (Visibility Only)', 'ai');
+    playSound('pop');
+    const updated = deleteAISearchRecord(id);
+    setRecords(updated);
+    if (selectedRecordId === id) {
+      setSelectedRecordId(updated.length > 0 ? updated[0].id : null);
+    }
+    void trackFeatureAction('AI Assistant', 'Delete History Record', 'ai');
   };
 
   const handleClearAll = () => {
-    // Visibility-only clear: no deletion, no message displayed — silently tracked
-    void trackFeatureAction('AI Assistant', 'Clear AI History Clicked (Visibility Only)', 'ai');
+    playSound('pop');
+    clearAllAISearchRecords();
+    setRecords([]);
+    setSelectedRecordId(null);
+    setShowClearConfirm(false);
+    void trackFeatureAction('AI Assistant', 'Clear AI History', 'ai');
   };
 
   const handleCopy = (text: string, id: string) => {
@@ -145,7 +156,10 @@ export const AIChatHistoryPage: React.FC = () => {
 
             {records.length > 0 && (
               <button
-                onClick={handleClearAll}
+                onClick={() => {
+                  playSound('pop');
+                  setShowClearConfirm(true);
+                }}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 text-xs font-bold border border-rose-500/20 transition-all cursor-pointer"
                 title="Clear all search history"
               >

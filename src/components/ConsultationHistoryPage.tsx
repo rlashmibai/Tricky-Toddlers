@@ -129,9 +129,15 @@ export const ConsultationHistoryPage: React.FC = () => {
     }
   };
 
-  // Delete past consultation record (Visibility-only: no deletion, no message displayed — silently tracked)
-  const handleDeletePastConsultation = (_id: string) => {
-    void trackFeatureAction('Pediatric Care', 'Delete Consultation Record Clicked (Visibility Only)', 'pediatric');
+  const handleDeletePastConsultation = (id: string) => {
+    playSound('pop');
+    const updated = pastConsultations.filter(c => c.id !== id);
+    setPastConsultations(updated);
+    savePastConsultations(updated);
+    if (selectedClinicalSlip?.id === id) {
+      setSelectedClinicalSlip(null);
+    }
+    void trackFeatureAction('Pediatric Care', 'Delete Consultation Record', 'pediatric');
   };
 
   // Cities extracted from both lists for filter
