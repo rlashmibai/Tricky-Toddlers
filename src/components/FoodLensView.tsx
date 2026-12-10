@@ -83,6 +83,34 @@ async function tryDecodeBarcodeFromDataUrl(dataUrl: string): Promise<string | un
   return undefined;
 }
 
+async function compressImageDataUrl(dataUrl: string, maxDimension = 1400, quality = 0.85): Promise<string> {
+  if (!dataUrl || dataUrl.length < 550_000) return dataUrl;
+  try {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = dataUrl;
+    });
+    const origW = img.naturalWidth || img.width;
+    const origH = img.naturalHeight || img.height;
+    if (!origW || !origH) return dataUrl;
+    const scale = Math.min(1, maxDimension / Math.max(origW, origH));
+    const targetW = Math.max(1, Math.round(origW * scale));
+    const targetH = Math.max(1, Math.round(origH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+    const compressed = canvas.toDataURL('image/jpeg', quality);
+    return compressed.length < dataUrl.length ? compressed : dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}
+
 interface StatTile {
   label: string;
   value: string;
@@ -162,6 +190,11 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
   const [showScanPreview, setShowScanPreview] = useState(false);
   const [scanStatus, setScanStatus] = useState<'idle' | 'scanning' | 'analyzed' | 'error'>('idle');
   const [capturedImagePreview, setCapturedImagePreview] = useState<string | null>(null);
+  const [lastScanSource, setLastScanSource] = useState<
+    | { type: 'image'; imageBase64: string; foodQuery?: string }
+    | { type: 'query'; foodQuery: string }
+    | null
+  >(null);
   
   // Real FoodLens AI Analysis Result
   const [scanResult, setScanResult] = useState<{
@@ -170,6 +203,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     unsupportedPlateMessage?: string;
     isFood: boolean;
     isBlurry?: boolean;
+    errorCode?: string;
     errorMessage?: string;
     name: string;
     hindiName?: string;
@@ -239,6 +273,24 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     () => getInlineGhostCompletion(searchQuery, autocompleteSuggestions[0]),
     [searchQuery, autocompleteSuggestions]
   );
+
+  const scrollToResultCard = () => {
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        const target = resultCardRef.current || document.getElementById('scan-result-card');
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 90);
+    });
+  };
+
+  // Automatically scroll below the camera viewfinder whenever scanning starts or finishes
+  useEffect(() => {
+    if (showScanPreview && (scanStatus === 'scanning' || scanStatus === 'analyzed' || scanStatus === 'error')) {
+      scrollToResultCard();
+    }
+  }, [showScanPreview, scanStatus]);
 
   // Close autocomplete dropdown when clicking outside
   useEffect(() => {
@@ -385,6 +437,88 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
     }
   };
 
+  const analyzeImagePayload = async (imageDataUrl: string, foodQueryText?: string, analyticsLabel: string = 'Food Scanned') => {
+    setLastScanSource({ type: 'image', imageBase64: imageDataUrl, foodQuery: foodQueryText });
+    setCapturedImagePreview(imageDataUrl);
+    setShowScanPreview(true);
+    setScanStatus('scanning');
+    setFoodLensMessages([]);
+    scrollToResultCard();
+
+    try {
+      const decodedBarcode = await tryDecodeBarcodeFromDataUrl(imageDataUrl);
+      const res = await fetch('/api/analyze-food', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: imageDataUrl,
+          decodedBarcode,
+          foodQuery: foodQueryText || undefined,
+          language: language || 'en',
+          childContext: activeChildDietaryContext,
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setScanResult({
+          isFood: false,
+          isBlurry: Boolean(data?.isBlurry),
+          errorCode: data?.errorCode || 'UPSTREAM_ERROR',
+          errorMessage: data?.errorMessage || "FoodLens AI is temporarily busy. Please wait a few seconds and tap Retry Scan Now.",
+          name: "Service Notice",
+          ageBadge: evalChildAge,
+          stageName: "Temporary Delay",
+          score: "0 / 10",
+          novaLevel: "Uncertain",
+          calories: "-",
+          protein: "-",
+          sodium: "-",
+          blwStatus: "Unknown",
+          gumPinchTest: "N/A",
+          ingredients: [],
+          allergyCheck: "Please retry scan.",
+          pediatricTip: "Your uploaded photo is still ready—tap Retry Scan Now without re-uploading.",
+          texture: "N/A",
+          isSafeForBaby: false,
+        });
+        setScanStatus('error');
+        scrollToResultCard();
+        return;
+      }
+      setScanResult(data);
+      setScanStatus(data.isFood ? 'analyzed' : 'error');
+      if (data.isFood) {
+        void trackFeatureAction('FoodLens AI', analyticsLabel, 'foodlens');
+      }
+      scrollToResultCard();
+    } catch (err) {
+      console.error("Image analysis error:", err);
+      setScanResult({
+        isFood: false,
+        isBlurry: false,
+        errorCode: 'UPSTREAM_ERROR',
+        errorMessage: "Connection hiccup while analyzing your photo. Your photo is saved—tap Retry Scan Now.",
+        name: "Connection Delay",
+        ageBadge: evalChildAge,
+        stageName: "Temporary Delay",
+        score: "0 / 10",
+        novaLevel: "N/A",
+        calories: "-",
+        protein: "-",
+        sodium: "-",
+        blwStatus: "Unknown",
+        gumPinchTest: "N/A",
+        ingredients: [],
+        allergyCheck: "Please tap Retry.",
+        pediatricTip: "Tap Retry Scan Now to analyze the same image again.",
+        texture: "N/A",
+        isSafeForBaby: false
+      });
+      setScanStatus('error');
+      scrollToResultCard();
+    }
+  };
+
   // Live Camera Capture & Analyze
   const handleCaptureAndAnalyze = async () => {
     playSound('pop');
@@ -436,156 +570,33 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
         texture: "N/A",
         isSafeForBaby: false
       });
-      setTimeout(() => {
-        document.getElementById('scan-result-card')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
+      scrollToResultCard();
       return;
     }
 
-    setCapturedImagePreview(frame);
-    setShowScanPreview(true);
-    setScanStatus('scanning');
-    setFoodLensMessages([]);
-    setTimeout(() => {
-      document.getElementById('scan-result-card')?.scrollIntoView({ behavior: 'smooth' });
-    }, 50);
-
-    try {
-      const decodedBarcode = await tryDecodeBarcodeFromDataUrl(frame);
-      const res = await fetch('/api/analyze-food', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: frame,
-          decodedBarcode,
-          foodQuery: searchQuery.trim() || undefined,
-          language: language || 'en',
-          childContext: activeChildDietaryContext,
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setScanResult({
-          isFood: false,
-          isBlurry: Boolean(data?.isBlurry),
-          errorMessage: data?.errorMessage || "Scanner analysis could not complete right now. Please try again.",
-          name: "Scanner Notice",
-          ageBadge: evalChildAge,
-          stageName: "Verification Notice",
-          score: "0 / 10",
-          novaLevel: "Uncertain",
-          calories: "-",
-          protein: "-",
-          sodium: "-",
-          blwStatus: "Unknown",
-          gumPinchTest: "N/A",
-          ingredients: [],
-          allergyCheck: "Please retry scan.",
-          pediatricTip: "Hold the nutrition label steady under bright lighting.",
-          texture: "N/A",
-          isSafeForBaby: false,
-        });
-        setScanStatus('error');
-        return;
-      }
-      setScanResult(data);
-      setScanStatus(data.isFood ? 'analyzed' : 'error');
-      if (data.isFood) {
-        void trackFeatureAction('FoodLens AI', 'Food Scanned', 'foodlens');
-      }
-      setTimeout(() => {
-        document.getElementById('scan-result-card')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
-    } catch (err) {
-      console.error("Analysis request error:", err);
-      setScanStatus('error');
-      setScanResult({
-        isFood: false,
-        isBlurry: true,
-        errorMessage: "Could not complete scanner analysis. Please hold the nutrition facts label or barcode steady to the camera and try again.",
-        name: "Scanner Notice",
-        ageBadge: "All Ages",
-        stageName: "Diagnostic",
-        score: "0 / 10",
-        novaLevel: "N/A",
-        calories: "-",
-        protein: "-",
-        sodium: "-",
-        blwStatus: "Unknown",
-        gumPinchTest: "N/A",
-        ingredients: [],
-        allergyCheck: "Please try scanning again.",
-        pediatricTip: "Hold camera steady with good lighting.",
-        texture: "N/A",
-        isSafeForBaby: false
-      });
-    }
+    await analyzeImagePayload(frame, searchQuery.trim() || undefined, 'Food Scanned');
   };
 
   // Upload image handler
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      playSound('pop');
-      setShowScanPreview(true);
-      setScanStatus('scanning');
-      setFoodLensMessages([]);
-      scanSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const file = e.target.files?.[0];
+    // Reset input value so picking the same file again still triggers onChange
+    e.target.value = '';
+    if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const dataUrl = reader.result as string;
-        setCapturedImagePreview(dataUrl);
-        try {
-          const decodedBarcode = await tryDecodeBarcodeFromDataUrl(dataUrl);
-          const res = await fetch('/api/analyze-food', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              imageBase64: dataUrl,
-              decodedBarcode,
-              foodQuery: searchQuery.trim() || undefined,
-              language: language || 'en',
-              childContext: activeChildDietaryContext,
-            })
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            setScanResult({
-              isFood: false,
-              isBlurry: Boolean(data?.isBlurry),
-              errorMessage: data?.errorMessage || "Could not verify the uploaded image. Please try a clearer photo of the nutrition label.",
-              name: "Upload Notice",
-              ageBadge: evalChildAge,
-              stageName: "Verification Notice",
-              score: "0 / 10",
-              novaLevel: "Uncertain",
-              calories: "-",
-              protein: "-",
-              sodium: "-",
-              blwStatus: "Unknown",
-              gumPinchTest: "N/A",
-              ingredients: [],
-              allergyCheck: "Please retry upload.",
-              pediatricTip: "Ensure the nutrition panel is sharply focused.",
-              texture: "N/A",
-              isSafeForBaby: false,
-            });
-            setScanStatus('error');
-            return;
-          }
-          setScanResult(data);
-          setScanStatus(data.isFood ? 'analyzed' : 'error');
-          if (data.isFood) {
-            void trackFeatureAction('FoodLens AI', 'Food Photo Analyzed', 'foodlens');
-          }
-        } catch (err) {
-          console.error("Upload analysis error:", err);
-          setScanStatus('error');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+    playSound('pop');
+    setShowScanPreview(true);
+    setScanStatus('scanning');
+    setFoodLensMessages([]);
+    scrollToResultCard();
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const rawDataUrl = reader.result as string;
+      const optimizedDataUrl = await compressImageDataUrl(rawDataUrl);
+      await analyzeImagePayload(optimizedDataUrl, searchQuery.trim() || undefined, 'Food Photo Analyzed');
+    };
+    reader.readAsDataURL(file);
   };
 
   // Instant Sample Food Inspection Handler
@@ -690,16 +701,12 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       return;
     }
 
+    setLastScanSource({ type: 'query', foodQuery: queryToUse });
+    setCapturedImagePreview(null);
     setShowScanPreview(true);
     setScanStatus('scanning');
     setFoodLensMessages([]);
-    setTimeout(() => {
-      if (resultCardRef.current) {
-        resultCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        scanSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }
-    }, 60);
+    scrollToResultCard();
 
     try {
       const res = await fetch('/api/analyze-food', {
@@ -715,10 +722,12 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       if (!res.ok) {
         setScanResult({
           isFood: false,
-          errorMessage: data?.errorMessage || "Unable to verify that food right now. Please try again.",
+          isBlurry: false,
+          errorCode: data?.errorCode || 'UPSTREAM_ERROR',
+          errorMessage: data?.errorMessage || "Unable to verify that food right now. Please tap Retry.",
           name: queryToUse,
           ageBadge: evalChildAge,
-          stageName: "Verification Notice",
+          stageName: "Temporary Delay",
           score: "0 / 10",
           novaLevel: "Uncertain",
           calories: "-",
@@ -742,7 +751,38 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       }
     } catch (err) {
       console.error("Query analysis error:", err);
+      setScanResult({
+        isFood: false,
+        isBlurry: false,
+        errorCode: 'UPSTREAM_ERROR',
+        errorMessage: "Connection delay while checking that product. Please tap Retry Scan Now.",
+        name: queryToUse,
+        ageBadge: evalChildAge,
+        stageName: "Temporary Delay",
+        score: "0 / 10",
+        novaLevel: "Uncertain",
+        calories: "-",
+        protein: "-",
+        sodium: "-",
+        blwStatus: "Unknown",
+        gumPinchTest: "N/A",
+        ingredients: [],
+        allergyCheck: "Please retry.",
+        pediatricTip: "Tap Retry Scan Now or scan the back nutrition facts label.",
+        texture: "N/A",
+        isSafeForBaby: false,
+      });
       setScanStatus('error');
+    }
+  };
+
+  const handleRetryScan = async () => {
+    if (!lastScanSource) return;
+    playSound('pop');
+    if (lastScanSource.type === 'image') {
+      await analyzeImagePayload(lastScanSource.imageBase64, lastScanSource.foodQuery, 'Food Photo Retried');
+    } else {
+      await handleScanNowClick(lastScanSource.foodQuery);
     }
   };
 
@@ -1521,71 +1561,111 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
               {/* Scan Status: In Progress */}
               {scanStatus === 'scanning' && (
                 <div className="py-8 flex flex-col items-center justify-center text-center space-y-3">
+                  {capturedImagePreview && (
+                    <img
+                      src={capturedImagePreview}
+                      alt="Uploaded food preview"
+                      className="w-24 h-24 object-cover rounded-2xl border-2 border-emerald-400/50 shadow-lg"
+                    />
+                  )}
                   <div className="w-12 h-12 rounded-full border-4 border-emerald-400/30 border-t-emerald-400 animate-spin" />
-                  <p className="text-base font-black text-white">Analyzing Nutrition Facts Label...</p>
+                  <p className="text-base font-black text-white">Analyzing Food &amp; Label Details...</p>
                   <p className="text-xs text-slate-300">Checking ingredients, additive codes, sodium caps, sugar limits, and dietary safety...</p>
                 </div>
               )}
 
-              {/* Case 1: NON-FOOD OR BLURRY / UNCLEAR ERROR */}
-              {scanStatus !== 'scanning' && scanResult && !scanResult.isFood && (
-                <div className="space-y-4">
-                  {scanResult.isBlurry ? (
-                    <>
-                      <div className="flex items-center gap-2.5 text-amber-400 font-black text-xs uppercase tracking-widest">
-                        <Camera className="w-5 h-5 text-amber-400 shrink-0" />
-                        <span>Hold Closer To Camera</span>
-                      </div>
-                      <h3 className="text-2xl sm:text-3xl font-black text-white">
-                        Image Not Clear or Too Far Away
-                      </h3>
-                      <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-100 text-sm leading-relaxed space-y-2">
-                        <p className="font-bold text-amber-300">
-                          {scanResult.errorMessage || "The image is blurry or too far away to recognize the nutrition label or barcode."}
-                        </p>
-                        <ul className="text-xs text-amber-200/90 list-disc list-inside space-y-1">
-                          <li>Hold the nutrition facts label or barcode <strong>closer to the camera lens</strong>.</li>
-                          <li>If scanning a <strong>nutrition facts table or ingredients list</strong>, ensure the text is well-lit and in sharp focus.</li>
-                          <li>Keep the phone steady for 1-2 seconds during capture to avoid motion blur.</li>
-                        </ul>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-2.5 text-rose-400 font-black text-xs uppercase tracking-widest">
-                        <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
-                        <span>Non-Food Object Detected</span>
-                      </div>
-                      <h3 className="text-2xl sm:text-3xl font-black text-white">
-                        Item Is Not Recognized As Food
-                      </h3>
-                      <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-200 text-sm leading-relaxed">
-                        {scanResult.errorMessage || "The scanner detected a non-food item. FoodLens evaluates pediatric nutrition, meals, fruits, snacks, and food package nutrition labels. Please point the camera at an edible food item or food packaging."}
-                      </div>
-                    </>
-                  )}
-                  <div className="pt-2 flex flex-wrap items-center gap-3">
-                    <button
-                      onClick={() => {
-                        setShowScanPreview(false);
-                        setScanResult(null);
-                        if (!isCameraActive) handleStartCamera();
-                      }}
-                      className="px-5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-bold text-xs cursor-pointer transition-all flex items-center gap-1.5"
-                    >
-                      <Camera className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Point Camera &amp; Scan Again</span>
-                    </button>
-                    <button
-                      onClick={() => fileInputBottomRef.current?.click()}
-                      className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 cursor-pointer transition-all flex items-center gap-1.5"
-                    >
-                      <Upload className="w-3.5 h-3.5 text-slate-300" />
-                      <span>Upload Clear Photo</span>
-                    </button>
+              {/* Case 1: SERVICE DELAY, BLURRY / UNCLEAR, OR NON-FOOD ERROR */}
+              {scanStatus !== 'scanning' && scanResult && !scanResult.isFood && (() => {
+                const isServiceDelay = Boolean(
+                  scanResult.errorCode &&
+                  ['UNAVAILABLE', 'UPSTREAM_TIMEOUT', 'RESOURCE_EXHAUSTED', 'API_KEY_INVALID', 'MODEL_NOT_FOUND', 'UPSTREAM_ERROR'].includes(scanResult.errorCode)
+                );
+                return (
+                  <div className="space-y-4">
+                    {isServiceDelay ? (
+                      <>
+                        <div className="flex items-center gap-2.5 text-amber-300 font-black text-xs uppercase tracking-widest">
+                          <RefreshCw className="w-5 h-5 text-amber-400 shrink-0" />
+                          <span>AI Service Busy · Quick Retry Available</span>
+                        </div>
+                        <h3 className="text-2xl sm:text-3xl font-black text-white">
+                          Temporary AI Service Delay
+                        </h3>
+                        <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-100 text-sm leading-relaxed space-y-2">
+                          <p className="font-bold text-amber-200">
+                            {scanResult.errorMessage || "The AI service is experiencing temporary high demand right now. Your photo is still loaded—wait a few seconds and tap Retry Scan Now."}
+                          </p>
+                        </div>
+                      </>
+                    ) : scanResult.isBlurry ? (
+                      <>
+                        <div className="flex items-center gap-2.5 text-amber-400 font-black text-xs uppercase tracking-widest">
+                          <Camera className="w-5 h-5 text-amber-400 shrink-0" />
+                          <span>Hold Closer To Camera</span>
+                        </div>
+                        <h3 className="text-2xl sm:text-3xl font-black text-white">
+                          Image Not Clear or Too Far Away
+                        </h3>
+                        <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-100 text-sm leading-relaxed space-y-2">
+                          <p className="font-bold text-amber-300">
+                            {scanResult.errorMessage || "The image is blurry or too far away to recognize the nutrition label or barcode."}
+                          </p>
+                          <ul className="text-xs text-amber-200/90 list-disc list-inside space-y-1">
+                            <li>Hold the nutrition facts label or barcode <strong>closer to the camera lens</strong>.</li>
+                            <li>If scanning a <strong>nutrition facts table or ingredients list</strong>, ensure the text is well-lit and in sharp focus.</li>
+                            <li>Keep the phone steady for 1-2 seconds during capture to avoid motion blur.</li>
+                          </ul>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2.5 text-rose-400 font-black text-xs uppercase tracking-widest">
+                          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+                          <span>Non-Food Object Detected</span>
+                        </div>
+                        <h3 className="text-2xl sm:text-3xl font-black text-white">
+                          Item Is Not Recognized As Food
+                        </h3>
+                        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-200 text-sm leading-relaxed">
+                          {scanResult.errorMessage || "The scanner detected a non-food item. FoodLens evaluates pediatric nutrition, meals, fruits, snacks, and food package nutrition labels. Please point the camera at an edible food item or food packaging."}
+                        </div>
+                      </>
+                    )}
+                    <div className="pt-2 flex flex-wrap items-center gap-3">
+                      {lastScanSource && (
+                        <button
+                          type="button"
+                          onClick={handleRetryScan}
+                          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 text-slate-950 font-black text-xs cursor-pointer transition-all flex items-center gap-1.5 shadow-lg"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+                          <span>Retry Scan Now</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowScanPreview(false);
+                          setScanResult(null);
+                          if (!isCameraActive) handleStartCamera();
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 font-bold text-xs cursor-pointer transition-all flex items-center gap-1.5"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Point Camera &amp; Scan Again</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => fileInputBottomRef.current?.click()}
+                        className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 cursor-pointer transition-all flex items-center gap-1.5"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-slate-300" />
+                        <span>Upload Clear Photo</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Case 2A: UNSUPPORTED COOKED / MIXED FOOD PLATE POLICY */}
               {scanStatus !== 'scanning' && scanResult && scanResult.scanType === 'COOKED_OR_MIXED_PLATE' && (

@@ -2021,7 +2021,7 @@ export const Navbar: React.FC = () => {
                             </div>
 
                             <p className="text-[13px] sm:text-sm text-slate-200 leading-relaxed">
-                              Explore all features immediately with our pre-loaded demo family (<strong className="text-white">Lashmi</strong>) and switch anytime between:
+                              Explore all features immediately with our <strong className="text-white">pre-configured parent-child profile</strong> and switch anytime between:
                             </p>
 
                             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">

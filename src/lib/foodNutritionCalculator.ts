@@ -55,7 +55,17 @@ export interface CompleteFoodAnalysis {
 function parseNum(str?: string): number {
   if (!str) return 0;
   const lower = String(str).toLowerCase();
-  if (lower.includes('uncertain') || lower.includes('unreadable') || lower === 'n/a' || lower === '-') return 0;
+  if (
+    lower.includes('uncertain') ||
+    lower.includes('unreadable') ||
+    lower.includes('scan back') ||
+    lower.includes('check back') ||
+    lower.includes('check label') ||
+    lower === 'n/a' ||
+    lower === '-'
+  ) {
+    return 0;
+  }
   const match = str.match(/[\d.]+/);
   return match ? parseFloat(match[0]) : 0;
 }
@@ -112,7 +122,9 @@ export function getCompleteFoodAnalysis(food: {
     food.verificationStatus === 'label_ocr' ||
     food.verificationStatus === 'web_verified' ||
     food.verificationStatus === 'barcode_matched' ||
-    food.verificationStatus === 'database_estimate';
+    food.verificationStatus === 'database_estimate' ||
+    food.verificationStatus === 'unverified' ||
+    food.scanType === 'BRANDED_PACKAGED_PRODUCT';
 
   const cals = parseNum(food.calories);
   const prot = parseNum(food.protein);

@@ -2375,10 +2375,14 @@ PRIORITY RULE: If an image shows BOTH a food plate/meal AND a clearly readable p
 
 ### Category A — Branded Packaged Products (\`BRANDED_PACKAGED_PRODUCT\`)
 1. Identify exact brand, product name, variant, country/market, and pack size whenever possible.
-2. Search Google (using googleSearch tool) to retrieve the product's actual nutrition facts and ingredient list, prioritizing official manufacturer websites and current packaging.
+2. If web search results are available via googleSearch tool, retrieve the product's actual nutrition facts and ingredient list, prioritizing official manufacturer websites and current packaging.
 3. Verify the exact variant and market. If data only exists for a related variant or discrepancy exists across sources, state it in \`discrepancyNote\`.
-4. Populate energy/calories, protein, carbohydrates, totalSugars, addedSugars, fiber, fat, saturatedFat, sodium, vitaminsMinerals, ingredients, declaredAllergens, and servingSize/prep guidance whenever retrieved.
-5. NEVER fabricate nutrition values, ingredients, sources, or verification results. If Google Search finds no reliable matching record, set \`verificationStatus: "unverified"\`, \`isFood: false\`, and ask clearly in \`errorMessage\` for a photo of the back nutrition label.
+4. Populate energy/calories, protein, carbohydrates, totalSugars, addedSugars, fiber, fat, saturatedFat, sodium, vitaminsMinerals, ingredients, declaredAllergens, and servingSize/prep guidance whenever retrieved or visibly printed.
+5. NEVER fabricate numeric nutrition values, ingredients, sources, or verification results. If the photo is a clear front-of-pack product (such as chips, biscuits, cereal, snacks, beverages) where the nutrition facts table is on the back and web search data is not available:
+   - Still set \`isFood: true\`, \`isBlurry: false\`, \`scanType: "BRANDED_PACKAGED_PRODUCT"\`, \`verificationStatus: "unverified"\`.
+   - Fill accurate product \`name\`, \`brandName\`, \`variant\`, \`foodType\`, \`ageBadge\`, \`stageName\`, \`isSafeForBaby\`, \`safetyWarning\`, \`pediatricTip\`, \`texture\`, \`allergyCheck\` (advising parent to check the back ingredient statement for allergens), and honest \`novaGroup\`/\`novaClassificationName\`/\`novaReason\`/\`novaEvidence\` (or \`"Uncertain"\` if formulation requires back-label confirmation).
+   - Set unknown numeric nutrition fields (\`calories\`, \`protein\`, \`carbohydrates\`, \`totalSugars\`, \`addedSugars\`, \`fiber\`, \`fat\`, \`saturatedFat\`, \`sodium\`) to \`"Scan back label"\` (NEVER invent fake numbers), and state in \`discrepancyNote\`: \`"Front of pack identified. Flip the packet and scan the back Nutrition Facts & Ingredients label for exact per-serving nutrition and allergen verification."\`
+   - Only set \`isBlurry: true\` if the photo itself is genuinely out-of-focus, dark, obstructed, or unreadable.
 
 ### Category B — Nutrition Facts Labels, Ingredient Labels & Barcodes
 - For \`NUTRITION_FACTS_LABEL\` & \`INGREDIENT_LABEL\`:
@@ -2388,8 +2392,8 @@ PRIORITY RULE: If an image shows BOTH a food plate/meal AND a clearly readable p
   4. Never invent missing/unclear numbers; list missing fields in \`unreadableFields\` and set them to \`"Uncertain"\`. Clearly mark any per-serving vs per-100g calculation in notes.
   5. If partially visible, extract what is readable and mention missing panels clearly.
 - For \`BARCODE\`:
-  1. Read/decode any visible barcode digits (or use provided \`decodedBarcode\`) and verify the exact product + variant via Google Search.
-  2. Set \`verificationStatus: "barcode_matched"\` only if matched cleanly; never invent nutrition from an unmatched barcode (set \`verificationStatus: "unverified"\`, \`isFood: false\`, and prompt to scan the nutrition facts panel).
+  1. Read/decode any visible barcode digits (or use provided \`decodedBarcode\`) and verify the exact product + variant via Google Search when available.
+  2. Set \`verificationStatus: "barcode_matched"\` only if matched cleanly; never invent nutrition from an unmatched barcode (if only a barcode is shown with no readable brand or nutrition panel and search cannot verify it, set \`verificationStatus: "unverified"\`, \`isFood: false\`, \`isBlurry: false\`, and prompt cleanly in \`errorMessage\` to scan the front package or nutrition facts label).
 
 ### Category C — Single-Ingredient Foods (\`SINGLE_INGREDIENT_FOOD\`)
 1. Identify the food when confidence is sufficient (banana, apple, boiled egg, cucumber, etc.).
@@ -2500,6 +2504,8 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
       if (!ai) {
         return res.status(503).json({
           isFood: false,
+          isBlurry: false,
+          errorCode: "API_KEY_INVALID",
           errorMessage: "FoodLens AI service is temporarily unavailable because GEMINI_API_KEY is not configured.",
         });
       }
@@ -2507,51 +2513,20 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
       let parsed: any = null;
       let webSources: Array<{ title: string; uri: string }> = [];
       let lastErr: any = null;
-      let searchQuotaHit = !canAttemptSearchGrounding();
 
-      // Attempt 1: Single-pass Gemini 4 Flash + Google Search Grounding + Structured Schema (skip if Search cooldown active)
-      if (!searchQuotaHit) {
-        try {
-          const resp = await withTimeout(
-            ai.models.generateContent({
-              model: "gemini-4-hydrogen",
-              contents: [{ role: "user", parts: inputParts }],
-              config: {
-                tools: [{ googleSearch: {} }],
-                thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-                responseMimeType: "application/json",
-                responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
-              },
-            }),
-            20000
-          );
-          if (resp.text) {
-            const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
-            parsed = JSON.parse(cleanJson);
-            const chunks = resp.candidates?.[0]?.groundingMetadata?.groundingChunks;
-            webSources = filterTrustedGroundingChunks(chunks);
-          }
-        } catch (err1: any) {
-          lastErr = err1;
-          const c1 = classifyGeminiUpstreamError(err1);
-          if (c1.errorCode === 'RESOURCE_EXHAUSTED') {
-            searchQuotaHit = true;
-            markSearchGroundingQuotaExhausted();
-          }
-        }
-      }
-
-      // Attempt 2+: Direct structured fallbacks across resilient Gemini Flash models
-      const foodFallbackModels: Array<{ model: string; thinking?: boolean }> = [
-        { model: "gemini-3.5-flash-lite" },
-        { model: "gemini-3.1-flash-lite" },
-        { model: "gemini-4-hydrogen", thinking: true },
+      // Attempt 1+: Fast direct structured vision & classification across resilient models first (avoids 20s hang on Search-grounded 503s)
+      const foodModelAttempts: Array<{ model: string; thinking?: boolean; timeoutMs: number; delayMs: number }> = [
+        { model: "gemini-3.5-flash-lite", timeoutMs: 11000, delayMs: 0 },
+        { model: "gemini-3.5-flash-lite", timeoutMs: 11000, delayMs: 450 },
+        { model: "gemini-3.1-flash-lite", timeoutMs: 11000, delayMs: 400 },
+        { model: "gemini-4-hydrogen", thinking: true, timeoutMs: 12000, delayMs: 400 },
+        { model: "gemini-3.5-flash-lite", timeoutMs: 11000, delayMs: 700 },
       ];
 
-      for (const candidate of foodFallbackModels) {
+      for (const candidate of foodModelAttempts) {
         if (parsed) break;
         if (lastErr && !classifyGeminiUpstreamError(lastErr).retryable) break;
-        await sleep(250);
+        if (candidate.delayMs > 0) await sleep(candidate.delayMs);
         try {
           const resp = await withTimeout(
             ai.models.generateContent({
@@ -2563,7 +2538,7 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
                 responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
               },
             }),
-            16000
+            candidate.timeoutMs
           );
           if (resp.text) {
             const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
@@ -2574,31 +2549,83 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
         }
       }
 
+      // Optional non-blocking Google Search Grounding enrichment ONLY for packaged products / barcodes / typed queries missing exact printed numbers
+      const needsWebEnrichment =
+        parsed &&
+        parsed.isFood &&
+        (parsed.scanType === "BRANDED_PACKAGED_PRODUCT" || parsed.scanType === "BARCODE") &&
+        parsed.verificationStatus !== "label_ocr" &&
+        canAttemptSearchGrounding() &&
+        (!parsed.calories || /scan back|uncertain|n\/a/i.test(String(parsed.calories)));
+
+      if (needsWebEnrichment) {
+        const lookupLabel = [parsed.brandName, parsed.name, parsed.variant, decodedBarcode].filter(Boolean).join(" ").trim();
+        if (lookupLabel) {
+          try {
+            const searchResp = await withTimeout(
+              ai.models.generateContent({
+                model: "gemini-4-hydrogen",
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: `${systemPrompt}\n\nLook up the exact verified official nutrition label & ingredients via Google Search for this packaged food product: "${lookupLabel}". Keep scanType="${parsed.scanType}", fill verified nutrition metrics & declaredAllergens, and set verificationStatus="web_verified" if found accurately.`,
+                      },
+                    ],
+                  },
+                ],
+                config: {
+                  tools: [{ googleSearch: {} }],
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  responseMimeType: "application/json",
+                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+                },
+              }),
+              7000
+            );
+            if (searchResp.text) {
+              const cleanSearchJson = searchResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+              const enriched = JSON.parse(cleanSearchJson);
+              if (enriched && enriched.isFood && enriched.calories && !/scan back|uncertain/i.test(String(enriched.calories))) {
+                parsed = enriched;
+                const chunks = searchResp.candidates?.[0]?.groundingMetadata?.groundingChunks;
+                webSources = filterTrustedGroundingChunks(chunks);
+              }
+            }
+          } catch (enrichErr: any) {
+            const cEnrich = classifyGeminiUpstreamError(enrichErr);
+            if (cEnrich.errorCode === "RESOURCE_EXHAUSTED") {
+              markSearchGroundingQuotaExhausted();
+            }
+          }
+        }
+      }
+
       if (!parsed) {
         const classified = classifyGeminiUpstreamError(lastErr);
         console.error("FoodLens upstream error:", classified.errorCode, lastErr?.message || "No structured response");
         return res.status(classified.statusCode).json({
           isFood: false,
-          isBlurry: Boolean(imageBase64),
+          isBlurry: false,
           errorCode: classified.errorCode,
-          errorMessage: classified.errorCode === 'RESOURCE_EXHAUSTED' || classified.errorCode === 'API_KEY_INVALID' || classified.errorCode === 'UNAVAILABLE'
-            ? classified.userMessage
-            : imageBase64
-              ? "Could not complete image or label verification due to a temporary delay. Please hold the nutrition facts label steady and try again."
-              : "Could not complete product verification right now. Please try again in a moment.",
+          errorMessage: classified.userMessage || "FoodLens AI encountered a temporary service delay. Please tap Retry in a few seconds.",
         });
       }
 
       const sanitized = sanitizeCookedPlateResult(parsed);
       return res.json({
         ...sanitized,
+        isBlurry: Boolean(sanitized?.isBlurry && !sanitized?.isFood),
         webSources,
       });
     } catch (err: any) {
       console.error("FoodLens unexpected error:", err?.message || err);
       return res.status(503).json({
         isFood: false,
-        errorMessage: "FoodLens experienced a temporary connection issue. Please try scanning again.",
+        isBlurry: false,
+        errorCode: "UPSTREAM_ERROR",
+        errorMessage: "FoodLens experienced a temporary connection issue. Please tap Retry.",
       });
     }
   });
