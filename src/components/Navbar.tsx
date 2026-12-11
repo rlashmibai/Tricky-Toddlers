@@ -1485,21 +1485,16 @@ export const Navbar: React.FC = () => {
             Mobile Portrait & Landscape Only
         ========================================================== */}
         {typeof document !== 'undefined' &&
+          mobileNavOpen &&
           createPortal(
-            <AnimatePresence>
-              {mobileNavOpen && (
-                <div
-                  onClick={() => setMobileNavOpen(false)}
-                  className="nav-mobile-only fixed inset-0 z-[150] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
-                >
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.96, y: 16 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: 16 }}
-                    transition={{ duration: 0.18, ease: 'easeOut' }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-xl max-h-[84dvh] flex flex-col rounded-3xl bg-[#091022] border border-white/15 shadow-2xl overflow-hidden mx-auto"
-                  >
+            <div
+              onClick={() => setMobileNavOpen(false)}
+              className="nav-mobile-only fixed inset-0 z-[150] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-xl max-h-[84dvh] flex flex-col rounded-3xl bg-[#091022] border border-white/15 shadow-2xl overflow-hidden mx-auto"
+              >
                     <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
                       <div className="w-[64px] shrink-0" />
                       <div className="min-w-0 text-center flex-1">
@@ -1571,10 +1566,8 @@ export const Navbar: React.FC = () => {
                         })}
                       </div>
                     </div>
-                  </motion.div>
-                </div>
-              )}
-            </AnimatePresence>,
+                  </div>
+                </div>,
             document.body
           )}
 
@@ -1583,21 +1576,16 @@ export const Navbar: React.FC = () => {
             Mobile Portrait & Landscape Only
         ========================================================== */}
         {typeof document !== 'undefined' &&
+          mobileAccountOpen &&
           createPortal(
-            <AnimatePresence>
-              {mobileAccountOpen && (
-                <div
-                  onClick={() => setMobileAccountOpen(false)}
-                  className="nav-mobile-only fixed inset-0 z-[150] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
-                >
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.96, y: 16 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: 16 }}
-                    transition={{ duration: 0.18, ease: 'easeOut' }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-lg max-h-[84dvh] flex flex-col rounded-3xl bg-[#091022] border border-white/15 shadow-2xl overflow-hidden mx-auto"
-                  >
+            <div
+              onClick={() => setMobileAccountOpen(false)}
+              className="nav-mobile-only fixed inset-0 z-[150] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-lg max-h-[84dvh] flex flex-col rounded-3xl bg-[#091022] border border-white/15 shadow-2xl overflow-hidden mx-auto"
+              >
                     <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
                       <div className="w-[64px] shrink-0" />
                       <div className="min-w-0 text-center flex-1">
@@ -1839,10 +1827,8 @@ export const Navbar: React.FC = () => {
                         </div>
                       )}
                     </div>
-                  </motion.div>
-                </div>
-              )}
-            </AnimatePresence>,
+                  </div>
+                </div>,
             document.body
           )}
 
@@ -1850,21 +1836,16 @@ export const Navbar: React.FC = () => {
             FLOATING LANGUAGE PICKER SHEET (Portrait & Landscape)
         ========================================================== */}
         {typeof document !== 'undefined' &&
+          mobileLangOpen &&
           createPortal(
-            <AnimatePresence>
-              {mobileLangOpen && (
-                <div
-                  onClick={() => setMobileLangOpen(false)}
-                  className="nav-mobile-only fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-                >
-                  <motion.div
-                    initial={{ opacity: 0, y: 28 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 28 }}
-                    transition={{ duration: 0.2, ease: 'easeOut' }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-xl max-h-[84dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#091022] border-t sm:border border-white/15 shadow-2xl overflow-hidden"
-                  >
+            <div
+              onClick={() => setMobileLangOpen(false)}
+              className="nav-mobile-only fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-xl max-h-[84dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#091022] border-t sm:border border-white/15 shadow-2xl overflow-hidden"
+              >
                     <div className="pt-2.5 pb-1 flex justify-center sm:hidden shrink-0">
                       <div className="w-10 h-1 rounded-full bg-white/25" />
                     </div>
@@ -1908,10 +1889,8 @@ export const Navbar: React.FC = () => {
                         ))}
                       </div>
                     </div>
-                  </motion.div>
-                </div>
-              )}
-            </AnimatePresence>,
+                  </div>
+                </div>,
             document.body
           )}
 
@@ -1920,24 +1899,19 @@ export const Navbar: React.FC = () => {
             Cleanly readable & scrollable in Portrait AND Landscape
         ========================================================== */}
         {typeof document !== 'undefined' &&
+          modePromptModal.open &&
           createPortal(
-            <AnimatePresence>
-              {modePromptModal.open && (
-                <div
-                  onClick={() => {
-                    playSound('click');
-                    setModePromptModal({ open: false });
-                  }}
-                  className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md"
-                >
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.97, y: 16 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.97, y: 16 }}
-                    transition={{ duration: 0.2, ease: 'easeOut' }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-[980px] max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-white/15 bg-gradient-to-br from-[#0e172c] via-[#0b1326] to-[#080e1d] shadow-[0_30px_90px_rgba(0,0,0,0.85)] text-left relative overflow-hidden"
-                  >
+            <div
+              onClick={() => {
+                playSound('click');
+                setModePromptModal({ open: false });
+              }}
+              className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-md"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[980px] max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-white/15 bg-gradient-to-br from-[#0e172c] via-[#0b1326] to-[#080e1d] shadow-[0_30px_90px_rgba(0,0,0,0.85)] text-left relative overflow-hidden"
+              >
                     {/* Subtle Ambient Glows */}
                     <div className="absolute -top-24 -left-24 w-72 h-72 bg-emerald-500/10 blur-3xl rounded-full pointer-events-none" />
                     <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-indigo-500/10 blur-3xl rounded-full pointer-events-none" />
@@ -2119,10 +2093,8 @@ export const Navbar: React.FC = () => {
                         <span>Close &amp; Stay on Landing Page</span>
                       </button>
                     </div>
-                  </motion.div>
-                </div>
-              )}
-            </AnimatePresence>,
+                  </div>
+                </div>,
             document.body
           )}
       </>

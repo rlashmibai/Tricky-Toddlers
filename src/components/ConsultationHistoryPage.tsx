@@ -689,24 +689,17 @@ export const ConsultationHistoryPage: React.FC = () => {
       </div>
 
       {/* ================= CLINICAL SLIP MODAL ================= */}
-      <AnimatePresence>
-        {selectedClinicalSlip && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedClinicalSlip(null);
-            }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+      {selectedClinicalSlip && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedClinicalSlip(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-2xl w-full bg-slate-900 border border-white/15 rounded-3xl overflow-hidden shadow-2xl text-left"
           >
-            <motion.div
-              initial={{ scale: 0.95, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 15 }}
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-2xl w-full bg-slate-900 border border-white/15 rounded-3xl overflow-hidden shadow-2xl text-left"
-            >
               {/* Slip Header */}
               <div className="p-6 bg-gradient-to-r from-indigo-900/60 to-purple-900/40 border-b border-white/10 relative">
                 <button
@@ -818,10 +811,9 @@ export const ConsultationHistoryPage: React.FC = () => {
                   Close
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 };

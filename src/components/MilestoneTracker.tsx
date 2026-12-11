@@ -2137,24 +2137,18 @@ export const MilestoneTracker: React.FC = () => {
       </section>
 
       {/* Pre-Analysis Confirmation Popup */}
-      <AnimatePresence>
-        {showUpdatePromptModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="milestone-confirm-title"
+      {showUpdatePromptModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="milestone-confirm-title"
+          onClick={() => setShowUpdatePromptModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0b1329] p-5 sm:p-6 shadow-2xl text-left"
           >
-            <motion.div
-              initial={{ scale: 0.96, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0b1329] p-5 sm:p-6 shadow-2xl text-left"
-            >
               {updatePromptStep === 'ask' ? (
                 <>
                   <div className="flex items-start justify-between gap-3">
@@ -2245,10 +2239,9 @@ export const MilestoneTracker: React.FC = () => {
                   </div>
                 </>
               )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
 
       {/* Age Stage Filter Bar + Summary */}
       <div id="milestone-checklist-section" className="scroll-mt-24 flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">

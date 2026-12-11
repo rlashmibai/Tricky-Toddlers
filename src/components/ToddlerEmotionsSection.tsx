@@ -1024,22 +1024,15 @@ export const ToddlerEmotionsSection: React.FC = () => {
       </div>
 
       {/* Selected Emotion Detail Spotlight Modal */}
-      <AnimatePresence>
-        {selectedEmotion && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
-            onClick={() => setSelectedEmotion(null)}
+      {selectedEmotion && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          onClick={() => setSelectedEmotion(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`max-w-xl w-full rounded-3xl p-6 sm:p-8 border-2 shadow-2xl bg-[#090e1c] relative overflow-hidden text-left ${selectedEmotion.cardBorder}`}
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className={`max-w-xl w-full rounded-3xl p-6 sm:p-8 border-2 shadow-2xl bg-[#090e1c] relative overflow-hidden text-left ${selectedEmotion.cardBorder}`}
-            >
               {/* Top Bar with Name, Audio and Close Button */}
               <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4 mb-6">
                 <div>
@@ -1128,10 +1121,9 @@ export const ToddlerEmotionsSection: React.FC = () => {
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

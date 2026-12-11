@@ -311,16 +311,8 @@ const AppContent: React.FC = () => {
 
       <Navbar />
       <main className="relative z-10 flex-1 flex flex-col">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="flex-1 flex flex-col w-full"
-          >
-            <Routes location={location}>
+        <div key={location.pathname} className="flex-1 flex flex-col w-full">
+          <Routes location={location}>
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/tricky-toddlers" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/admin" element={<AdminDashboard />} />
@@ -415,9 +407,8 @@ const AppContent: React.FC = () => {
               <Route path="/cookies" element={<LegalPage initialPolicy="cookie" />} />
               <Route path="/community-guidelines" element={<CommunityGuidelines />} />
               <Route path="*" element={<Navigate to="/" />} />
-            </Routes>
-          </motion.div>
-        </AnimatePresence>
+          </Routes>
+        </div>
       </main>
 
       <footer className="relative z-20 pt-6 sm:py-7 mobile-dock-footer-pad border-t border-white/15 bg-black/80 backdrop-blur-md mt-auto px-4 sm:px-8 shrink-0">

@@ -357,7 +357,6 @@ export const Dashboard: React.FC = () => {
       )}
 
       <div className={`w-full max-w-[1720px] mx-auto mt-5 md:mt-4 ${activeTab === 'ai' ? 'px-2 sm:px-4 lg:px-6' : 'px-3.5 sm:px-4 lg:px-6'}`}>
-        <AnimatePresence mode="wait">
           {showBlog ? (
             <motion.div
               key="blog-view"
@@ -638,7 +637,6 @@ export const Dashboard: React.FC = () => {
               <LearningCenter />
             </motion.div>
           )}
-        </AnimatePresence>
       </div>
     </motion.div>
   );

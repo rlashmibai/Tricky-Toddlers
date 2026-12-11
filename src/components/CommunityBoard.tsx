@@ -1088,20 +1088,23 @@ export const CommunityBoard: React.FC = () => {
   return (
     <div className="w-full space-y-6">
       {/* Header and Intro Section */}
-      <header className="bg-white/5 border border-white/10 rounded-3xl p-4 sm:p-8 text-center space-y-2.5 sm:space-y-4">
-        <h1 className="text-[17px] min-[390px]:text-lg sm:text-3xl lg:text-4xl font-bold text-white leading-tight">Welcome to the Parent Circle</h1>
-        <p className="text-[11px] sm:text-base lg:text-xl text-white/70 leading-relaxed">A safe space to ask questions, share wins, and learn from other parents.</p>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-2 sm:pt-4">
-          <input
-            type="text"
-            placeholder="Search tips on sleep, potty training, or food..."
-            className="w-full sm:w-96 bg-white/5 border border-white/10 rounded-full px-4 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-base text-white placeholder:text-[11px] sm:placeholder:text-sm placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-cheerful-green"
-          />
-          <button onClick={() => navigate('/community-guidelines')} className="px-5 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-base bg-white/10 text-white font-semibold rounded-full hover:bg-white/20 transition-all whitespace-nowrap">
-            Read Community Guidelines
-          </button>
+      <header className="bg-white/5 border border-white/10 rounded-2xl sm:rounded-3xl px-4 py-3.5 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold text-white leading-tight">
+            Welcome to the Parent Circle
+          </h1>
+          <p className="text-xs sm:text-sm lg:text-base text-white/70 leading-snug">
+            A safe space to ask questions, share wins, and learn from other parents.
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/community-guidelines')}
+          className="self-end sm:self-center shrink-0 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-100 font-bold rounded-full transition-all whitespace-nowrap cursor-pointer shadow-sm"
+        >
+          Read Community Guidelines
+        </button>
       </header>
 
       {/* Top Row: Topics and AI Auto-Tagging */}
@@ -1187,11 +1190,33 @@ export const CommunityBoard: React.FC = () => {
       {/* Main Content Area - Full width Ask for Advice text box and Conversations below */}
       <div className="w-full space-y-6">
         {/* Full Page Ask for Advice Box */}
-        <div className="glass-card p-6 overflow-visible w-full">
-          <form onSubmit={handlePostSubmit} className="space-y-4">
-            <div className="relative">
+        <div className="w-full">
+          <form onSubmit={handlePostSubmit} className="space-y-3">
+            {!user && (
+              <div className="text-amber-400 text-xs font-bold p-3 bg-amber-500/10 rounded-xl border border-amber-500/20">
+                Please create an account to post or reply to parents.
+              </div>
+            )}
+            {moderationWarning && (
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <span className="font-black text-rose-300 block">AI Community Safety Moderation Alert</span>
+                  <span>{moderationWarning}</span>
+                </div>
+              </div>
+            )}
+            {moderationSuccessMsg && (
+              <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-semibold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{moderationSuccessMsg}</span>
+              </div>
+            )}
+
+            <div className="rounded-2xl sm:rounded-3xl bg-[#0b1224]/95 border border-indigo-500/30 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-500/20 transition-all p-4 sm:p-5 shadow-2xl">
               <textarea
                 ref={textareaRef}
+                rows={4}
                 value={newPost}
                 onChange={(e) => setNewPost(e.target.value)}
                 onKeyDown={(e) => {
@@ -1200,43 +1225,40 @@ export const CommunityBoard: React.FC = () => {
                     e.stopPropagation();
                   }
                 }}
-                placeholder="Ask for advice or share a win... (AI will auto-tag your post! Press Enter for line break)"
-                className="w-full bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-white placeholder:text-white/20 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500/40 transition-all min-h-[120px] resize-y leading-relaxed"
+                placeholder="Ask for advice or share a parenting win... (AI auto-tags your post)"
+                className="w-full bg-transparent border-none p-1 text-[15px] sm:text-base text-white placeholder:text-slate-400 focus:outline-none min-h-[140px] sm:min-h-[155px] resize-y leading-relaxed"
               />
-              
-              {/* Formatting Toolbar + Live Speech-to-Text */}
-              {!user && (
-                <div className="text-amber-400 text-xs font-bold p-2 bg-amber-500/10 rounded-xl border border-amber-500/20 mb-2">
-                  Please create an account to post or reply to parents.
-                </div>
-              )}
-              {moderationWarning && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-start gap-2.5 my-2">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <span className="font-black text-rose-300 block">AI Community Safety Moderation Alert</span>
-                    <span>{moderationWarning}</span>
-                  </div>
-                </div>
-              )}
-              {moderationSuccessMsg && (
-                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-semibold flex items-center gap-2 my-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{moderationSuccessMsg}</span>
-                </div>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2 mt-2 px-2 pb-2">
-                <div className="flex items-center gap-1">
-                  <button type="button" onClick={() => insertFormat('bold')} className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-white" title="Bold">
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 mt-2 border-t border-white/10">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('bold')}
+                    className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white transition-colors cursor-pointer"
+                    title="Bold"
+                  >
                     <Bold className="w-4 h-4" />
                   </button>
-                  <button type="button" onClick={() => insertFormat('italic')} className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-white" title="Italic">
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('italic')}
+                    className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white transition-colors cursor-pointer"
+                    title="Italic"
+                  >
                     <Italic className="w-4 h-4" />
                   </button>
-                  <button type="button" onClick={() => insertFormat('bullet')} className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-white" title="Bullet List">
+                  <button
+                    type="button"
+                    onClick={() => insertFormat('bullet')}
+                    className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white transition-colors cursor-pointer"
+                    title="Bullet List"
+                  >
                     <List className="w-4 h-4" />
                   </button>
-                  <label className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-white cursor-pointer" title="Upload Image/File">
+                  <label
+                    className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white/70 hover:text-white transition-colors cursor-pointer"
+                    title="Upload Image/File"
+                  >
                     <Paperclip className="w-4 h-4" />
                     <input type="file" className="hidden" accept="image/*" onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
@@ -1244,32 +1266,30 @@ export const CommunityBoard: React.FC = () => {
                       }
                     }} />
                   </label>
+                  <span className="hidden lg:inline-flex items-center gap-1.5 ml-2 text-[11px] text-emerald-300/80 font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    Protected by AI Safety Moderation
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-[1fr_auto] sm:flex items-center gap-2 w-full sm:w-auto">
                   <VoiceDictationButton
                     onTranscript={(txt) => setNewPost((prev) => (prev ? `${prev} ${txt}` : txt))}
                     label="Speak Post"
-                    className="ml-1"
+                    mobileLabel="Voice"
+                    className="w-full sm:w-auto min-h-[42px] py-2.5 sm:py-2 whitespace-nowrap"
                   />
+                  <button
+                    type="button"
+                    onClick={handlePostSubmit}
+                    disabled={loading || !newPost.trim()}
+                    className="min-h-[42px] bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl px-5 sm:px-6 py-2.5 sm:py-2 font-bold text-sm transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    <span>Post</span>
+                  </button>
                 </div>
-                <span className="text-[10px] text-emerald-300/80 flex items-center gap-1 font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  Protected by AI Content &amp; PII Moderation
-                </span>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-white/40 font-medium">
-                Press <strong>Enter</strong> for line break • Click <strong>Post</strong> to submit
-              </span>
-              <button
-                type="button"
-                onClick={handlePostSubmit}
-                disabled={loading || !newPost.trim()}
-                className="bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl px-6 py-2 font-semibold transition-all shadow-lg shadow-indigo-500/20 flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Post
-              </button>
             </div>
           </form>
         </div>
@@ -1373,38 +1393,44 @@ export const CommunityBoard: React.FC = () => {
                           </div>
 
                           {/* Reply Form */}
-                          <div className="pt-4 flex flex-wrap items-end gap-2">
-                            <textarea
-                              rows={1}
-                              value={replyText[post.id] || ''}
-                              onChange={(e) => setReplyText({ ...replyText, [post.id]: e.target.value })}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  // Enter / Shift+Enter for line break, never submit or select button
-                                  e.stopPropagation();
-                                }
-                              }}
-                              placeholder="Type a helpful reply... (Enter for line break)"
-                              className="flex-1 bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-white/20 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all resize-y min-h-[42px] leading-relaxed"
-                            />
-                            <VoiceDictationButton
-                              compact
-                              onTranscript={(txt) =>
-                                setReplyText((prev) => ({
-                                  ...prev,
-                                  [post.id]: prev[post.id] ? `${prev[post.id]} ${txt}` : txt
-                                }))
-                              }
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleReplySubmit(post.id)}
-                              disabled={!replyText[post.id]?.trim() || moderatingReplyId === post.id}
-                              className="px-4 py-2.5 bg-indigo-500 rounded-xl text-white text-sm font-semibold hover:bg-indigo-600 disabled:opacity-50 transition-all active:scale-95 shadow-lg shadow-indigo-500/20 shrink-0 cursor-pointer flex items-center gap-1.5"
-                            >
-                              {moderatingReplyId === post.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                              Reply
-                            </button>
+                          <div className="pt-3">
+                            <div className="rounded-2xl bg-[#0b1224]/95 border border-white/15 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/20 p-3 sm:p-3.5 transition-all">
+                              <textarea
+                                rows={2}
+                                value={replyText[post.id] || ''}
+                                onChange={(e) => setReplyText({ ...replyText, [post.id]: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    // Enter / Shift+Enter for line break, never submit or select button
+                                    e.stopPropagation();
+                                  }
+                                }}
+                                placeholder="Write a helpful reply..."
+                                className="w-full bg-transparent border-none p-1 text-sm sm:text-[15px] text-white placeholder:text-slate-400 focus:outline-none resize-y min-h-[76px] leading-relaxed"
+                              />
+                              <div className="flex items-center justify-between gap-2 pt-2.5 mt-2 border-t border-white/10">
+                                <VoiceDictationButton
+                                  label="Voice Reply"
+                                  mobileLabel="Voice"
+                                  className="min-h-[38px]"
+                                  onTranscript={(txt) =>
+                                    setReplyText((prev) => ({
+                                      ...prev,
+                                      [post.id]: prev[post.id] ? `${prev[post.id]} ${txt}` : txt
+                                    }))
+                                  }
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleReplySubmit(post.id)}
+                                  disabled={!replyText[post.id]?.trim() || moderatingReplyId === post.id}
+                                  className="min-h-[38px] px-4 py-2 bg-indigo-500 rounded-xl text-white text-xs sm:text-sm font-bold hover:bg-indigo-600 disabled:opacity-50 transition-all active:scale-95 shadow-lg shadow-indigo-500/20 shrink-0 cursor-pointer flex items-center gap-1.5"
+                                >
+                                  {moderatingReplyId === post.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                                  <span>Reply</span>
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </motion.div>

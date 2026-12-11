@@ -1495,21 +1495,17 @@ export const VaccineTracker: React.FC = () => {
       {/* =========================================================
           MODAL: ADD CUSTOM VACCINE
       ========================================================== */}
-      <AnimatePresence>
-        {showAddModal && (
+      {showAddModal && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+        >
           <div
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowAddModal(false);
-            }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl bg-[#0d1627] border border-white/20 p-6 sm:p-8 space-y-5 text-left shadow-2xl"
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl bg-[#0d1627] border border-white/20 p-6 sm:p-8 space-y-5 text-left shadow-2xl"
-            >
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2.5 text-cyan-400">
                   <Syringe className="w-5 h-5" />
@@ -1617,7 +1613,7 @@ export const VaccineTracker: React.FC = () => {
                   </button>
                 </div>
               </form>
-            </motion.div>
+            </div>
           </div>
         )}
 
@@ -1629,12 +1625,9 @@ export const VaccineTracker: React.FC = () => {
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowPrintModal(false);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md overflow-y-auto"
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
+            <div
               onClick={(e) => e.stopPropagation()}
               className="bg-[#0b1322] border border-white/20 rounded-3xl p-4 sm:p-8 max-w-4xl w-full shadow-2xl space-y-6 my-auto max-h-[92dvh] flex flex-col text-left"
             >
@@ -1796,10 +1789,9 @@ export const VaccineTracker: React.FC = () => {
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
         )}
-      </AnimatePresence>
 
       {/* =========================================================
           PRINT STYLES FOR VACCINE CARD

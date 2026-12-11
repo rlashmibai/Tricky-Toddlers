@@ -13,7 +13,6 @@ import {
 import { playSound } from '../lib/sounds';
 import { speakIndianEnglish } from '../lib/indianSpeech';
 import { useAuth } from '../lib/AuthContext';
-import { ChildProfileSelector } from './ChildProfileSelector';
 
 export interface HabitTimerActivity {
   id: 'potty' | 'brushing' | 'handwash' | 'bath' | 'food' | 'playtime' | 'reading';
@@ -183,15 +182,9 @@ const formatTimeDisplay = (totalSeconds: number): string => {
 };
 
 export const ToddlerHabitTimerSection: React.FC = () => {
-  const { user, isAccountUser, activeChildIndex } = useAuth();
-  const [pageChildId, setPageChildId] = useState<1 | 2>(() => (activeChildIndex === 2 ? 2 : 1));
-  useEffect(() => {
-    if (activeChildIndex === 1 || activeChildIndex === 2) {
-      setPageChildId(activeChildIndex);
-    }
-  }, [activeChildIndex]);
+  const { user, isAccountUser } = useAuth();
   const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
-  const timerStorageKey = `toddler_habit_timer_counts_${scopeKey}_child_${pageChildId}`;
+  const timerStorageKey = `toddler_habit_timer_counts_${scopeKey}`;
 
   const [selectedId, setSelectedId] = useState<HabitTimerActivity['id']>('potty');
   const activeActivity =
@@ -204,7 +197,7 @@ export const ToddlerHabitTimerSection: React.FC = () => {
     try {
       const saved =
         localStorage.getItem(timerStorageKey) ||
-        (!isAccountUser && pageChildId === 1 ? localStorage.getItem('toddler_habit_timer_counts') : null);
+        (!isAccountUser ? localStorage.getItem('toddler_habit_timer_counts') : null);
       return saved ? JSON.parse(saved) : {};
     } catch {
       return {};
@@ -215,12 +208,12 @@ export const ToddlerHabitTimerSection: React.FC = () => {
     try {
       const saved =
         localStorage.getItem(timerStorageKey) ||
-        (!isAccountUser && pageChildId === 1 ? localStorage.getItem('toddler_habit_timer_counts') : null);
+        (!isAccountUser ? localStorage.getItem('toddler_habit_timer_counts') : null);
       setCompletedHistory(saved ? JSON.parse(saved) : {});
     } catch {
       setCompletedHistory({});
     }
-  }, [timerStorageKey, isAccountUser, pageChildId]);
+  }, [timerStorageKey, isAccountUser]);
 
   const intervalRef = useRef<number | null>(null);
 
@@ -353,14 +346,6 @@ export const ToddlerHabitTimerSection: React.FC = () => {
           Select an activity below and tap Start. The timer counts down automatically and stops with a cheerful voice alert when time is up!
         </p>
       </header>
-
-      <div className="flex justify-center max-w-2xl mx-auto">
-        <ChildProfileSelector
-          selectedChildId={pageChildId}
-          onSelectChild={(id) => setPageChildId(id)}
-          sectionContextName="Habit Timers"
-        />
-      </div>
 
       {/* Main Responsive Grid: Activity Selector Cards (Left) + Big Stopwatch Panel (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">

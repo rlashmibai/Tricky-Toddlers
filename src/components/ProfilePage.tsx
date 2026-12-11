@@ -1991,22 +1991,15 @@ export const ProfilePage: React.FC = () => {
       </div>
 
       {/* Delete Child Data Confirmation Modal */}
-      <AnimatePresence>
-        {showDeleteDataModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
-            onClick={() => setShowDeleteDataModal(false)}
+      {showDeleteDataModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          onClick={() => setShowDeleteDataModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full p-6 sm:p-7 rounded-3xl bg-[#0e1626] border-2 border-rose-500/50 shadow-2xl text-left space-y-4"
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-md w-full p-6 sm:p-7 rounded-3xl bg-[#0e1626] border-2 border-rose-500/50 shadow-2xl text-left space-y-4"
-            >
               <div className="flex items-center gap-3 text-rose-400">
                 <AlertTriangle className="w-6 h-6 shrink-0" />
                 <h3 className="text-lg font-black text-white">Permanently Delete Child Data?</h3>
@@ -2030,28 +2023,20 @@ export const ProfilePage: React.FC = () => {
                   Yes, Delete Child Data
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
 
       {/* Account Deletion Confirmation Modal */}
-      <AnimatePresence>
-        {showDeleteAccountModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
-            onClick={() => setShowDeleteAccountModal(false)}
+      {showDeleteAccountModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          onClick={() => setShowDeleteAccountModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full p-6 sm:p-7 rounded-3xl bg-[#0b0f1a] border-2 border-rose-600 shadow-2xl text-left space-y-4"
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-md w-full p-6 sm:p-7 rounded-3xl bg-[#0b0f1a] border-2 border-rose-600 shadow-2xl text-left space-y-4"
-            >
               <div className="flex items-center gap-3 text-rose-400">
                 <Trash2 className="w-6 h-6 shrink-0" />
                 <h3 className="text-lg font-black text-white">Delete Entire Account?</h3>
@@ -2088,10 +2073,9 @@ export const ProfilePage: React.FC = () => {
                   Permanently Delete Account
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
 
       {/* Floating Notifications */}
       <AnimatePresence>

@@ -4634,27 +4634,20 @@ export const ExpertPediatricianSection: React.FC = () => {
       </AnimatePresence>
 
       {/* Growth PDF Report Dashboard modal */}
-      <AnimatePresence>
-        {showReportModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setShowReportModal(false);
-                playSound('click');
-              }
-            }}
-            className="fixed inset-0 bg-neutral-950/90 backdrop-blur-lg z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
+      {showReportModal && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowReportModal(false);
+              playSound('click');
+            }
+          }}
+          className="fixed inset-0 bg-neutral-950/90 backdrop-blur-lg z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-3xl w-full bg-neutral-900 border border-white/10 rounded-[2.5rem] overflow-hidden shadow-2xl relative"
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 30 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 30 }}
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-3xl w-full bg-neutral-900 border border-white/10 rounded-[2.5rem] overflow-hidden shadow-2xl relative"
-            >
               <button
                 type="button"
                 aria-label="Close modal"
@@ -4765,33 +4758,25 @@ export const ExpertPediatricianSection: React.FC = () => {
                   Dismiss Report
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
 
       {/* Past Consultation Clinical Summary Slip Modal */}
-      <AnimatePresence>
-        {selectedPastBookingModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setSelectedPastBookingModal(null);
-                playSound('click');
-              }
-            }}
-            className="fixed inset-0 bg-neutral-950/90 backdrop-blur-md z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
+      {selectedPastBookingModal && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedPastBookingModal(null);
+              playSound('click');
+            }
+          }}
+          className="fixed inset-0 bg-neutral-950/90 backdrop-blur-md z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-2xl w-full bg-neutral-900 border border-white/15 rounded-3xl overflow-hidden shadow-2xl relative text-left"
           >
-            <motion.div
-              initial={{ scale: 0.94, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.94, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-2xl w-full bg-neutral-900 border border-white/15 rounded-3xl overflow-hidden shadow-2xl relative text-left"
-            >
               <button
                 type="button"
                 aria-label="Close modal"
@@ -4904,34 +4889,25 @@ export const ExpertPediatricianSection: React.FC = () => {
                   Close
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
 
       {/* Live Session Reminder Registration Modal */}
-      <AnimatePresence>
-        {registeringSession && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                playSound('pop');
-                setRegisteringSession(null);
-              }
-            }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto"
+      {registeringSession && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              playSound('pop');
+              setRegisteringSession(null);
+            }
+          }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-slate-900 border border-white/15 shadow-2xl text-left relative m-auto"
           >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 15 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 15 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-slate-900 border border-white/15 shadow-2xl text-left relative m-auto"
-            >
               {/* Close (X) button at top right */}
               <button
                 type="button"
@@ -5032,10 +5008,9 @@ export const ExpertPediatricianSection: React.FC = () => {
                   <span>Register</span>
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 };

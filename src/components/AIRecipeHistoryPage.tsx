@@ -364,24 +364,17 @@ export const AIRecipeHistoryPage: React.FC = () => {
         </div>
 
         {/* Clear All Confirmation Modal */}
-        <AnimatePresence>
-          {showClearConfirm && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setShowClearConfirm(false);
-              }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        {showClearConfirm && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowClearConfirm(false);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-md w-full p-6 rounded-3xl bg-slate-900 border border-white/15 shadow-2xl text-left"
             >
-              <motion.div
-                initial={{ scale: 0.95, y: 10 }}
-                animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.95, y: 10 }}
-                onClick={(e) => e.stopPropagation()}
-                className="max-w-md w-full p-6 rounded-3xl bg-slate-900 border border-white/15 shadow-2xl text-left"
-              >
                 <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-4">
                   <Trash2 className="w-6 h-6" />
                 </div>
@@ -405,10 +398,9 @@ export const AIRecipeHistoryPage: React.FC = () => {
                     Yes, Delete Everything
                   </button>
                 </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </div>
+        )}
 
         {/* Hero Header Banner */}
         <div className="relative overflow-hidden rounded-3xl border border-emerald-500/25 p-6 sm:p-8 mb-8 bg-gradient-to-br from-[#0b1827] via-[#0d2238] to-[#081321] shadow-2xl">

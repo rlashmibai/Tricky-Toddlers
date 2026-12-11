@@ -769,22 +769,15 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
         )}
 
         {/* Checkout Modal */}
-        <AnimatePresence>
-          {isCheckoutModalOpen && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-              onClick={() => setIsCheckoutModalOpen(false)}
+        {isCheckoutModalOpen && (
+          <div
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setIsCheckoutModalOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg bg-slate-900 border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl text-left space-y-5 relative max-h-[90vh] overflow-y-auto"
             >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-lg bg-slate-900 border border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl text-left space-y-5 relative max-h-[90vh] overflow-y-auto"
-              >
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">
                   <div className="flex items-center gap-2.5">
                     <div className="p-2 rounded-xl bg-emerald-400 text-black">
@@ -940,10 +933,9 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
                 >
                   Confirm & Place Order (₹{grandTotal.toLocaleString('en-IN')})
                 </button>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -958,7 +950,7 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
         <div className="absolute top-0 right-0 -translate-y-12 translate-x-12 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="max-w-2xl text-left">
+          <div className="min-w-0 flex-1 text-left">
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[11px] font-black tracking-wider uppercase">
                 <Gift className="w-3.5 h-3.5 text-cheerful-yellow" />
@@ -971,7 +963,7 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
             <h1 className="text-lg sm:text-3xl lg:text-4xl font-black text-white tracking-tight mb-1.5">
               Curated Essentials <span className="bg-gradient-to-r from-cheerful-yellow via-amber-300 to-emerald-300 bg-clip-text text-transparent">For Every Stage</span>
             </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/90 font-medium leading-relaxed">
+            <p className="text-[11px] sm:text-xs lg:text-[13px] xl:text-sm text-emerald-100/90 font-medium leading-relaxed whitespace-nowrap truncate md:overflow-visible">
               Pocket-friendly organic clothing, diapering, grooming, feeding gear, and development toys starting at just ₹79.
             </p>
           </div>
@@ -1310,22 +1302,15 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
       )}
 
       {/* Quick View Modal */}
-      <AnimatePresence>
-        {quickViewProduct && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-            onClick={() => setQuickViewProduct(null)}
+      {quickViewProduct && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setQuickViewProduct(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl bg-slate-900 border border-white/20 rounded-3xl overflow-hidden shadow-2xl relative grid grid-cols-1 md:grid-cols-2 text-left"
           >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl bg-slate-900 border border-white/20 rounded-3xl overflow-hidden shadow-2xl relative grid grid-cols-1 md:grid-cols-2 text-left"
-            >
               {/* Product Image */}
               <div className="relative aspect-square md:aspect-auto bg-black/40">
                 <img
@@ -1412,10 +1397,9 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
                   </button>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
-    </div>
-  );
-};
+      </div>
+    );
+  };

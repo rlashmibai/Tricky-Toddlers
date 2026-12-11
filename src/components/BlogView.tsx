@@ -116,12 +116,15 @@ export const BlogView: React.FC<BlogViewProps> = ({ onBack, initialCategory = 'A
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-4">
-          <button
-            onClick={handleBack}
-            className="p-3 rounded-2xl bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-90"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
+          {selectedArticle && (
+            <button
+              onClick={handleBack}
+              aria-label="Back to Toddler Tales"
+              className="p-3 rounded-2xl bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-90 cursor-pointer"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
           <div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               {selectedArticle ? t('article') : t('toddlerTales')}
@@ -183,7 +186,7 @@ export const BlogView: React.FC<BlogViewProps> = ({ onBack, initialCategory = 'A
         </div>
       )}
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence>
         {selectedArticle ? (
           <motion.article
             key="article-detail"

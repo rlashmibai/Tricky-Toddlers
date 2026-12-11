@@ -23,14 +23,19 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
   if (!isOpen) return null;
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/80 backdrop-blur-md">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative w-full max-w-4xl bg-gradient-to-b from-[#0e1626] to-[#080d18] border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-        >
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          playSound('pop');
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-4xl bg-gradient-to-b from-[#0e1626] to-[#080d18] border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
           {/* Header */}
           <div className="p-6 sm:p-7 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
             <div className="flex items-center gap-3">
@@ -242,9 +247,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
               Understood
             </button>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </AnimatePresence>
   );
 };
 

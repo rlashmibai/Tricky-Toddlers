@@ -771,7 +771,9 @@ export const LearningCenter: React.FC = () => {
     setCountedIndices([]);
   }, [calcDisplay, selectedObject]);
 
-  const handleModeChange = (mode: typeof activeMode) => {
+  const activeModuleRef = React.useRef<HTMLDivElement>(null);
+
+  const handleModeChange = (mode: typeof activeMode, scrollToContentMobile = false) => {
     setActiveMode(mode);
     playSound('glass');
     const modeLabels: Record<string, string> = {
@@ -789,6 +791,11 @@ export const LearningCenter: React.FC = () => {
     if (modeLabels[mode]) {
       speakIndianEnglish(modeLabels[mode]);
       void trackFeatureAction('Toddler Academy', `Module Opened: ${modeLabels[mode]}`, 'learning');
+    }
+    if (scrollToContentMobile && typeof window !== 'undefined' && window.innerWidth < 768) {
+      requestAnimationFrame(() => {
+        activeModuleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     }
   };
 
@@ -1126,8 +1133,52 @@ export const LearningCenter: React.FC = () => {
           </button>
         </div>
 
-        {/* Mobile & Tablet (< lg): Compact Learning Module Dropdown */}
-        <div className="lg:hidden">
+        {/* Mobile Only (< md): Compact Individual Small Button Matrix so all options are visible */}
+        <div className="md:hidden space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-300">
+              Tap Any Learning Module ({academyModules.length})
+            </span>
+            <span className="text-[10px] font-semibold text-slate-400">
+              Displays below
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            {academyModules.map((mod) => {
+              const Icon = mod.icon;
+              const isActive = activeMode === mod.id;
+              return (
+                <button
+                  key={`mobile-matrix-${mod.id}`}
+                  id={`btn-mobile-mode-${mod.id}`}
+                  type="button"
+                  onClick={() => handleModeChange(mod.id, true)}
+                  className={`w-full min-h-[38px] px-2 py-1.5 rounded-xl border text-left transition-all cursor-pointer select-none flex items-center gap-1.5 active:scale-[0.98] ${
+                    isActive
+                      ? mod.activeBg
+                      : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-white'
+                  }`}
+                >
+                  <span
+                    className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border ${
+                      isActive
+                        ? 'bg-black/20 border-black/20 text-current'
+                        : `${mod.iconBg} ${mod.iconColor}`
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                  </span>
+                  <span className={`text-[11px] font-black leading-tight truncate ${isActive ? 'text-current' : 'text-white'}`}>
+                    {mod.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tablet Only (md .. < lg): Compact Learning Module Dropdown */}
+        <div className="hidden md:block lg:hidden">
           <label className="block text-[11px] font-black uppercase tracking-wider text-indigo-300 mb-1.5">
             Select Learning Module ({academyModules.length} Options)
           </label>
@@ -1189,8 +1240,8 @@ export const LearningCenter: React.FC = () => {
       </section>
 
       {/* Active Module Content Section - Generous separation below the menu card */}
-      <div className="w-full min-w-0 pt-1">
-      <AnimatePresence mode="wait">
+      <div ref={activeModuleRef} id="toddler-academy-active-module" className="w-full min-w-0 pt-1 scroll-mt-24">
+      <AnimatePresence>
           {activeMode === 'timers' ? (
             <ToddlerHabitTimerSection />
           ) : activeMode === 'numbers' ? (

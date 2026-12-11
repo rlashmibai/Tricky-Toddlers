@@ -205,6 +205,32 @@
   }
 }
 
+/* Mobile & touch GPU performance: prevent multi-second blurred screen compositor stalls when closing modals or returning to the landing page */
+@media (max-width: 960px), (hover: none) and (pointer: coarse) {
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .backdrop-blur-3xl,
+  .glass-card,
+  .glass-nav {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .glass-card {
+    background-color: rgba(13, 20, 38, 0.86);
+    transition-duration: 150ms !important;
+  }
+
+  .glass-blob {
+    animation: none !important;
+    filter: blur(48px) !important;
+    opacity: 0.12 !important;
+  }
+}
+
 @keyframes tt-marquee-ltr {
   0% {
     transform: translate3d(-100%, 0, 0);
