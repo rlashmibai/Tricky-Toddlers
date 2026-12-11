@@ -1,7 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 3. Path Variable Hardening helper
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Path Variable Hardening helper
     function isValidId(id) {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -16,30 +29,38 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
-        request.auth.token.email == 'rlashmi086@gmail.com' ||
+        (request.auth.token.email == 'rlashmi086@gmail.com' && request.auth.token.email_verified == true) ||
         request.auth.token.email == 'admin@securepass.internal'
       );
     }
 
-    // 2. Validation Blueprint (The "Anti-Update-Gap")
+    // Validation Blueprints
     function isValidUser(data) {
-      return data.username is string && data.username.size() >= 3 && data.username.size() <= 32
+      return !('role' in data)
+          && !('isAdmin' in data)
+          && (!('username' in data) || (data.username is string && data.username.size() >= 2 && data.username.size() <= 40))
           && (!('firstName' in data) || (data.firstName is string && data.firstName.size() <= 100))
-          && (!('lastName' in data) || (data.lastName is string && data.lastName.size() <= 100));
+          && (!('lastName' in data) || (data.lastName is string && data.lastName.size() <= 100))
+          && (!('activeChildIndex' in data) || (data.activeChildIndex is number && (data.activeChildIndex == 1 || data.activeChildIndex == 2)))
+          && (!('child1' in data) || data.child1 is map)
+          && (!('child2' in data) || data.child2 is map)
+          && (!('vaccinations' in data) || (data.vaccinations is list && data.vaccinations.size() <= 200))
+          && (!('vaccinationsByChild' in data) || data.vaccinationsByChild is map)
+          && (!('vaccinationsVersion' in data) || (data.vaccinationsVersion is string && data.vaccinationsVersion.size() <= 20));
     }
 
     function isValidMessage(data) {
       let isDemo = data.userId is string && (data.userId.matches('^sample_.*') || data.userId.matches('^demo_.*'));
       let isSelf = data.userId is string && data.userId == request.auth.uid;
       return (isSelf || isDemo)
-          && data.username is string
-          && data.text is string && data.text.size() > 0;
+          && data.username is string && data.username.size() > 0 && data.username.size() <= 100
+          && data.text is string && data.text.size() > 0 && data.text.size() <= 2000;
     }
 
     function isValidPost(data) {
       let isDemo = data.userId is string && (data.userId.matches('^sample_.*') || data.userId.matches('^demo_.*'));
       return data.userId is string && (data.userId == request.auth.uid || isDemo)
-          && data.username is string && data.username.size() > 0
+          && data.username is string && data.username.size() > 0 && data.username.size() <= 100
           && data.content is string && data.content.size() > 0 && data.content.size() <= 5000
           && (isDemo || data.createdAt <= request.time);
     }
@@ -47,21 +68,30 @@ service cloud.firestore {
     function isValidReply(data) {
       let isDemo = data.userId is string && (data.userId.matches('^sample_.*') || data.userId.matches('^demo_.*'));
       return data.userId is string && (data.userId == request.auth.uid || isDemo)
-          && data.username is string && data.username.size() > 0
+          && data.username is string && data.username.size() > 0 && data.username.size() <= 100
           && data.content is string && data.content.size() > 0 && data.content.size() <= 2000
           && (isDemo || data.createdAt <= request.time);
     }
 
     function isValidMilestone(data) {
-      return data.userId is string && data.userId == request.auth.uid
+      return data.keys().hasAll(['userId', 'milestoneId', 'achievedAge', 'achievedDate', 'updatedAt'])
+          && data.keys().hasOnly(['userId', 'childId', 'childName', 'milestoneId', 'achievedAge', 'achievedDate', 'notes', 'updatedAt'])
+          && data.userId is string && data.userId == request.auth.uid
+          && (!('childId' in data) || (data.childId is string && data.childId.size() > 0 && data.childId.size() <= 32))
+          && (!('childName' in data) || (data.childName is string && data.childName.size() <= 100))
           && data.milestoneId is string && data.milestoneId.size() > 0 && data.milestoneId.size() <= 100
           && data.achievedAge is number && data.achievedAge >= 0 && data.achievedAge <= 200
           && data.achievedDate is string && data.achievedDate.size() <= 50
-          && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+          && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+          && data.updatedAt is string && data.updatedAt.size() <= 60;
     }
 
     function isValidConsultation(data) {
-      return data.userId is string && data.userId == request.auth.uid
+      return data.keys().hasAll(['userId', 'doctorName', 'specialty', 'city', 'clinic', 'date', 'time', 'status', 'createdAt'])
+          && data.keys().hasOnly(['userId', 'childId', 'childName', 'doctorName', 'specialty', 'city', 'clinic', 'date', 'time', 'status', 'createdAt'])
+          && data.userId is string && data.userId == request.auth.uid
+          && (!('childId' in data) || (data.childId is string && data.childId.size() > 0 && data.childId.size() <= 32))
+          && (!('childName' in data) || (data.childName is string && data.childName.size() <= 100))
           && data.doctorName is string && data.doctorName.size() > 0 && data.doctorName.size() <= 100
           && data.specialty is string && data.specialty.size() > 0 && data.specialty.size() <= 100
           && data.city is string && data.city.size() > 0 && data.city.size() <= 100
@@ -74,6 +104,7 @@ service cloud.firestore {
 
     function isValidUserRoutine(data) {
       return (!('completedIds' in data) || (data.completedIds is list && data.completedIds.size() <= 300))
+          && (!('completedIdsByChild' in data) || data.completedIdsByChild is map)
           && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
 
@@ -129,13 +160,11 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Users can only see and manage their own profile document
-      allow get: if isOwner(userId) || isAdmin();
-      
+      allow list: if false;
+      allow get: if (isOwner(userId) && isValidId(userId)) || isAdmin();
       allow create: if isOwner(userId)
                     && isValidId(userId)
                     && isValidUser(incoming());
-
       allow update: if isOwner(userId)
                     && isValidId(userId)
                     && isValidUser(incoming());
@@ -154,72 +183,63 @@ service cloud.firestore {
                     && isValidUsernameRecord(incoming())
                     && incoming().userId == existing().userId;
       allow delete: if isSignedIn()
+                    && isValidUsernameId(username)
                     && existing().userId == request.auth.uid;
     }
 
     match /user_routines/{userId} {
-      // Users can only access and update their own routine progress
-      allow get: if isOwner(userId);
+      allow list: if false;
+      allow get: if isOwner(userId) && isValidId(userId);
       allow create, update: if isOwner(userId) && isValidId(userId) && isValidUserRoutine(incoming());
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) && isValidId(userId);
     }
 
     match /messages/{messageId} {
       allow list: if isSignedIn();
-      allow create: if isSignedIn() && isValidMessage(incoming());
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow create: if isSignedIn() && isValidId(messageId) && isValidMessage(incoming());
     }
 
     match /posts/{postId} {
       allow list: if isSignedIn();
-      allow get: if isSignedIn();
-      allow create: if isSignedIn() && isValidPost(incoming());
-      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(postId);
+      allow create: if isSignedIn() && isValidId(postId) && isValidPost(incoming());
+      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
 
       match /replies/{replyId} {
         allow list: if isSignedIn();
-        allow create: if isSignedIn() && isValidReply(incoming());
-        allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(replyId);
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(replyId) && isValidReply(incoming());
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(replyId) && existing().userId == request.auth.uid;
       }
     }
 
     match /milestones/{milestoneId} {
       allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create, update: if isSignedIn() && isValidMilestone(incoming());
-      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(milestoneId) && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(milestoneId) && isValidMilestone(incoming());
+      allow update: if isSignedIn() && isValidId(milestoneId) && isValidMilestone(incoming()) && existing().userId == request.auth.uid && incoming().userId == existing().userId;
+      allow delete: if isSignedIn() && isValidId(milestoneId) && existing().userId == request.auth.uid;
     }
 
     match /consultations/{consultationId} {
       allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn() && isValidConsultation(incoming());
-      allow update: if isSignedIn() && isValidConsultation(incoming()) && existing().userId == request.auth.uid && incoming().userId == existing().userId;
-      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(consultationId) && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(consultationId) && isValidConsultation(incoming());
+      allow update: if isSignedIn() && isValidId(consultationId) && isValidConsultation(incoming()) && existing().userId == request.auth.uid && incoming().userId == existing().userId;
+      allow delete: if isSignedIn() && isValidId(consultationId) && existing().userId == request.auth.uid;
     }
 
     match /site_analytics/{eventId} {
-      // Only the authenticated admin can view or delete site analytics
       allow get, list, delete: if isAdmin();
-      // Any authenticated session (including Guest Demo session and signed-in accounts) can log a validated visit event
       allow create: if isSignedIn() && isValidId(eventId) && isValidAnalyticsEvent(incoming());
       allow update: if isAdmin() && isValidId(eventId) && isValidAnalyticsEvent(incoming());
     }
 
-    function incoming() {
-      return request.resource.data;
-    }
-    function existing() {
-      return resource.data;
-    }
-
     // Test connection health check
     match /test/{docId} {
-      allow read: if true;
-    }
-
-    // 0. Global Safety Net
-    match /{document=**} {
-      allow read, write: if false;
+      allow list: if false;
+      allow get: if isSignedIn() && docId == 'connection';
     }
   }
 }

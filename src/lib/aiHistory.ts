@@ -7,9 +7,24 @@ export interface AISearchRecord {
   month: string; // e.g. "September 2026", "August 2026"
   category: 'Bedtime & Sleep' | 'Nutrition & Feeding' | 'Tantrums & Behavior' | 'Potty Training' | 'Growth & Milestones' | 'General Pediatric';
   tags: string[];
+  childId?: string;
+  childName?: string;
 }
 
 export const AI_HISTORY_STORAGE_KEY = 'tt_ai_search_history';
+
+export function getAIHistoryScopeKey(explicitScope?: string): string {
+  if (explicitScope) return explicitScope;
+  if (typeof window === 'undefined') return 'guest';
+  const mode = localStorage.getItem('tt_auth_mode');
+  const uid = localStorage.getItem('cached_user_uid');
+  return mode === 'account' && uid ? uid : 'guest';
+}
+
+export function getScopedAIHistoryKey(explicitScope?: string): string {
+  const scope = getAIHistoryScopeKey(explicitScope);
+  return scope === 'guest' ? AI_HISTORY_STORAGE_KEY : `${AI_HISTORY_STORAGE_KEY}_${scope}`;
+}
 
 export const CATEGORY_COLORS: Record<AISearchRecord['category'], { bg: string; text: string; border: string }> = {
   'Bedtime & Sleep': {
@@ -266,10 +281,12 @@ export function detectCategory(question: string): AISearchRecord['category'] {
   return 'General Pediatric';
 }
 
-export function getAISearchRecords(): AISearchRecord[] {
+export function getAISearchRecords(explicitScope?: string): AISearchRecord[] {
   try {
     ensureFreshAIHistory();
-    const isGuest = typeof window !== 'undefined' && localStorage.getItem('tt_auth_mode') !== 'account';
+    const scope = getAIHistoryScopeKey(explicitScope);
+    const storageKey = getScopedAIHistoryKey(explicitScope);
+    const isGuest = scope === 'guest';
     const normalizeRecord = (r: AISearchRecord): AISearchRecord => {
       if (!isGuest || !r?.answer) return r;
       return {
@@ -282,9 +299,9 @@ export function getAISearchRecords(): AISearchRecord[] {
           .replace(/\bChild 2\b/g, 'Ananya')
       };
     };
-    const raw = localStorage.getItem(AI_HISTORY_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) {
-      localStorage.setItem(AI_HISTORY_STORAGE_KEY, JSON.stringify([]));
+      localStorage.setItem(storageKey, JSON.stringify([]));
       return [];
     }
     const parsed = JSON.parse(raw);
@@ -297,7 +314,12 @@ export function getAISearchRecords(): AISearchRecord[] {
   }
 }
 
-export function saveAISearchRecord(question: string, answer: string): AISearchRecord {
+export function saveAISearchRecord(
+  question: string,
+  answer: string,
+  childMeta?: { childId?: string; childName?: string },
+  explicitScope?: string
+): AISearchRecord {
   const now = new Date();
   const day = String(now.getDate()).padStart(2, '0');
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -322,13 +344,16 @@ export function saveAISearchRecord(question: string, answer: string): AISearchRe
     time: timeStr,
     month: `${fullMonthNames[now.getMonth()]} ${year}`,
     category,
-    tags: [category.split(' ')[0], 'Pediatric Guidance']
+    tags: [category.split(' ')[0], 'Pediatric Guidance'],
+    ...(childMeta?.childId ? { childId: childMeta.childId } : {}),
+    ...(childMeta?.childName ? { childName: childMeta.childName } : {}),
   };
 
   try {
-    const current = getAISearchRecords();
+    const storageKey = getScopedAIHistoryKey(explicitScope);
+    const current = getAISearchRecords(explicitScope);
     const updated = [newRecord, ...current];
-    localStorage.setItem(AI_HISTORY_STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(storageKey, JSON.stringify(updated));
   } catch (err) {
     console.error('Failed to save AI search history:', err);
   }
@@ -336,20 +361,22 @@ export function saveAISearchRecord(question: string, answer: string): AISearchRe
   return newRecord;
 }
 
-export function deleteAISearchRecord(id: string): AISearchRecord[] {
+export function deleteAISearchRecord(id: string, explicitScope?: string): AISearchRecord[] {
   try {
-    const current = getAISearchRecords();
+    const storageKey = getScopedAIHistoryKey(explicitScope);
+    const current = getAISearchRecords(explicitScope);
     const updated = current.filter(item => item.id !== id);
-    localStorage.setItem(AI_HISTORY_STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(storageKey, JSON.stringify(updated));
     return updated;
   } catch {
     return [];
   }
 }
 
-export function clearAllAISearchRecords(): void {
+export function clearAllAISearchRecords(explicitScope?: string): void {
   try {
-    localStorage.setItem(AI_HISTORY_STORAGE_KEY, JSON.stringify([]));
+    const storageKey = getScopedAIHistoryKey(explicitScope);
+    localStorage.setItem(storageKey, JSON.stringify([]));
   } catch (err) {
     console.error('Failed to clear AI search history:', err);
   }

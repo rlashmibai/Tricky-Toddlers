@@ -14,13 +14,16 @@ import {
   Stethoscope, 
   CheckCircle2, 
   ChevronDown,
-  UserCheck
+  UserCheck,
+  Baby
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { useAuth } from '../lib/AuthContext';
 
 interface ChatHistoryRecord {
   id: string;
+  childId?: string;
+  childName?: string;
   doctorName: string;
   degrees: string;
   hospital: string;
@@ -43,6 +46,8 @@ interface ChatHistoryRecord {
 const SAMPLE_CHAT_HISTORY: ChatHistoryRecord[] = [
   {
     id: 'ch-101',
+    childId: 'child_2',
+    childName: 'Ananya',
     doctorName: 'Dr. Anjali Sharma',
     degrees: 'MBBS, MD Pediatrics, DNB, FIAP',
     hospital: 'Cloudnine Pediatrics',
@@ -80,6 +85,8 @@ const SAMPLE_CHAT_HISTORY: ChatHistoryRecord[] = [
   },
   {
     id: 'ch-102',
+    childId: 'child_1',
+    childName: 'Ashwath',
     doctorName: 'Dr. Vikram Rao',
     degrees: 'MBBS, DCH, Fellowship in Neonatology',
     hospital: 'Apollo Cradle & Children\'s Hospital',
@@ -117,6 +124,8 @@ const SAMPLE_CHAT_HISTORY: ChatHistoryRecord[] = [
   },
   {
     id: 'ch-103',
+    childId: 'child_1',
+    childName: 'Ashwath',
     doctorName: 'Dr. Meera Nambiar',
     degrees: 'MBBS, MD Pediatrics, FIAP',
     hospital: 'Rainbow Children\'s Hospital',
@@ -156,34 +165,88 @@ const SAMPLE_CHAT_HISTORY: ChatHistoryRecord[] = [
 
 export const DoctorChatHistoryPage: React.FC = () => {
   const navigate = useNavigate();
-  const { isAccountUser, profile, childProfiles } = useAuth();
+  const { user, isAccountUser, profile, childProfiles } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRecord, setSelectedRecord] = useState<ChatHistoryRecord | null>(SAMPLE_CHAT_HISTORY[0]);
-  const [records, setRecords] = useState<ChatHistoryRecord[]>(SAMPLE_CHAT_HISTORY);
+  const [selectedChildFilter, setSelectedChildFilter] = useState<string>('all');
+  const [records, setRecords] = useState<ChatHistoryRecord[]>(() => (isAccountUser ? [] : SAMPLE_CHAT_HISTORY));
+  const [selectedRecord, setSelectedRecord] = useState<ChatHistoryRecord | null>(() => (isAccountUser ? null : SAMPLE_CHAT_HISTORY[0]));
   const displayUserSender = isAccountUser ? (profile?.parentName || profile?.firstName || profile?.name || 'Parent') : 'Lashmi';
   const guestChild1Name = isAccountUser ? (childProfiles.find((c) => c.id === 1)?.name || profile?.babyName || 'Child 1') : 'Ashwath';
 
   useEffect(() => {
-    // Load any locally saved chats if available
+    // Load any locally saved chats scoped by user/guest
+    const storageKey = scopeKey === 'guest' ? 'doctor_chat_history_archive' : `doctor_chat_history_archive_${scopeKey}`;
+    const baseList = isAccountUser ? [] : SAMPLE_CHAT_HISTORY;
     try {
-      const saved = localStorage.getItem('doctor_chat_history_archive');
+      const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setRecords([...parsed, ...SAMPLE_CHAT_HISTORY]);
+          const combined = [...parsed, ...baseList];
+          setRecords(combined);
+          setSelectedRecord(combined[0] || null);
+          return;
         }
       }
     } catch {
       // ignore
     }
-  }, []);
+    setRecords(baseList);
+    setSelectedRecord(baseList[0] || null);
+  }, [scopeKey, isAccountUser]);
 
-  const filtered = records.filter(r => 
-    r.doctorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.topic.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.hospital.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.city.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const profileFilterOptions = React.useMemo(() => {
+    const opts: Array<{ key: string; label: string; name: string }> = [
+      { key: 'all', label: 'All Profiles', name: 'All Profiles' },
+    ];
+    const seenKeys = new Set<string>(['all']);
+    const seenNames = new Set<string>();
+
+    (childProfiles || []).forEach((cp) => {
+      const k = `child_${cp.id}`;
+      const nm = (cp.name || '').trim();
+      if (!seenKeys.has(k) && nm) {
+        opts.push({ key: k, label: nm, name: nm });
+        seenKeys.add(k);
+        seenNames.add(nm.toLowerCase());
+      }
+    });
+
+    records.forEach((r) => {
+      const nm = (r.childName || '').trim();
+      if (nm && !seenNames.has(nm.toLowerCase())) {
+        const k = r.childId || `name_${nm.toLowerCase()}`;
+        if (!seenKeys.has(k)) {
+          opts.push({ key: k, label: nm, name: nm });
+          seenKeys.add(k);
+          seenNames.add(nm.toLowerCase());
+        }
+      }
+    });
+
+    return opts;
+  }, [childProfiles, records]);
+
+  const filtered = records.filter(r => {
+    const matchesSearch =
+      r.doctorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      r.topic.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      r.hospital.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      r.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (r.childName && r.childName.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    let matchesChild = true;
+    if (selectedChildFilter !== 'all') {
+      const targetOpt = profileFilterOptions.find((o) => o.key === selectedChildFilter);
+      const targetName = targetOpt?.name?.toLowerCase() || '';
+      matchesChild =
+        r.childId === selectedChildFilter ||
+        (!!targetName && (r.childName || '').trim().toLowerCase() === targetName);
+    }
+
+    return matchesSearch && matchesChild;
+  });
 
   const handlePrint = () => {
     playSound('glass');
@@ -251,19 +314,43 @@ export const DoctorChatHistoryPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Sessions List */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="relative">
-              <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-3.5" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by doctor, hospital, symptom, or topic..."
-                className="w-full bg-white/5 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-xs text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-3.5" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search doctor, hospital, child, or topic..."
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-xs text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div className="relative sm:w-40 shrink-0">
+                <Baby className="w-4 h-4 text-cyan-400 absolute left-3 top-3.5 pointer-events-none" />
+                <select
+                  aria-label="Filter doctor chat history by child profile"
+                  value={selectedChildFilter}
+                  onChange={(e) => {
+                    playSound('click');
+                    setSelectedChildFilter(e.target.value);
+                  }}
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl pl-9 pr-3 py-3 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                >
+                  {profileFilterOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key} className="bg-slate-900 text-white">
+                      {opt.key === 'all' ? 'All Profiles' : opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="space-y-3 max-h-[700px] overflow-y-auto pr-1 scrollbar-none">
-              {filtered.map(rec => {
+              {filtered.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-white/[0.02] border border-white/10 text-center text-xs text-white/50">
+                  No doctor chat consultations found for this filter.
+                </div>
+              ) : filtered.map(rec => {
                 const isSelected = selectedRecord?.id === rec.id;
                 return (
                   <div
@@ -284,6 +371,10 @@ export const DoctorChatHistoryPage: React.FC = () => {
                           <span className="text-sm font-black text-white">{rec.doctorName}</span>
                           <span className="text-[9px] font-mono text-amber-300 bg-amber-400/10 border border-amber-400/20 px-1 py-0.5 rounded font-bold">
                             {rec.degrees}
+                          </span>
+                          <span className="text-[10px] font-black text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <Baby className="w-3 h-3" />
+                            <span>{rec.childName || guestChild1Name}</span>
                           </span>
                         </div>
                         <div className="text-xs text-indigo-300 font-semibold flex items-center gap-1 mt-0.5">
@@ -331,6 +422,10 @@ export const DoctorChatHistoryPage: React.FC = () => {
                       </h2>
                       <span className="text-xs font-mono text-amber-300 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-md font-bold">
                         {selectedRecord.degrees}
+                      </span>
+                      <span className="text-xs font-black text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <Baby className="w-3.5 h-3.5" />
+                        <span>{selectedRecord.childName || guestChild1Name}</span>
                       </span>
                     </div>
                     <p className="text-xs text-indigo-300 font-semibold flex items-center gap-1.5">

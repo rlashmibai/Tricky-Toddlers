@@ -45,7 +45,8 @@ import { PremiumFeatureLock } from './PremiumFeatureLock';
 export const SampleFoodsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { isPremiumLocked } = useAuth();
+  const { isPremiumLocked, user, activeChild, activeChildIndex, isAccountUser } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
 
   // Filter & Search states
   const [selectedAgeFilter, setSelectedAgeFilter] = useState<string>('all');
@@ -389,16 +390,22 @@ export const SampleFoodsPage: React.FC = () => {
     const name = typeof food === 'string' ? food : food.name;
     const scoreVal = foodObj ? calculateScoreForFood(foodObj) : '9.6 / 10';
     
-    saveLoggedMeal({
-      dishName: name,
-      calories: foodObj?.calories || '145 kcal',
-      protein: foodObj?.protein || '5.0 g',
-      sodium: foodObj?.sodium || '0.03 g',
-      score: scoreVal,
-      mealType: 'Meal'
-    });
+    const targetChildName = activeChild?.name || (isAccountUser ? 'Child 1' : (activeChildIndex === 2 ? 'Ananya' : 'Ashwath'));
+    saveLoggedMeal(
+      {
+        dishName: name,
+        calories: foodObj?.calories || '145 kcal',
+        protein: foodObj?.protein || '5.0 g',
+        sodium: foodObj?.sodium || '0.03 g',
+        score: scoreVal,
+        mealType: 'Meal',
+        childId: `child_${activeChildIndex || 1}`,
+        childName: targetChildName,
+      },
+      scopeKey
+    );
     
-    setLoggedNotification(`Added "${name}" to Daily Dish Log!`);
+    setLoggedNotification(`Added "${name}" to Daily Dish Log (${targetChildName})!`);
     setTimeout(() => setLoggedNotification(null), 4000);
   };
 

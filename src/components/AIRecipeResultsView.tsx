@@ -26,10 +26,12 @@ import {
   ChevronRight,
   Printer,
   Share2,
-  ExternalLink
+  ExternalLink,
+  Baby
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
 import { GeneratedRecipe, AIRecipeBatchRecord, getSavedRecipeHistory, deleteRecipeBatch } from '../lib/aiRecipeHistory';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 
@@ -58,6 +60,8 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
 }) => {
   const navigate = useNavigate();
   const { language } = useLanguage();
+  const { user, isAccountUser, childProfiles } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const [viewTab, setViewTab] = useState<'results' | 'history'>(initialTab);
   const [selectedRecipe, setSelectedRecipe] = useState<GeneratedRecipe | null>(null);
   const [translatedRecipe, setTranslatedRecipe] = useState<Partial<GeneratedRecipe> | null>(null);
@@ -65,11 +69,56 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
   const detailRef = React.useRef<HTMLDivElement>(null);
 
   // History state
-  const [historyList, setHistoryList] = useState<AIRecipeBatchRecord[]>(() => getSavedRecipeHistory());
+  const [historyList, setHistoryList] = useState<AIRecipeBatchRecord[]>(() => getSavedRecipeHistory(scopeKey));
   const [searchFilter, setSearchFilter] = useState('');
+  const [selectedChildFilter, setSelectedChildFilter] = useState<string>('all');
   const [mealTypeFilter, setMealTypeFilter] = useState<'All' | 'Breakfast' | 'Lunch' | 'Snack'>('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    setHistoryList(getSavedRecipeHistory(scopeKey));
+  }, [scopeKey, batch?.id]);
+
+  const profileFilterOptions = useMemo(() => {
+    const opts: Array<{ key: string; label: string; name: string }> = [
+      { key: 'all', label: 'All Profiles', name: 'All Profiles' },
+    ];
+    const seenKeys = new Set<string>(['all']);
+    const seenNames = new Set<string>();
+
+    (childProfiles || []).forEach((cp) => {
+      const k = `child_${cp.id}`;
+      const nm = (cp.name || '').trim();
+      if (!seenKeys.has(k) && nm) {
+        opts.push({ key: k, label: nm, name: nm });
+        seenKeys.add(k);
+        seenNames.add(nm.toLowerCase());
+      }
+    });
+
+    let hasGeneral = false;
+    historyList.forEach((b) => {
+      if (b.childId === 'general' || /general/i.test(b.childName || '')) {
+        hasGeneral = true;
+        return;
+      }
+      const nm = (b.childName || '').trim();
+      if (nm && !seenNames.has(nm.toLowerCase())) {
+        const k = b.childId || `name_${nm.toLowerCase()}`;
+        if (!seenKeys.has(k)) {
+          opts.push({ key: k, label: nm, name: nm });
+          seenKeys.add(k);
+          seenNames.add(nm.toLowerCase());
+        }
+      }
+    });
+
+    if (hasGeneral) {
+      opts.push({ key: 'general', label: 'General (All Ages)', name: 'General (All Ages)' });
+    }
+    return opts;
+  }, [childProfiles, historyList]);
 
   // When a fresh batch ID arrives, reset selection so the user picks from the options cleanly
   React.useEffect(() => {
@@ -180,7 +229,7 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
   const handleDeleteBatch = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     playSound('pop');
-    const updated = deleteRecipeBatch(id);
+    const updated = deleteRecipeBatch(id, scopeKey);
     setHistoryList(updated);
     void trackFeatureAction('AI Recipe Maker', 'Delete Recipe History', 'food');
   };
@@ -210,14 +259,28 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
       const matchQuery = searchFilter.trim() === '' || 
         record.ingredientsInput.toLowerCase().includes(searchFilter.toLowerCase()) ||
         record.date.toLowerCase().includes(searchFilter.toLowerCase()) ||
+        (record.childName && record.childName.toLowerCase().includes(searchFilter.toLowerCase())) ||
         record.recipes.some(r => r.name.toLowerCase().includes(searchFilter.toLowerCase()));
       
       const matchMeal = mealTypeFilter === 'All' ||
         record.recipes.some(r => r.mealType.toLowerCase() === mealTypeFilter.toLowerCase());
 
-      return matchQuery && matchMeal;
+      let matchChild = true;
+      if (selectedChildFilter !== 'all') {
+        if (selectedChildFilter === 'general') {
+          matchChild = record.childId === 'general' || /general/i.test(record.childName || '');
+        } else {
+          const targetOpt = profileFilterOptions.find((o) => o.key === selectedChildFilter);
+          const targetName = targetOpt?.name?.toLowerCase() || '';
+          matchChild =
+            record.childId === selectedChildFilter ||
+            (!!targetName && (record.childName || '').trim().toLowerCase() === targetName);
+        }
+      }
+
+      return matchQuery && matchMeal && matchChild;
     });
-  }, [historyList, searchFilter, mealTypeFilter]);
+  }, [historyList, searchFilter, mealTypeFilter, selectedChildFilter, profileFilterOptions]);
 
   const getMealBadgeColor = (type: string) => {
     switch (type.toLowerCase()) {
@@ -772,6 +835,23 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                 />
               </div>
 
+              {/* Child Profile Dropdown */}
+              <div className="relative w-full md:w-48 shrink-0">
+                <Baby className="w-4 h-4 text-cyan-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  aria-label="Filter recipes by child profile"
+                  value={selectedChildFilter}
+                  onChange={(e) => { playSound('click'); setSelectedChildFilter(e.target.value); }}
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl pl-9 pr-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-indigo-400 cursor-pointer"
+                >
+                  {profileFilterOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key} className="bg-slate-900 text-white">
+                      {opt.key === 'all' ? 'All Profiles' : opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Meal Filter Pills */}
               <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto shrink-0">
                 {(['All', 'Breakfast', 'Lunch', 'Snack'] as const).map(meal => (
@@ -798,7 +878,7 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
               <p>No past recipe generations match your filter criteria.</p>
               <button
                 type="button"
-                onClick={() => { setSearchFilter(''); setMealTypeFilter('All'); }}
+                onClick={() => { setSearchFilter(''); setSelectedChildFilter('all'); setMealTypeFilter('All'); }}
                 className="mt-3 text-xs text-indigo-400 hover:underline font-bold"
               >
                 Clear all filters
@@ -816,6 +896,10 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                       <span className="flex items-center gap-1.5 text-xs font-bold text-white/90">
                         <Calendar className="w-3.5 h-3.5 text-indigo-400" />
                         {batchRecord.date} • {batchRecord.time}
+                      </span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 flex items-center gap-1">
+                        <Baby className="w-3 h-3" />
+                        <span>{batchRecord.childName || childProfiles?.[0]?.name || 'Child'}</span>
                       </span>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                         Age: {batchRecord.childAgeYears}

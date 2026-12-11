@@ -712,49 +712,96 @@ const formatVaccineDueDate = (date: Date | null): string => {
   });
 };
 
+export const getVaccineStorageKey = (scopeKey: string, childId: 1 | 2): string =>
+  `comprehensive_baby_vaccines_v2_${scopeKey}_child_${childId}`;
+
+export const getScopedVaccinesForChild = (
+  childId: 1 | 2,
+  scopeKey: string,
+  isAccountUser: boolean,
+  profile: any
+): ComprehensiveVaccine[] => {
+  const childKey = `child_${childId}`;
+  const firestoreChildVaccines = profile?.vaccinationsByChild?.[childKey];
+  if (Array.isArray(firestoreChildVaccines) && firestoreChildVaccines.length > 0) {
+    return reconcileVaccinesWithSchedule(firestoreChildVaccines);
+  }
+
+  try {
+    const scopedSaved = localStorage.getItem(getVaccineStorageKey(scopeKey, childId));
+    if (scopedSaved) {
+      const parsed = JSON.parse(scopedSaved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return reconcileVaccinesWithSchedule(parsed);
+      }
+    }
+    if (childId === 1 && !isAccountUser) {
+      const legacySaved = localStorage.getItem('comprehensive_baby_vaccines_v2');
+      if (legacySaved) {
+        const parsed = JSON.parse(legacySaved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return reconcileVaccinesWithSchedule(parsed);
+        }
+      }
+    }
+  } catch {}
+
+  if (
+    childId === 1 &&
+    (profile as any)?.vaccinationsVersion === 'v2' &&
+    profile?.vaccinations &&
+    Array.isArray(profile.vaccinations) &&
+    profile.vaccinations.length > 0
+  ) {
+    return reconcileVaccinesWithSchedule(profile.vaccinations);
+  }
+
+  return ALL_VACCINES.map(v => ({ ...v, status: 'Upcoming' as const, dateAdministered: '' }));
+};
+
 export const VaccineTracker: React.FC = () => {
-  const { user, profile, childProfiles, activeChildIndex, isAccountUser } = useAuth();
+  const { user, profile, childProfiles, activeChildIndex, isAccountUser, refreshProfile } = useAuth();
   const [pageChildId, setPageChildId] = useState<1 | 2>(() => (activeChildIndex === 2 ? 2 : 1));
   useEffect(() => {
     if (activeChildIndex === 1 || activeChildIndex === 2) {
       setPageChildId(activeChildIndex);
     }
   }, [activeChildIndex]);
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const currentChild = childProfiles.find(cp => cp.id === pageChildId) || childProfiles[0];
   const childName = currentChild?.name || profile?.babyName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath'));
-  const dobStr = currentChild?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' ? localStorage.getItem('baby_dob') : null);
+  const dobStr = currentChild?.birthDate || profile?.babyBirthDate || (typeof window !== 'undefined' && !isAccountUser ? localStorage.getItem('baby_dob') : null);
   const parsedDob = useMemo(() => {
     if (!dobStr) return null;
     const d = parseLocalBirthDate(dobStr);
     return d && !isNaN(d.getTime()) ? d : null;
   }, [dobStr]);
 
-  // Load vaccines from localStorage or profile or defaults, reconciled cleanly to IAP-ACVIP 2025 timetable
-  const [vaccines, setVaccines] = useState<ComprehensiveVaccine[]>(() => {
-    try {
-      const saved = localStorage.getItem('comprehensive_baby_vaccines_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return reconcileVaccinesWithSchedule(parsed);
-        }
-      }
-    } catch (e) {}
+  // Load vaccines strictly scoped to active child & account
+  const [vaccines, setVaccines] = useState<ComprehensiveVaccine[]>(() =>
+    getScopedVaccinesForChild(pageChildId, scopeKey, isAccountUser, profile)
+  );
 
-    // Check if user has explicitly saved v2 profile vaccinations
-    if ((profile as any)?.vaccinationsVersion === 'v2' && profile?.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length > 0) {
-      return reconcileVaccinesWithSchedule(profile.vaccinations);
-    }
+  // Reload whenever active child, account scope, or Firestore profile changes
+  useEffect(() => {
+    setVaccines(getScopedVaccinesForChild(pageChildId, scopeKey, isAccountUser, profile));
+  }, [pageChildId, scopeKey, isAccountUser, profile?.vaccinationsByChild, profile?.vaccinations]);
 
-    // Default: Strictly 0 completed vaccines, 0% immunization progress, all Upcoming
-    return ALL_VACCINES.map(v => ({ ...v, status: 'Upcoming' as const, dateAdministered: '' }));
-  });
+  // Stay in sync with BabyHealthSettings updates for the same child & scope
+  useEffect(() => {
+    const handleVaccinesUpdated = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ childId?: 1 | 2; scopeKey?: string }>)?.detail;
+      if (detail && (detail.childId !== pageChildId || detail.scopeKey !== scopeKey)) return;
+      setVaccines(getScopedVaccinesForChild(pageChildId, scopeKey, isAccountUser, profile));
+    };
+    window.addEventListener('vaccinesUpdated', handleVaccinesUpdated);
+    return () => window.removeEventListener('vaccinesUpdated', handleVaccinesUpdated);
+  }, [pageChildId, scopeKey, isAccountUser, profile]);
 
   // Filter & guide states
   const [activeStatusFilter, setActiveStatusFilter] = useState<'All' | 'Completed' | 'Upcoming'>('All');
   const [activeAgeFilter, setActiveAgeFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showScheduleGuideModal, setShowScheduleGuideModal] = useState(false);
 
   // Custom vaccine modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -768,20 +815,30 @@ export const VaccineTracker: React.FC = () => {
   // Saving state indicator
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
 
-  // Sync to localStorage and Firestore whenever vaccines change
+  // Sync to scoped localStorage and per-child Firestore map whenever vaccines change
   const persistVaccines = async (updated: ComprehensiveVaccine[]) => {
     setVaccines(updated);
+    const childKey = `child_${pageChildId}`;
     try {
-      localStorage.setItem('comprehensive_baby_vaccines_v2', JSON.stringify(updated));
-      localStorage.setItem('baby_vaccinations_v2', JSON.stringify(updated));
+      localStorage.setItem(getVaccineStorageKey(scopeKey, pageChildId), JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('vaccinesUpdated', { detail: { childId: pageChildId, scopeKey } }));
 
-      if (user && db) {
+      if (user && db && user.uid !== 'guest_instant_user') {
         const userRef = doc(db, 'users', user.uid);
-        await updateDoc(userRef, {
-          vaccinations: updated,
-          vaccinationsVersion: 'v2',
-          updatedAt: serverTimestamp()
-        });
+        try {
+          await updateDoc(userRef, {
+            [`vaccinationsByChild.${childKey}`]: updated,
+            vaccinationsVersion: 'v2',
+            ...(pageChildId === 1 ? { vaccinations: updated } : {}),
+            updatedAt: serverTimestamp()
+          });
+          void refreshProfile();
+        } catch (dbErr: any) {
+          if (dbErr?.code === 'permission-denied') {
+            handleFirestoreError(dbErr, 'update', `users/${user.uid}`);
+          }
+          throw dbErr;
+        }
       }
       setSaveStatus('Saved');
       setTimeout(() => setSaveStatus(null), 2500);
@@ -1107,7 +1164,7 @@ export const VaccineTracker: React.FC = () => {
           selectedChildId={pageChildId}
           onSelectChild={(id) => {
             setPageChildId(id);
-            if (id === 2) {
+            if (!isAccountUser && id === 2) {
               setActiveAgeFilter('infant');
             } else {
               setActiveAgeFilter('All');
@@ -1147,7 +1204,7 @@ export const VaccineTracker: React.FC = () => {
             </h1>
 
             <p className="text-xs sm:text-sm lg:text-base text-slate-300 leading-relaxed">
-              Primary schedule aligned with IAP-ACVIP 2025 recommendations (published 9 April 2026), with Govt. of India UIP (MoHFW 2025–26) differences highlighted separately. Track due dates from birth to 14 years.
+              Primary schedule aligned with IAP-ACVIP 2025 recommendations (published 9 April 2026) and Govt. of India UIP (MoHFW 2025–26) benchmarks. Track due dates from birth to 14 years.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -1177,18 +1234,6 @@ export const VaccineTracker: React.FC = () => {
               >
                 <Calendar className="w-4 h-4 text-emerald-200" />
                 <span>1-Tap Calendar Sync (.ics)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playSound('click');
-                  setShowScheduleGuideModal(true);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 font-bold text-xs sm:text-sm tracking-wide transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <Info className="w-4 h-4 text-amber-300" />
-                <span>IAP vs Govt. UIP Differences</span>
               </button>
             </div>
           </div>
@@ -1749,90 +1794,6 @@ export const VaccineTracker: React.FC = () => {
                     <span>Official Medical Stamp</span>
                     <span className="font-bold text-slate-700 mt-1">Pediatrician Signature</span>
                   </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-        {/* =========================================================
-            MODAL: IAP-ACVIP 2025 VS GOVT OF INDIA UIP DIFFERENCES
-        ========================================================== */}
-        {showScheduleGuideModal && (
-          <div
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowScheduleGuideModal(false);
-            }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-[#0b1322] border border-white/20 rounded-3xl p-5 sm:p-8 max-w-4xl w-full shadow-2xl space-y-5 my-auto max-h-[92dvh] flex flex-col text-left"
-            >
-              <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-amber-500/20 border border-amber-400/30 text-amber-300">
-                    <Stethoscope className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg sm:text-xl font-bold text-white">IAP-ACVIP 2025 vs Govt. UIP Differences</h3>
-                    <p className="text-xs text-slate-400">IAP and Govt. of India NIS schedules are not interchangeable.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close modal"
-                  onClick={() => setShowScheduleGuideModal(false)}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="overflow-y-auto space-y-5 pr-1 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-400/25">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-blue-300 block mb-1">Primary Schedule Used Here</span>
-                    <strong className="text-white text-sm block">Indian Academy of Pediatrics (IAP-ACVIP)</strong>
-                    <span className="text-slate-300">2025 recommendations (published 9 April 2026)</span>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-400/25">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block mb-1">Public Health Comparison Reference</span>
-                    <strong className="text-white text-sm block">Govt. of India – National Immunization Schedule (UIP)</strong>
-                    <span className="text-slate-300">MoHFW Annual Report 2025–2026</span>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto rounded-2xl border border-white/10">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white/5 text-slate-300 border-b border-white/10">
-                        <th className="p-3 font-bold">Vaccine / Antigen</th>
-                        <th className="p-3 font-bold text-cyan-300">IAP-ACVIP 2025</th>
-                        <th className="p-3 font-bold text-emerald-300">Government UIP (MoHFW 2025–26)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/10 text-slate-200">
-                      <tr><td className="p-3 font-semibold text-white">Polio</td><td className="p-3">Full-dose IPV primary series (6, 10, 14w + boosters)</td><td className="p-3">OPV and fractional IPV (fIPV) schedule</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">PCV</td><td className="p-3">Three primary doses + toddler booster (3p+1)</td><td className="p-3">Two primary doses + booster (2p+1)</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Measles</td><td className="p-3">MMR (protects against Measles, Mumps & Rubella)</td><td className="p-3">MR (does not protect against Mumps)</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Hepatitis A</td><td className="p-3">Routine recommendation (12m; Dose 2 conditional at 18m)</td><td className="p-3">Not in the cited routine timetable</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Typhoid (TCV)</td><td className="p-3">Routine recommendation at 6–9 months (no routine 2y booster)</td><td className="p-3">Not in the cited routine timetable</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Varicella</td><td className="p-3">Routine recommendation (15m & 18–19m)</td><td className="p-3">Not in the cited routine timetable</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Influenza</td><td className="p-3">Routine childhood annual reminders through age 5 (risk-based thereafter)</td><td className="p-3">Not in the cited routine timetable</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Japanese Encephalitis</td><td className="p-3">Risk & geographical-exposure based</td><td className="p-3">Endemic districts</td></tr>
-                      <tr><td className="p-3 font-semibold text-white">Adolescent Booster</td><td className="p-3">Tdap preferred at 10 years</td><td className="p-3">Td at 10 and 16 years</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 text-slate-300 leading-relaxed space-y-1">
-                  <p><strong className="text-white">Additional Schedule Notes:</strong></p>
-                  <p>• <strong className="text-amber-300">HPV:</strong> Dose count depends on age at initiation, sex, immune status, and approved vaccine product eligibility.</p>
-                  <p>• <strong className="text-amber-300">COVID-19:</strong> Removed from the routine pediatric timetable; Indian product approval and clinical eligibility should be verified separately with your pediatrician.</p>
-                  <p>• <strong className="text-amber-300">Vitamin A:</strong> Public-health supplement starting at 9 months under UIP, not a vaccine.</p>
                 </div>
               </div>
             </motion.div>

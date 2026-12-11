@@ -19,12 +19,13 @@ import {
   Plus, 
   Check, 
   X,
-  Share2
+  Share2,
+  Baby
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { useAuth } from '../lib/AuthContext';
 import { collection, query, where, orderBy, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db, handleFirestoreError } from '../lib/firebase';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { 
   PastConsultation, 
@@ -38,7 +39,8 @@ import {
 export const ConsultationHistoryPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, profile } = useAuth();
+  const { user, profile, isAccountUser, childProfiles } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
 
   // Tab: upcoming vs past (synced with query param)
   const initialTab = searchParams.get('tab') === 'upcoming' ? 'upcoming' : 'past';
@@ -46,15 +48,23 @@ export const ConsultationHistoryPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCityFilter, setSelectedCityFilter] = useState('all');
+  const [selectedChildFilter, setSelectedChildFilter] = useState<string>('all');
 
   // Past consultations state
-  const [pastConsultations, setPastConsultations] = useState<PastConsultation[]>(() => getSavedPastConsultations());
+  const [pastConsultations, setPastConsultations] = useState<PastConsultation[]>(() => getSavedPastConsultations(scopeKey));
   const [selectedClinicalSlip, setSelectedClinicalSlip] = useState<PastConsultation | null>(null);
 
   // Upcoming consultations state (synced with Firestore when logged in)
-  const [upcomingConsultations, setUpcomingConsultations] = useState<UpcomingConsultation[]>(() => getSavedUpcomingConsultations());
+  const [upcomingConsultations, setUpcomingConsultations] = useState<UpcomingConsultation[]>(() => getSavedUpcomingConsultations(scopeKey));
   const [loadingUpcoming, setLoadingUpcoming] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Sync saved consultations when auth scope switches
+  useEffect(() => {
+    setPastConsultations(getSavedPastConsultations(scopeKey));
+    setUpcomingConsultations(getSavedUpcomingConsultations(scopeKey));
+    setSelectedClinicalSlip(null);
+  }, [scopeKey]);
 
   // Sync tab with URL
   const handleTabChange = (tab: 'upcoming' | 'past') => {
@@ -65,7 +75,12 @@ export const ConsultationHistoryPage: React.FC = () => {
 
   // Listen to Firestore consultations for user
   useEffect(() => {
-    if (!user) return;
+    if (!isAccountUser || !user?.uid || user.uid === 'guest_instant_user') {
+      setUpcomingConsultations(getSavedUpcomingConsultations(scopeKey));
+      setLoadingUpcoming(false);
+      return;
+    }
+
     setLoadingUpcoming(true);
     const q = query(
       collection(db, 'consultations'),
@@ -77,8 +92,12 @@ export const ConsultationHistoryPage: React.FC = () => {
       const items: UpcomingConsultation[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
+        const cid = data.childId || 'child_1';
+        const matchedChild = childProfiles?.find((cp) => `child_${cp.id}` === cid);
         items.push({
           id: docSnap.id,
+          childId: cid,
+          childName: data.childName || matchedChild?.name || childProfiles?.[0]?.name || 'Child 1',
           doctorName: data.doctorName || 'Verified Pediatrician',
           degrees: data.degrees || 'MBBS, DNB',
           clinic: data.clinic || 'Children Clinic',
@@ -93,25 +112,30 @@ export const ConsultationHistoryPage: React.FC = () => {
         });
       });
 
-      if (items.length > 0) {
-        setUpcomingConsultations(items);
-        saveUpcomingConsultations(items);
-      }
+      setUpcomingConsultations(items);
+      saveUpcomingConsultations(items, scopeKey);
       setLoadingUpcoming(false);
     }, (error) => {
       console.error("Error loading user consultations:", error);
+      try {
+        if ((error as any)?.code === 'permission-denied') {
+          handleFirestoreError(error, 'list', 'consultations');
+        }
+      } catch (formattedErr) {
+        console.error(formattedErr);
+      }
       setLoadingUpcoming(false);
     });
 
     return () => unsubscribe();
-  }, [user]);
+  }, [isAccountUser, user?.uid, scopeKey, childProfiles]);
 
   // Cancel upcoming appointment
   const handleCancelAppointment = async (id: string, docName: string) => {
     playSound('pop');
     try {
       // Remove from Firestore if online
-      if (user && db) {
+      if (isAccountUser && user?.uid && db) {
         try {
           await deleteDoc(doc(db, 'consultations', id));
         } catch (e) {
@@ -120,7 +144,7 @@ export const ConsultationHistoryPage: React.FC = () => {
       }
       const updated = upcomingConsultations.filter(c => c.id !== id);
       setUpcomingConsultations(updated);
-      saveUpcomingConsultations(updated);
+      saveUpcomingConsultations(updated, scopeKey);
 
       setToastMessage(`Consultation with ${docName} was successfully cancelled.`);
       setTimeout(() => setToastMessage(null), 4000);
@@ -133,12 +157,45 @@ export const ConsultationHistoryPage: React.FC = () => {
     playSound('pop');
     const updated = pastConsultations.filter(c => c.id !== id);
     setPastConsultations(updated);
-    savePastConsultations(updated);
+    savePastConsultations(updated, scopeKey);
     if (selectedClinicalSlip?.id === id) {
       setSelectedClinicalSlip(null);
     }
     void trackFeatureAction('Pediatric Care', 'Delete Consultation Record', 'pediatric');
   };
+
+  // Child profiles extracted from active profiles + records
+  const profileFilterOptions = useMemo(() => {
+    const opts: Array<{ key: string; label: string; name: string }> = [
+      { key: 'all', label: 'All Profiles', name: 'All Profiles' },
+    ];
+    const seenKeys = new Set<string>(['all']);
+    const seenNames = new Set<string>();
+
+    (childProfiles || []).forEach((cp) => {
+      const k = `child_${cp.id}`;
+      const nm = (cp.name || '').trim();
+      if (!seenKeys.has(k) && nm) {
+        opts.push({ key: k, label: nm, name: nm });
+        seenKeys.add(k);
+        seenNames.add(nm.toLowerCase());
+      }
+    });
+
+    [...pastConsultations, ...upcomingConsultations].forEach((c) => {
+      const nm = (c.childName || '').trim();
+      if (nm && !seenNames.has(nm.toLowerCase())) {
+        const k = c.childId || `name_${nm.toLowerCase()}`;
+        if (!seenKeys.has(k)) {
+          opts.push({ key: k, label: nm, name: nm });
+          seenKeys.add(k);
+          seenNames.add(nm.toLowerCase());
+        }
+      }
+    });
+
+    return opts;
+  }, [childProfiles, pastConsultations, upcomingConsultations]);
 
   // Cities extracted from both lists for filter
   const allCities = useMemo(() => {
@@ -148,6 +205,16 @@ export const ConsultationHistoryPage: React.FC = () => {
     return Array.from(set).sort();
   }, [pastConsultations, upcomingConsultations]);
 
+  const matchesChildFilter = (item: { childId?: string; childName?: string }) => {
+    if (selectedChildFilter === 'all') return true;
+    const targetOpt = profileFilterOptions.find((o) => o.key === selectedChildFilter);
+    const targetName = targetOpt?.name?.toLowerCase() || '';
+    return (
+      item.childId === selectedChildFilter ||
+      (!!targetName && (item.childName || '').trim().toLowerCase() === targetName)
+    );
+  };
+
   // Filtered Upcoming list
   const filteredUpcoming = useMemo(() => {
     return upcomingConsultations.filter(item => {
@@ -156,12 +223,13 @@ export const ConsultationHistoryPage: React.FC = () => {
         item.doctorName.toLowerCase().includes(q) ||
         item.clinic.toLowerCase().includes(q) ||
         item.city.toLowerCase().includes(q) ||
-        item.specialty.toLowerCase().includes(q);
+        item.specialty.toLowerCase().includes(q) ||
+        (item.childName && item.childName.toLowerCase().includes(q));
       
       const matchCity = selectedCityFilter === 'all' || item.city.toLowerCase() === selectedCityFilter.toLowerCase();
-      return matchSearch && matchCity;
+      return matchSearch && matchCity && matchesChildFilter(item);
     });
-  }, [upcomingConsultations, searchQuery, selectedCityFilter]);
+  }, [upcomingConsultations, searchQuery, selectedCityFilter, selectedChildFilter, profileFilterOptions]);
 
   // Filtered Past list
   const filteredPast = useMemo(() => {
@@ -173,12 +241,13 @@ export const ConsultationHistoryPage: React.FC = () => {
         item.location.toLowerCase().includes(q) ||
         item.city.toLowerCase().includes(q) ||
         item.topic.toLowerCase().includes(q) ||
-        item.summary.toLowerCase().includes(q);
+        item.summary.toLowerCase().includes(q) ||
+        (item.childName && item.childName.toLowerCase().includes(q));
       
       const matchCity = selectedCityFilter === 'all' || item.city.toLowerCase() === selectedCityFilter.toLowerCase();
-      return matchSearch && matchCity;
+      return matchSearch && matchCity && matchesChildFilter(item);
     });
-  }, [pastConsultations, searchQuery, selectedCityFilter]);
+  }, [pastConsultations, searchQuery, selectedCityFilter, selectedChildFilter, profileFilterOptions]);
 
   return (
     <div className="min-h-screen bg-[#070b14] text-white pt-24 pb-16 px-4 sm:px-6 lg:px-8">
@@ -295,8 +364,24 @@ export const ConsultationHistoryPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Search and City Filter */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          {/* Search, Profile, and City Filter */}
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+            {/* Child Profile Dropdown */}
+            <div className="flex items-center gap-1.5 bg-white/5 px-3 py-2 rounded-xl border border-white/10 text-xs">
+              <Baby className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="text-white/50 font-bold hidden sm:inline">Profile:</span>
+              <select
+                aria-label="Filter consultations by child profile"
+                value={selectedChildFilter}
+                onChange={(e) => { playSound('click'); setSelectedChildFilter(e.target.value); }}
+                className="bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer pr-1"
+              >
+                {profileFilterOptions.map(opt => (
+                  <option key={opt.key} value={opt.key} className="bg-neutral-900 text-white">{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
             {/* City Dropdown */}
             {allCities.length > 0 && (
               <div className="flex items-center gap-1.5 bg-white/5 px-3 py-2 rounded-xl border border-white/10 text-xs">
@@ -316,13 +401,13 @@ export const ConsultationHistoryPage: React.FC = () => {
             )}
 
             {/* Keyword Search */}
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-56">
               <Search className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search doctor, hospital, diagnosis..."
+                placeholder="Search doctor, child, diagnosis..."
                 className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-7 py-2 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-indigo-400 font-medium"
               />
               {searchQuery && (
@@ -372,10 +457,16 @@ export const ConsultationHistoryPage: React.FC = () => {
                   >
                     {/* Header */}
                     <div>
-                      <div className="flex items-center justify-between gap-2 mb-4">
-                        <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                          {item.mode || 'In-Person Clinic Visit'}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            {item.mode || 'In-Person Clinic Visit'}
+                          </span>
+                          <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
+                            <Baby className="w-3 h-3" />
+                            <span>{item.childName || childProfiles?.[0]?.name || 'Child'}</span>
+                          </span>
+                        </div>
                         <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                           <span>Confirmed ✓</span>
@@ -474,7 +565,7 @@ export const ConsultationHistoryPage: React.FC = () => {
                 </p>
                 <button
                   type="button"
-                  onClick={() => { setSearchQuery(''); setSelectedCityFilter('all'); }}
+                  onClick={() => { setSearchQuery(''); setSelectedCityFilter('all'); setSelectedChildFilter('all'); }}
                   className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold"
                 >
                   Reset Filters
@@ -489,11 +580,17 @@ export const ConsultationHistoryPage: React.FC = () => {
                   >
                     <div>
                       {/* Top status */}
-                      <div className="flex items-center justify-between gap-2 mb-4">
-                        <span className="text-xs font-bold text-white/50 flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                          <span>{past.date} • {past.time}</span>
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-white/50 flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                            <span>{past.date} • {past.time}</span>
+                          </span>
+                          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
+                            <Baby className="w-3 h-3" />
+                            <span>{past.childName || childProfiles?.[0]?.name || 'Child'}</span>
+                          </span>
+                        </div>
                         <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                           Completed ✓
                         </span>
@@ -620,9 +717,15 @@ export const ConsultationHistoryPage: React.FC = () => {
                 >
                   <X className="w-4 h-4" />
                 </button>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-black uppercase tracking-wider mb-2">
-                  <Stethoscope className="w-3.5 h-3.5" />
-                  Official Certified Clinical Slip
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-black uppercase tracking-wider">
+                    <Stethoscope className="w-3.5 h-3.5" />
+                    Official Certified Clinical Slip
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[11px] font-black">
+                    <Baby className="w-3.5 h-3.5" />
+                    <span>Patient: {selectedClinicalSlip.childName || childProfiles?.[0]?.name || 'Child'}</span>
+                  </div>
                 </div>
                 <h3 className="text-xl font-black text-white">Pediatric Consultation Record</h3>
                 <p className="text-xs text-indigo-200/70 mt-0.5">

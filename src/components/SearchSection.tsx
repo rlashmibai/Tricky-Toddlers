@@ -766,7 +766,8 @@ export const getAgeSpecificTopics = (
 };
 
 export const SearchSection: React.FC = () => {
-  const { profile, childProfiles, activeChildIndex, isAccountUser } = useAuth();
+  const { user, profile, childProfiles, activeChildIndex, isAccountUser } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const { language, t, getAIPromptModifier } = useLanguage();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1182,7 +1183,15 @@ export const SearchSection: React.FC = () => {
       setMessages(prev =>
         prev.map(m => m.id === assistantPlaceholderId ? { ...m, content: piiNotice } : m)
       );
-      saveAISearchRecord(promptText, piiNotice);
+      saveAISearchRecord(
+        promptText,
+        piiNotice,
+        {
+          childId: isGeneralMode ? 'general' : `child_${pageChildId}`,
+          childName: isGeneralMode ? 'General (All Ages)' : childName,
+        },
+        scopeKey
+      );
       setLoading(false);
       playSound('pop');
       return;
@@ -1385,7 +1394,15 @@ export const SearchSection: React.FC = () => {
       startTypewriterLoop();
 
       // Save valid record
-      saveAISearchRecord(promptText, accumulatedText);
+      saveAISearchRecord(
+        promptText,
+        accumulatedText,
+        {
+          childId: isGeneralMode ? 'general' : `child_${pageChildId}`,
+          childName: isGeneralMode ? 'General (All Ages)' : childName,
+        },
+        scopeKey
+      );
       void trackFeatureAction('AI Assistant', 'AI Question Answered', 'ai');
     } catch (err: any) {
       clearTimeout(timeoutId);
@@ -1396,7 +1413,15 @@ export const SearchSection: React.FC = () => {
       if (accumulatedText.trim().length > 80) {
         streamCompleted = true;
         startTypewriterLoop();
-        saveAISearchRecord(promptText, accumulatedText);
+        saveAISearchRecord(
+          promptText,
+          accumulatedText,
+          {
+            childId: isGeneralMode ? 'general' : `child_${pageChildId}`,
+            childName: isGeneralMode ? 'General (All Ages)' : childName,
+          },
+          scopeKey
+        );
       } else {
         if (typewriterTimerRef.current) {
           clearInterval(typewriterTimerRef.current);

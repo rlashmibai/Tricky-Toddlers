@@ -18,11 +18,13 @@ import {
   MessageCircle,
   ExternalLink,
   BookOpen,
-  Filter
+  Filter,
+  Baby
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { playSound } from '../lib/sounds';
+import { useAuth } from '../lib/AuthContext';
 import {
   AISearchRecord,
   getAISearchRecords,
@@ -44,22 +46,63 @@ const ALL_CATEGORIES = [
 
 export const AIChatHistoryPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user, isAccountUser, childProfiles } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const [records, setRecords] = useState<AISearchRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedMonth, setSelectedMonth] = useState('All Months');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
+  const [selectedChildFilter, setSelectedChildFilter] = useState<string>('all');
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const data = getAISearchRecords();
+    const data = getAISearchRecords(scopeKey);
     setRecords(data);
-    if (data.length > 0) {
-      setSelectedRecordId(data[0].id);
+    setSelectedRecordId(data.length > 0 ? data[0].id : null);
+  }, [scopeKey]);
+
+  const profileFilterOptions = React.useMemo(() => {
+    const opts: Array<{ key: string; label: string; name: string }> = [
+      { key: 'all', label: 'All Profiles', name: 'All Profiles' },
+    ];
+    const seenKeys = new Set<string>(['all']);
+    const seenNames = new Set<string>();
+
+    (childProfiles || []).forEach((cp) => {
+      const k = `child_${cp.id}`;
+      const nm = (cp.name || '').trim();
+      if (!seenKeys.has(k) && nm) {
+        opts.push({ key: k, label: nm, name: nm });
+        seenKeys.add(k);
+        seenNames.add(nm.toLowerCase());
+      }
+    });
+
+    let hasGeneral = false;
+    records.forEach((r) => {
+      if (r.childId === 'general' || /general/i.test(r.childName || '')) {
+        hasGeneral = true;
+        return;
+      }
+      const nm = (r.childName || '').trim();
+      if (nm && !seenNames.has(nm.toLowerCase())) {
+        const k = r.childId || `name_${nm.toLowerCase()}`;
+        if (!seenKeys.has(k)) {
+          opts.push({ key: k, label: nm, name: nm });
+          seenKeys.add(k);
+          seenNames.add(nm.toLowerCase());
+        }
+      }
+    });
+
+    if (hasGeneral) {
+      opts.push({ key: 'general', label: 'General (All Ages)', name: 'General (All Ages)' });
     }
-  }, []);
+    return opts;
+  }, [childProfiles, records]);
 
   // Compute available months dynamically
   const availableMonths = [
@@ -72,20 +115,34 @@ export const AIChatHistoryPage: React.FC = () => {
     const matchesSearch =
       r.question.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.answer.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (r.childName && r.childName.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (r.tags && r.tags.some(t => t.toLowerCase().includes(searchTerm.toLowerCase())));
 
     const matchesMonth = selectedMonth === 'All Months' || r.month === selectedMonth;
     const matchesCategory = selectedCategory === 'All Categories' || r.category === selectedCategory;
 
-    return matchesSearch && matchesMonth && matchesCategory;
+    let matchesChild = true;
+    if (selectedChildFilter !== 'all') {
+      if (selectedChildFilter === 'general') {
+        matchesChild = r.childId === 'general' || /general/i.test(r.childName || '');
+      } else {
+        const targetOpt = profileFilterOptions.find((o) => o.key === selectedChildFilter);
+        const targetName = targetOpt?.name?.toLowerCase() || '';
+        matchesChild =
+          r.childId === selectedChildFilter ||
+          (!!targetName && (r.childName || '').trim().toLowerCase() === targetName);
+      }
+    }
+
+    return matchesSearch && matchesMonth && matchesCategory && matchesChild;
   });
 
-  const selectedRecord = records.find(r => r.id === selectedRecordId) || filteredRecords[0] || null;
+  const selectedRecord = filteredRecords.find(r => r.id === selectedRecordId) || filteredRecords[0] || null;
 
   const handleDelete = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     playSound('pop');
-    const updated = deleteAISearchRecord(id);
+    const updated = deleteAISearchRecord(id, scopeKey);
     setRecords(updated);
     if (selectedRecordId === id) {
       setSelectedRecordId(updated.length > 0 ? updated[0].id : null);
@@ -95,7 +152,7 @@ export const AIChatHistoryPage: React.FC = () => {
 
   const handleClearAll = () => {
     playSound('pop');
-    clearAllAISearchRecords();
+    clearAllAISearchRecords(scopeKey);
     setRecords([]);
     setSelectedRecordId(null);
     setShowClearConfirm(false);
@@ -188,7 +245,7 @@ export const AIChatHistoryPage: React.FC = () => {
         <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 shadow-xl backdrop-blur-md">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             {/* Search Input */}
-            <div className="md:col-span-6 relative">
+            <div className="md:col-span-4 relative">
               <div className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                 <Search className="w-4 h-4" />
               </div>
@@ -196,7 +253,7 @@ export const AIChatHistoryPage: React.FC = () => {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search queries, keywords, or answers..."
+                placeholder="Search queries, child name, or answers..."
                 className="w-full pl-9 pr-3 sm:pl-10 sm:pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm text-white placeholder-slate-500 placeholder:text-[11px] sm:placeholder:text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
               />
               {searchTerm && (
@@ -209,8 +266,30 @@ export const AIChatHistoryPage: React.FC = () => {
               )}
             </div>
 
-            {/* Filter by Month */}
+            {/* Filter by Child Profile */}
             <div className="md:col-span-3 relative">
+              <div className="absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400 pointer-events-none">
+                <Baby className="w-4 h-4" />
+              </div>
+              <select
+                aria-label="Filter history by child profile"
+                value={selectedChildFilter}
+                onChange={(e) => {
+                  playSound('pop');
+                  setSelectedChildFilter(e.target.value);
+                }}
+                className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-900 border border-white/10 text-xs sm:text-sm text-white focus:outline-none focus:border-indigo-500 transition-all cursor-pointer appearance-none"
+              >
+                {profileFilterOptions.map((opt) => (
+                  <option key={opt.key} value={opt.key} className="bg-slate-900 text-white">
+                    {opt.key === 'all' ? '👶 Profile: All Profiles' : `👶 ${opt.label}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Filter by Month */}
+            <div className="md:col-span-2 relative">
               <div className="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400 pointer-events-none">
                 <Calendar className="w-4 h-4" />
               </div>
@@ -224,7 +303,7 @@ export const AIChatHistoryPage: React.FC = () => {
               >
                 {availableMonths.map((m) => (
                   <option key={m} value={m} className="bg-slate-900 text-white">
-                    {m === 'All Months' ? '📅 Filter: All Months' : `📅 ${m}`}
+                    {m === 'All Months' ? '📅 All Months' : `📅 ${m}`}
                   </option>
                 ))}
               </select>
@@ -245,7 +324,7 @@ export const AIChatHistoryPage: React.FC = () => {
               >
                 {ALL_CATEGORIES.map((c) => (
                   <option key={c} value={c} className="bg-slate-900 text-white">
-                    {c === 'All Categories' ? '🏷️ Filter: All Categories' : `🏷️ ${c}`}
+                    {c === 'All Categories' ? '🏷️ All Categories' : `🏷️ ${c}`}
                   </option>
                 ))}
               </select>
@@ -256,6 +335,9 @@ export const AIChatHistoryPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-white/5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-slate-400 font-medium">Active Filters:</span>
+              <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-bold">
+                {profileFilterOptions.find(o => o.key === selectedChildFilter)?.label || 'All Profiles'}
+              </span>
               <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold">
                 {selectedMonth}
               </span>
@@ -274,10 +356,11 @@ export const AIChatHistoryPage: React.FC = () => {
                 Showing <strong className="text-white">{filteredRecords.length}</strong> of{' '}
                 <strong className="text-white">{records.length}</strong> records
               </span>
-              {(selectedMonth !== 'All Months' || selectedCategory !== 'All Categories' || searchTerm) && (
+              {(selectedChildFilter !== 'all' || selectedMonth !== 'All Months' || selectedCategory !== 'All Categories' || searchTerm) && (
                 <button
                   onClick={() => {
                     playSound('pop');
+                    setSelectedChildFilter('all');
                     setSelectedMonth('All Months');
                     setSelectedCategory('All Categories');
                     setSearchTerm('');
@@ -300,11 +383,12 @@ export const AIChatHistoryPage: React.FC = () => {
             </div>
             <h3 className="text-xl font-bold text-white mb-2">No Matching Search History</h3>
             <p className="text-slate-400 text-sm mb-6 leading-relaxed">
-              No questions found matching your search term or active month and category filters.
+              No questions found matching your search term or active profile, month, and category filters.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => {
+                  setSelectedChildFilter('all');
                   setSelectedMonth('All Months');
                   setSelectedCategory('All Categories');
                   setSearchTerm('');
@@ -347,12 +431,18 @@ export const AIChatHistoryPage: React.FC = () => {
                       <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500" />
                     )}
 
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span
-                        className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${catColor.bg} ${catColor.text} ${catColor.border}`}
-                      >
-                        {item.category}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${catColor.bg} ${catColor.text} ${catColor.border}`}
+                        >
+                          {item.category}
+                        </span>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
+                          <Baby className="w-3 h-3" />
+                          <span>{item.childName || childProfiles?.[0]?.name || 'Child'}</span>
+                        </span>
+                      </div>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Calendar className="w-3 h-3" />
                         <span>{item.date}</span>
@@ -393,7 +483,7 @@ export const AIChatHistoryPage: React.FC = () => {
                 <div className="p-6 sm:p-8 rounded-3xl bg-slate-900/90 border border-white/10 shadow-2xl backdrop-blur-xl text-left">
                   {/* Metadata Header */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/10">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
                           CATEGORY_COLORS[selectedRecord.category]?.bg || 'bg-indigo-500/15'
@@ -405,7 +495,11 @@ export const AIChatHistoryPage: React.FC = () => {
                       >
                         {selectedRecord.category}
                       </span>
-                      <span className="text-xs text-slate-400 flex items-center gap-1.5 ml-2">
+                      <span className="text-xs font-black px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5">
+                        <Baby className="w-3.5 h-3.5" />
+                        <span>{selectedRecord.childName || childProfiles?.[0]?.name || 'Child'}</span>
+                      </span>
+                      <span className="text-xs text-slate-400 flex items-center gap-1.5 ml-1">
                         <Calendar className="w-3.5 h-3.5" />
                         {selectedRecord.date} at {selectedRecord.time}
                       </span>

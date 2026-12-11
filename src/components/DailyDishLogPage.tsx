@@ -14,10 +14,12 @@ import {
   Check, 
   X,
   Sparkles,
-  Utensils
+  Utensils,
+  Baby
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { trackFeatureAction } from '../lib/analyticsTracker';
+import { useAuth } from '../lib/AuthContext';
 
 export interface LoggedDishItem {
   id: string;
@@ -29,9 +31,24 @@ export interface LoggedDishItem {
   sodium: string;
   score: string;
   mealType?: string;
+  childId?: string;
+  childName?: string;
 }
 
 const STORAGE_KEY = 'foodlens_logged_meals';
+
+export function getMealLogScopeKey(explicitScope?: string): string {
+  if (explicitScope) return explicitScope;
+  if (typeof window === 'undefined') return 'guest';
+  const mode = localStorage.getItem('tt_auth_mode');
+  const uid = localStorage.getItem('cached_user_uid');
+  return mode === 'account' && uid ? uid : 'guest';
+}
+
+export function getScopedMealStorageKey(explicitScope?: string): string {
+  const scope = getMealLogScopeKey(explicitScope);
+  return scope === 'guest' ? STORAGE_KEY : `${STORAGE_KEY}_${scope}`;
+}
 
 // Helper to get local date as YYYY-MM-DD
 export function getTodayDateString(): string {
@@ -66,48 +83,61 @@ export function formatFriendlyDate(dateStr: string): string {
   }
 }
 
-export function getStoredLoggedMeals(): LoggedDishItem[] {
+export function getStoredLoggedMeals(explicitScope?: string): LoggedDishItem[] {
   if (typeof window === 'undefined') return [];
+  const scope = getMealLogScopeKey(explicitScope);
+  const key = getScopedMealStorageKey(explicitScope);
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) {
-      // Seed initial sample entry for today so user sees data immediately
-      const initial: LoggedDishItem[] = [
-        {
-          id: 'seed-1',
-          date: getTodayDateString(),
-          time: '08:30 AM',
-          dishName: 'Sprouted Ragi Porridge with Ghee',
-          calories: '95 kcal',
-          protein: '3.1 g',
-          sodium: '0.01 g',
-          score: '9.9 / 10',
-          mealType: 'Breakfast'
-        },
-        {
-          id: 'seed-2',
-          date: getTodayDateString(),
-          time: '12:45 PM',
-          dishName: 'Moong Dal Khichdi with Pure Desi Ghee',
-          calories: '145 kcal',
-          protein: '5.2 g',
-          sodium: '0.04 g',
-          score: '9.8 / 10',
-          mealType: 'Lunch'
-        }
-      ];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      return initial;
+      if (scope === 'guest') {
+        // Seed initial sample entry for today in guest demo mode
+        const initial: LoggedDishItem[] = [
+          {
+            id: 'seed-1',
+            date: getTodayDateString(),
+            time: '08:30 AM',
+            dishName: 'Sprouted Ragi Porridge with Ghee',
+            calories: '95 kcal',
+            protein: '3.1 g',
+            sodium: '0.01 g',
+            score: '9.9 / 10',
+            mealType: 'Breakfast',
+            childId: 'child_1',
+            childName: 'Ashwath'
+          },
+          {
+            id: 'seed-2',
+            date: getTodayDateString(),
+            time: '12:45 PM',
+            dishName: 'Moong Dal Khichdi with Pure Desi Ghee',
+            calories: '145 kcal',
+            protein: '5.2 g',
+            sodium: '0.04 g',
+            score: '9.8 / 10',
+            mealType: 'Lunch',
+            childId: 'child_2',
+            childName: 'Ananya'
+          }
+        ];
+        localStorage.setItem(key, JSON.stringify(initial));
+        return initial;
+      }
+      return [];
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
     console.warn('Failed to parse logged meals:', e);
     return [];
   }
 }
 
-export function saveLoggedMeal(item: Omit<LoggedDishItem, 'id' | 'date' | 'time'> & { date?: string }): LoggedDishItem {
-  const current = getStoredLoggedMeals();
+export function saveLoggedMeal(
+  item: Omit<LoggedDishItem, 'id' | 'date' | 'time'> & { date?: string },
+  explicitScope?: string
+): LoggedDishItem {
+  const current = getStoredLoggedMeals(explicitScope);
   const now = new Date();
   const time = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
   const date = item.date || getTodayDateString();
@@ -121,31 +151,77 @@ export function saveLoggedMeal(item: Omit<LoggedDishItem, 'id' | 'date' | 'time'
     protein: item.protein || '5.0 g',
     sodium: item.sodium || '0.03 g',
     score: item.score || '9.6 / 10',
-    mealType: item.mealType || 'Meal'
+    mealType: item.mealType || 'Meal',
+    ...(item.childId ? { childId: item.childId } : {}),
+    ...(item.childName ? { childName: item.childName } : {}),
   };
 
   const updated = [newEntry, ...current];
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(getScopedMealStorageKey(explicitScope), JSON.stringify(updated));
   }
   return newEntry;
 }
 
 export const DailyDishLogPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user, isAccountUser, childProfiles, activeChild, activeChildIndex } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
+  const [selectedChildFilter, setSelectedChildFilter] = useState<string>('all');
   const [meals, setMeals] = useState<LoggedDishItem[]>([]);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [newDishName, setNewDishName] = useState<string>('');
   const [newCalories, setNewCalories] = useState<string>('150 kcal');
   const [newProtein, setNewProtein] = useState<string>('5.0 g');
   const [newMealType, setNewMealType] = useState<string>('Lunch');
+  const [newChildId, setNewChildId] = useState<string>(() => `child_${activeChildIndex || 1}`);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setMeals(getStoredLoggedMeals());
+    setMeals(getStoredLoggedMeals(scopeKey));
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, []);
+  }, [scopeKey]);
+
+  const profileFilterOptions = React.useMemo(() => {
+    const opts: Array<{ key: string; label: string; name: string }> = [
+      { key: 'all', label: 'All Profiles', name: 'All Profiles' },
+    ];
+    const seenKeys = new Set<string>(['all']);
+    const seenNames = new Set<string>();
+
+    (childProfiles || []).forEach((cp) => {
+      const k = `child_${cp.id}`;
+      const nm = (cp.name || '').trim();
+      if (!seenKeys.has(k) && nm) {
+        opts.push({ key: k, label: nm, name: nm });
+        seenKeys.add(k);
+        seenNames.add(nm.toLowerCase());
+      }
+    });
+
+    let hasGeneral = false;
+    meals.forEach((m) => {
+      if (m.childId === 'general' || /general/i.test(m.childName || '')) {
+        hasGeneral = true;
+        return;
+      }
+      const nm = (m.childName || '').trim();
+      if (nm && !seenNames.has(nm.toLowerCase())) {
+        const k = m.childId || `name_${nm.toLowerCase()}`;
+        if (!seenKeys.has(k)) {
+          opts.push({ key: k, label: nm, name: nm });
+          seenKeys.add(k);
+          seenNames.add(nm.toLowerCase());
+        }
+      }
+    });
+
+    if (hasGeneral) {
+      opts.push({ key: 'general', label: 'General (All Ages)', name: 'General (All Ages)' });
+    }
+    return opts;
+  }, [childProfiles, meals]);
 
   const changeDateBy = (offsetDays: number) => {
     playSound('pop');
@@ -167,7 +243,7 @@ export const DailyDishLogPage: React.FC = () => {
     const updated = meals.filter(m => m.id !== id);
     setMeals(updated);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      localStorage.setItem(getScopedMealStorageKey(scopeKey), JSON.stringify(updated));
     } catch (err) {
       console.warn('Failed to update logged meals:', err);
     }
@@ -178,24 +254,47 @@ export const DailyDishLogPage: React.FC = () => {
     e.preventDefault();
     if (!newDishName.trim()) return;
     playSound('glass');
-    const added = saveLoggedMeal({
-      dishName: newDishName.trim(),
-      calories: newCalories || '145 kcal',
-      protein: newProtein || '5.0 g',
-      sodium: '0.03 g',
-      score: '9.6 / 10',
-      mealType: newMealType,
-      date: selectedDate
-    });
+    const selectedOpt = profileFilterOptions.find((o) => o.key === newChildId);
+    const resolvedChildName =
+      selectedOpt?.name ||
+      activeChild?.name ||
+      (isAccountUser ? 'Child 1' : (newChildId === 'child_2' ? 'Ananya' : 'Ashwath'));
+
+    const added = saveLoggedMeal(
+      {
+        dishName: newDishName.trim(),
+        calories: newCalories || '145 kcal',
+        protein: newProtein || '5.0 g',
+        sodium: '0.03 g',
+        score: '9.6 / 10',
+        mealType: newMealType,
+        date: selectedDate,
+        childId: newChildId,
+        childName: resolvedChildName,
+      },
+      scopeKey
+    );
     setMeals(prev => [added, ...prev]);
     setNewDishName('');
     setShowAddModal(false);
-    setToastMessage(`Logged "${added.dishName}" for ${formatFriendlyDate(selectedDate)}`);
+    setToastMessage(`Logged "${added.dishName}" (${resolvedChildName}) for ${formatFriendlyDate(selectedDate)}`);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Filter meals for the selected date
-  const filteredMeals = meals.filter(m => m.date === selectedDate);
+  // Filter meals for the selected date & active profile filter (merged when 'all')
+  const filteredMeals = meals.filter(m => {
+    if (m.date !== selectedDate) return false;
+    if (selectedChildFilter === 'all') return true;
+    if (selectedChildFilter === 'general') {
+      return m.childId === 'general' || /general/i.test(m.childName || '');
+    }
+    const targetOpt = profileFilterOptions.find((o) => o.key === selectedChildFilter);
+    const targetName = targetOpt?.name?.toLowerCase() || '';
+    return (
+      m.childId === selectedChildFilter ||
+      (!!targetName && (m.childName || '').trim().toLowerCase() === targetName)
+    );
+  });
 
   // Compute daily totals
   const totalCalories = filteredMeals.reduce((acc, m) => {
@@ -269,6 +368,7 @@ export const DailyDishLogPage: React.FC = () => {
             <button
               onClick={() => {
                 playSound('pop');
+                setNewChildId(selectedChildFilter !== 'all' && selectedChildFilter !== 'general' ? selectedChildFilter : `child_${activeChildIndex || 1}`);
                 setShowAddModal(true);
               }}
               className="self-start sm:self-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg active:scale-95 transition-all cursor-pointer shrink-0"
@@ -278,9 +378,9 @@ export const DailyDishLogPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Calendar Day Picker Control Bar */}
+          {/* Calendar Day Picker & Profile Filter Bar */}
           <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => changeDateBy(-1)}
                 className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-white transition-all cursor-pointer"
@@ -323,6 +423,26 @@ export const DailyDishLogPage: React.FC = () => {
               >
                 Today
               </button>
+
+              {/* Profile Filter Dropdown */}
+              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b1325] border border-white/15">
+                <Baby className="w-4 h-4 text-cyan-400 shrink-0" />
+                <select
+                  aria-label="Filter meal diary by child profile"
+                  value={selectedChildFilter}
+                  onChange={(e) => {
+                    playSound('click');
+                    setSelectedChildFilter(e.target.value);
+                  }}
+                  className="bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer"
+                >
+                  {profileFilterOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key} className="bg-slate-900 text-white">
+                      {opt.key === 'all' ? 'All Profiles' : opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <span className="text-xs sm:text-sm font-bold text-amber-300">
@@ -412,9 +532,13 @@ export const DailyDishLogPage: React.FC = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 font-black text-[10px] border border-amber-500/25">
                           {meal.mealType || 'Meal'}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-black text-[10px] border border-cyan-500/30 flex items-center gap-1">
+                          <Baby className="w-3 h-3" />
+                          <span>{meal.childName || childProfiles?.[0]?.name || 'Child'}</span>
                         </span>
                         <span className="text-[11px] text-slate-400 flex items-center gap-1 font-semibold">
                           <Clock className="w-3 h-3" />
@@ -505,6 +629,23 @@ export const DailyDishLogPage: React.FC = () => {
               </div>
 
               <form onSubmit={handleAddCustomDish} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Child Profile
+                  </label>
+                  <select
+                    value={newChildId}
+                    onChange={(e) => setNewChildId(e.target.value)}
+                    className="w-full bg-[#18233c] border border-white/20 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none cursor-pointer"
+                  >
+                    {(childProfiles && childProfiles.length > 0 ? childProfiles : [{ id: 1, name: isAccountUser ? 'Child 1' : 'Ashwath' }]).map((cp) => (
+                      <option key={cp.id} value={`child_${cp.id}`} className="bg-slate-900 text-white">
+                        {cp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">
                     Dish or Food Name *

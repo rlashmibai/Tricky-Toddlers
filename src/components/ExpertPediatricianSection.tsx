@@ -581,38 +581,40 @@ const MapCameraController: React.FC<MapCameraControllerProps> = ({
   };
 
   return (
-    <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 bg-[#0b1222]/90 backdrop-blur-md border border-white/20 p-1.5 rounded-2xl shadow-xl">
+    <div className="absolute top-2.5 left-2.5 right-2.5 sm:right-auto z-20 flex flex-wrap items-center gap-1 sm:gap-1.5 bg-[#0b1222]/90 backdrop-blur-md border border-white/20 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl shadow-xl">
       <button
         type="button"
         onClick={handleZoomIn}
         title="Zoom In"
-        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-indigo-600 text-white font-black text-sm transition-colors cursor-pointer"
+        className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-indigo-600 text-white font-black text-xs sm:text-sm transition-colors cursor-pointer"
       >
-        + Zoom In
+        +
+        <span className="hidden sm:inline"> Zoom In</span>
       </button>
       <button
         type="button"
         onClick={handleZoomOut}
         title="Zoom Out"
-        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-indigo-600 text-white font-black text-sm transition-colors cursor-pointer"
+        className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-indigo-600 text-white font-black text-xs sm:text-sm transition-colors cursor-pointer"
       >
-        − Zoom Out
+        −
+        <span className="hidden sm:inline"> Zoom Out</span>
       </button>
       <button
         type="button"
         onClick={handleFitAllPins}
         title="Fit All Hospitals on Map"
-        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-indigo-600 text-white font-bold text-xs transition-colors cursor-pointer"
+        className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-indigo-600 text-white font-bold text-[11px] sm:text-xs transition-colors cursor-pointer"
       >
-        Fit All Pins
+        Fit All
       </button>
       <button
         type="button"
         onClick={handleRecenterSelected}
         title="Center on Selected Hospital"
-        className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors cursor-pointer"
+        className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] sm:text-xs transition-colors cursor-pointer"
       >
-        Center Selected
+        Center Pin
       </button>
     </div>
   );
@@ -1134,12 +1136,24 @@ export const ExpertPediatricianSection: React.FC = () => {
     distanceKm?: number | null;
   }
 
+  interface PlaceAutocompleteSuggestion {
+    placeId: string;
+    text: string;
+    mainText: string;
+    secondaryText: string;
+    types: string[];
+  }
+
   const [mapsApiKey, setMapsApiKey] = useState<string>(() => {
     return (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || '';
+  });
+  const [mapsConfigLoaded, setMapsConfigLoaded] = useState<boolean>(() => {
+    return Boolean((import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY);
   });
   const [googleHospitals, setGoogleHospitals] = useState<GoogleListedHospital[]>([]);
   const [loadingGoogleHospitals, setLoadingGoogleHospitals] = useState<boolean>(false);
   const [hospitalsError, setHospitalsError] = useState<string | null>(null);
+  const [matchNotice, setMatchNotice] = useState<string>('');
   const [gpsLocation, setGpsLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsLoading, setGpsLoading] = useState<boolean>(false);
   const [gpsRadiusKm, setGpsRadiusKm] = useState<number>(10);
@@ -1154,24 +1168,44 @@ export const ExpertPediatricianSection: React.FC = () => {
   const [searchBounds, setSearchBounds] = useState<MapSearchBounds | null>(null);
   const [searchRevision, setSearchRevision] = useState<number>(0);
   const [activeFacilityChip, setActiveFacilityChip] = useState<string>('all');
+  const [autocompleteSuggestions, setAutocompleteSuggestions] = useState<PlaceAutocompleteSuggestion[]>([]);
+  const [showAutocomplete, setShowAutocomplete] = useState<boolean>(false);
+  const [loadingAutocomplete, setLoadingAutocomplete] = useState<boolean>(false);
+  const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
+
   const mapWrapperRef = useRef<HTMLDivElement | null>(null);
+  const searchBoxContainerRef = useRef<HTMLDivElement | null>(null);
   const suppressNextCityEffectRef = useRef<boolean>(false);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const autocompleteAbortRef = useRef<AbortController | null>(null);
+  const autocompleteDebounceRef = useRef<number | null>(null);
+  const lastAutocompleteKeyRef = useRef<string>('');
+  const autocompleteBlockedRef = useRef<boolean>(false);
+  const autocompleteSessionTokenRef = useRef<string>(
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`
+  );
   const requestSeqRef = useRef<number>(0);
   const debounceTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!selectedMapHospital) return;
-    const handleOutsidePointerDown = (event: PointerEvent) => {
+    const handleOutsideDropdown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
-      if (mapWrapperRef.current?.contains(target)) return;
-      if (target.closest('[data-hospital-card="true"]')) return;
-      setSelectedMapHospital(null);
+      if (searchBoxContainerRef.current && !searchBoxContainerRef.current.contains(target)) {
+        setShowAutocomplete(false);
+        setIsSearchFocused(false);
+      }
+      if (selectedMapHospital) {
+        if (mapWrapperRef.current?.contains(target)) return;
+        if (target.closest('[data-hospital-card="true"]')) return;
+        setSelectedMapHospital(null);
+      }
     };
-    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    document.addEventListener('pointerdown', handleOutsideDropdown);
     return () => {
-      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+      document.removeEventListener('pointerdown', handleOutsideDropdown);
     };
   }, [selectedMapHospital]);
 
@@ -1261,17 +1295,26 @@ export const ExpertPediatricianSection: React.FC = () => {
     [handleSelectGoogleHospital]
   );
 
+  const loadMapsApiConfig = React.useCallback(async () => {
+    try {
+      const r = await fetch('/api/maps-config');
+      const d = await r.json().catch(() => ({}));
+      if (d?.apiKey) {
+        setMapsApiKey(d.apiKey);
+      }
+    } catch {
+      // Leave mapsApiKey empty if endpoint unreachable
+    } finally {
+      setMapsConfigLoaded(true);
+    }
+  }, []);
+
   // Load Google Maps API Key from server if not injected in Vite client env
   useEffect(() => {
     if (!mapsApiKey) {
-      fetch('/api/maps-config')
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.apiKey) setMapsApiKey(d.apiKey);
-        })
-        .catch(() => {});
+      void loadMapsApiConfig();
     }
-  }, [mapsApiKey]);
+  }, [mapsApiKey, loadMapsApiConfig]);
 
   // Fetch real Google-listed hospitals for the selected city, state, PIN/ZIP code, facility type, or hospital name
   const fetchCityGoogleHospitals = React.useCallback(
@@ -1279,7 +1322,12 @@ export const ExpertPediatricianSection: React.FC = () => {
       city: string,
       state: string,
       customQuery?: string,
-      options?: { biasCenter?: { lat: number; lng: number } | null; preserveGps?: boolean }
+      options?: {
+        biasCenter?: { lat: number; lng: number } | null;
+        preserveGps?: boolean;
+        placeId?: string;
+        scrollToMapOnMobile?: boolean;
+      }
     ) => {
       if (debounceTimerRef.current) {
         window.clearTimeout(debounceTimerRef.current);
@@ -1317,6 +1365,7 @@ export const ExpertPediatricianSection: React.FC = () => {
             city: cleanCityName(city),
             state,
             query: trimmedQuery,
+            placeId: options?.placeId,
             centerLat: options?.biasCenter?.lat,
             centerLng: options?.biasCenter?.lng,
           }),
@@ -1327,19 +1376,34 @@ export const ExpertPediatricianSection: React.FC = () => {
         if (res.status === 429) {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
           setHospitalsError('Google Maps Platform demo quota reached. Please connect your API key using the key icon at the top.');
+          setMatchNotice('');
           setGoogleHospitals([]);
           setSelectedMapHospital(null);
           return;
         }
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (reqId !== requestSeqRef.current) return;
 
         if (data?.status === 'RESOURCE_EXHAUSTED') {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
           setHospitalsError('Google Maps Platform demo quota reached.');
+          setMatchNotice('');
           setGoogleHospitals([]);
           setSelectedMapHospital(null);
+          return;
+        }
+
+        if (!res.ok) {
+          setHospitalsError(
+            typeof data?.error === 'string' && data.error
+              ? data.error
+              : `Google Maps search failed (status ${res.status}). Please try again.`
+          );
+          setMatchNotice('');
+          setGoogleHospitals([]);
+          setSelectedMapHospital(null);
+          setSearchBounds(null);
           return;
         }
 
@@ -1350,6 +1414,7 @@ export const ExpertPediatricianSection: React.FC = () => {
           setGoogleHospitals(hospitalsList);
           setSearchLabel(typeof data?.searchLabel === 'string' ? data.searchLabel : trimmedQuery);
           setSearchType(typeof data?.searchType === 'string' ? data.searchType : 'text_search');
+          setMatchNotice(typeof data?.matchNotice === 'string' ? data.matchNotice : '');
           setSearchCenter(
             data?.searchCenter?.lat && data?.searchCenter?.lng
               ? { lat: Number(data.searchCenter.lat), lng: Number(data.searchCenter.lng) }
@@ -1378,7 +1443,14 @@ export const ExpertPediatricianSection: React.FC = () => {
           } else {
             setSelectedMapHospital(null);
           }
+
+          if (options?.scrollToMapOnMobile && typeof window !== 'undefined' && window.innerWidth < 1024) {
+            window.setTimeout(() => {
+              mapWrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 120);
+          }
         } else {
+          setMatchNotice('');
           setGoogleHospitals([]);
           setSelectedMapHospital(null);
           setSearchBounds(null);
@@ -1387,7 +1459,7 @@ export const ExpertPediatricianSection: React.FC = () => {
       } catch (err: any) {
         if (err?.name === 'AbortError' || reqId !== requestSeqRef.current) return;
         console.error('Error fetching Google Places hospitals:', err);
-        setHospitalsError('Unable to reach Google Places service right now.');
+        setHospitalsError('Unable to reach Google Places service right now. Please check your connection and try again.');
       } finally {
         if (reqId === requestSeqRef.current) {
           setLoadingGoogleHospitals(false);
@@ -1444,12 +1516,25 @@ export const ExpertPediatricianSection: React.FC = () => {
           return;
         }
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (reqId !== requestSeqRef.current) return;
 
         if (data?.status === 'RESOURCE_EXHAUSTED') {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
           setHospitalsError('Google Maps Platform demo quota reached.');
+          setMatchNotice('');
+          setGoogleHospitals([]);
+          setSelectedMapHospital(null);
+          return;
+        }
+
+        if (!res.ok) {
+          setHospitalsError(
+            typeof data?.error === 'string' && data.error
+              ? data.error
+              : `GPS hospital lookup failed (status ${res.status}).`
+          );
+          setMatchNotice('');
           setGoogleHospitals([]);
           setSelectedMapHospital(null);
           return;
@@ -1457,6 +1542,7 @@ export const ExpertPediatricianSection: React.FC = () => {
 
         if (Array.isArray(data?.hospitals)) {
           const hospitalsList: GoogleListedHospital[] = data.hospitals;
+          setMatchNotice(typeof data?.matchNotice === 'string' ? data.matchNotice : '');
           setGoogleHospitals(hospitalsList);
           setSearchBounds(
             data?.searchBounds &&
@@ -1479,6 +1565,7 @@ export const ExpertPediatricianSection: React.FC = () => {
             setSelectedMapHospital(null);
           }
         } else {
+          setMatchNotice('');
           setGoogleHospitals([]);
           setSelectedMapHospital(null);
         }
@@ -1562,10 +1649,88 @@ export const ExpertPediatricianSection: React.FC = () => {
     fetchNearbyGpsHospitals,
   ]);
 
+  // Debounced live location/hospital autocomplete suggestions (with >=300ms debounce & 429/403 latch guard)
+  useEffect(() => {
+    const trimmed = hospitalSearch.trim();
+    if (!isSearchFocused || trimmed.length < 2 || autocompleteBlockedRef.current) {
+      if (trimmed.length < 2) {
+        setAutocompleteSuggestions([]);
+        setShowAutocomplete(false);
+      }
+      return;
+    }
+
+    const requestKey = `${cleanCityName(selectedCity)}|${selectedState}|${trimmed.toLowerCase()}`;
+    if (lastAutocompleteKeyRef.current === requestKey) {
+      return;
+    }
+
+    if (autocompleteDebounceRef.current) {
+      window.clearTimeout(autocompleteDebounceRef.current);
+    }
+
+    autocompleteDebounceRef.current = window.setTimeout(async () => {
+      if (autocompleteBlockedRef.current) return;
+      if (autocompleteAbortRef.current) {
+        autocompleteAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      autocompleteAbortRef.current = controller;
+      lastAutocompleteKeyRef.current = requestKey;
+      setLoadingAutocomplete(true);
+
+      try {
+        const resp = await fetch('/api/hospitals/autocomplete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            input: trimmed,
+            city: cleanCityName(selectedCity),
+            state: selectedState,
+            centerLat: lookupMode === 'gps' && gpsLocation ? gpsLocation.lat : searchCenter?.lat,
+            centerLng: lookupMode === 'gps' && gpsLocation ? gpsLocation.lng : searchCenter?.lng,
+            sessionToken: autocompleteSessionTokenRef.current,
+          }),
+        });
+
+        if (resp.status === 429 || resp.status === 403) {
+          autocompleteBlockedRef.current = true;
+          setAutocompleteSuggestions([]);
+          setShowAutocomplete(false);
+          return;
+        }
+        if (!resp.ok) {
+          setAutocompleteSuggestions([]);
+          return;
+        }
+        const data = await resp.json().catch(() => ({}));
+        const list: PlaceAutocompleteSuggestion[] = Array.isArray(data?.suggestions) ? data.suggestions : [];
+        setAutocompleteSuggestions(list);
+        setShowAutocomplete(list.length > 0 && isSearchFocused);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          setAutocompleteSuggestions([]);
+        }
+      } finally {
+        setLoadingAutocomplete(false);
+      }
+    }, 350);
+
+    return () => {
+      if (autocompleteDebounceRef.current) {
+        window.clearTimeout(autocompleteDebounceRef.current);
+        autocompleteDebounceRef.current = null;
+      }
+    };
+  }, [hospitalSearch, isSearchFocused, selectedCity, selectedState, lookupMode, gpsLocation, searchCenter?.lat, searchCenter?.lng]);
+
   useEffect(() => {
     return () => {
       if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+      if (autocompleteDebounceRef.current) window.clearTimeout(autocompleteDebounceRef.current);
       if (searchAbortRef.current) searchAbortRef.current.abort();
+      if (autocompleteAbortRef.current) autocompleteAbortRef.current.abort();
     };
   }, []);
 
@@ -1763,10 +1928,23 @@ export const ExpertPediatricianSection: React.FC = () => {
     setChildAge(computeMonthsFromChild());
   }, [activeChild?.birthDate, activeChild?.age, activeChildIndex, profile?.babyBirthDate, profile?.babyAge]);
 
-  const [childGender, setChildGender] = useState<"Boy" | "Girl">("Boy");
+  const getNormalizedGender = (g?: string): "Boy" | "Girl" =>
+    g && g.toLowerCase().includes('girl') ? 'Girl' : 'Boy';
+
+  const [childGender, setChildGender] = useState<"Boy" | "Girl">(() =>
+    getNormalizedGender(activeChild?.gender || profile?.childGender)
+  );
   const [childWeight, setChildWeight] = useState(9.6);
   const [childHeight, setChildHeight] = useState(75.5);
   const [childHead, setChildHead] = useState(45.2);
+
+  useEffect(() => {
+    setChildGender(getNormalizedGender(activeChild?.gender || profile?.childGender));
+    const ageMonths = computeMonthsFromChild();
+    setChildWeight(Number((3.3 + ageMonths * 0.42).toFixed(1)));
+    setChildHeight(Number((50.0 + ageMonths * 1.35).toFixed(1)));
+    setChildHead(Number(Math.min(54, 34.5 + ageMonths * 0.38).toFixed(1)));
+  }, [activeChildIndex, activeChild?.gender, activeChild?.birthDate, activeChild?.age, profile?.childGender]);
   const [chartMetric, setChartMetric] = useState<'height' | 'weight'>('height');
   const [reportStep, setReportStep] = useState<string | null>(null);
   const [reportProgress, setReportProgress] = useState(0);
@@ -1834,7 +2012,10 @@ export const ExpertPediatricianSection: React.FC = () => {
       });
       setBookings(items);
       setLoadingBookings(false);
-    }, (error) => {
+    }, (error: any) => {
+      if (error?.code === 'permission-denied') {
+        handleFirestoreError(error, 'list', 'consultations');
+      }
       console.error("Error loading consultations:", error);
       setLoadingBookings(false);
     });
@@ -1908,8 +2089,12 @@ export const ExpertPediatricianSection: React.FC = () => {
     playSound('click');
 
     try {
+      const bookingChildIndex: 1 | 2 = activeChildIndex === 2 ? 2 : 1;
+      const bookingChildName = activeChild?.name || childName || (bookingChildIndex === 2 ? 'Ananya' : 'Ashwath');
       const payload = {
         userId: user.uid,
+        childId: `child_${bookingChildIndex}`,
+        childName: bookingChildName,
         doctorName: selectedDoc.name,
         specialty: selectedDoc.specialty,
         city: activeLocationDisplay || selectedCity,
@@ -2436,27 +2621,44 @@ export const ExpertPediatricianSection: React.FC = () => {
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
+                        setShowAutocomplete(false);
+                        setIsSearchFocused(false);
                         const q = hospitalSearch.trim();
                         void fetchCityGoogleHospitals(selectedCity, selectedState, q, {
                           biasCenter: lookupMode === 'gps' && gpsLocation && !/\b\d{5,6}\b/.test(q) ? gpsLocation : undefined,
                           preserveGps: Boolean(lookupMode === 'gps' && gpsLocation && !/\b\d{5,6}\b/.test(q)),
+                          scrollToMapOnMobile: true,
                         });
                       }}
                       className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1"
                     >
-                      <div className="relative flex-1">
+                      <div ref={searchBoxContainerRef} className="relative flex-1">
                         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
-                          aria-label="Search hospital name, facility type, locality, or PIN/ZIP code"
-                          placeholder="Search ZIP/PIN (e.g. 560100, 10001), facility (hospital, clinic), or hospital name..."
+                          enterKeyHint="search"
+                          autoComplete="off"
+                          aria-label="Search hospital name, area, locality, facility type, or PIN/ZIP code"
+                          placeholder="Type area (e.g. Jayanagar), PIN (e.g. 560100), or hospital..."
                           value={hospitalSearch}
+                          onFocus={() => {
+                            setIsSearchFocused(true);
+                            if (autocompleteSuggestions.length > 0 && hospitalSearch.trim().length >= 2) {
+                              setShowAutocomplete(true);
+                            }
+                          }}
                           onChange={(e) => {
                             const val = e.target.value;
                             setHospitalSearch(val);
-                            if (!val.trim()) setActiveFacilityChip('all');
+                            setIsSearchFocused(true);
+                            if (!val.trim()) {
+                              setActiveFacilityChip('all');
+                              setMatchNotice('');
+                              setAutocompleteSuggestions([]);
+                              setShowAutocomplete(false);
+                            }
                           }}
-                          className="w-full bg-[#141f38] border border-white/15 rounded-xl pl-10 pr-9 sm:pl-11 sm:pr-10 py-3 text-xs sm:text-sm text-white placeholder-slate-400 placeholder:text-[11px] sm:placeholder:text-sm focus:outline-none focus:border-indigo-400 font-medium"
+                          className="w-full bg-[#141f38] border border-white/15 rounded-xl pl-10 pr-9 sm:pl-11 sm:pr-10 py-3 text-base sm:text-sm text-white placeholder-slate-400 placeholder:text-xs sm:placeholder:text-sm focus:outline-none focus:border-indigo-400 font-medium"
                         />
                         {hospitalSearch && (
                           <button
@@ -2466,6 +2668,9 @@ export const ExpertPediatricianSection: React.FC = () => {
                               setHospitalSearch('');
                               setExecutedSearchQuery('');
                               setActiveFacilityChip('all');
+                              setMatchNotice('');
+                              setAutocompleteSuggestions([]);
+                              setShowAutocomplete(false);
                               setSearchLabel('');
                               setSearchCenter(null);
                               setSearchBounds(null);
@@ -2480,11 +2685,51 @@ export const ExpertPediatricianSection: React.FC = () => {
                             <X className="w-4 h-4" />
                           </button>
                         )}
+
+                        {showAutocomplete && autocompleteSuggestions.length > 0 && (
+                          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl bg-[#0d1424]/98 border border-indigo-400/35 shadow-2xl overflow-hidden backdrop-blur-md">
+                            <div className="px-3.5 py-2 border-b border-white/10 flex items-center justify-between text-[11px] font-bold text-indigo-300 uppercase tracking-wider">
+                              <span>Closest Location &amp; Hospital Suggestions</span>
+                              {loadingAutocomplete && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            </div>
+                            <div className="max-h-60 overflow-y-auto divide-y divide-white/5">
+                              {autocompleteSuggestions.map((item) => (
+                                <button
+                                  key={item.placeId}
+                                  type="button"
+                                  onClick={() => {
+                                    playSound('click');
+                                    setHospitalSearch(item.mainText);
+                                    setShowAutocomplete(false);
+                                    setIsSearchFocused(false);
+                                    autocompleteSessionTokenRef.current =
+                                      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                                        ? crypto.randomUUID()
+                                        : `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+                                    void fetchCityGoogleHospitals(selectedCity, selectedState, item.mainText, {
+                                      placeId: item.placeId,
+                                      scrollToMapOnMobile: true,
+                                    });
+                                  }}
+                                  className="w-full px-3.5 py-2.5 text-left hover:bg-indigo-600/25 active:bg-indigo-600/35 transition-colors flex items-start gap-2.5 cursor-pointer"
+                                >
+                                  <MapPin className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-bold text-white truncate">{item.mainText}</div>
+                                    {item.secondaryText && (
+                                      <div className="text-xs text-slate-400 truncate">{item.secondaryText}</div>
+                                    )}
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                       <button
                         type="submit"
                         disabled={loadingGoogleHospitals}
-                        className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-lg shadow-indigo-600/20 disabled:opacity-60"
+                        className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 text-sm font-bold text-white flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-lg shadow-indigo-600/20 disabled:opacity-60"
                       >
                         {loadingGoogleHospitals ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4 text-white" />}
                         <span>Search Google Maps</span>
@@ -2593,20 +2838,39 @@ export const ExpertPediatricianSection: React.FC = () => {
                   </div>
                 </div>
 
+                {matchNotice && !hospitalsError && (
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-indigo-500/15 border border-indigo-400/35 text-indigo-100 text-xs sm:text-sm font-semibold flex items-center gap-3">
+                    <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-300 shrink-0" />
+                    <span>{matchNotice}</span>
+                  </div>
+                )}
+
                 {hospitalsError && (
-                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm font-semibold flex items-center gap-3">
-                    <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
-                    <span>{hospitalsError}</span>
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+                      <span>{hospitalsError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void loadMapsApiConfig();
+                        void fetchCityGoogleHospitals(selectedCity, selectedState, hospitalSearch.trim());
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-100 text-xs font-bold shrink-0 cursor-pointer"
+                    >
+                      Retry
+                    </button>
                   </div>
                 )}
 
                 {/* Interactive Full-Width Google Map */}
-                {mapsApiKey && (
+                {mapsApiKey ? (
                   <div
                     ref={mapWrapperRef}
                     className="rounded-3xl overflow-hidden border border-white/15 shadow-2xl h-[320px] sm:h-[380px] lg:h-[420px] w-full relative bg-slate-900"
                   >
-                    <APIProvider apiKey={mapsApiKey} libraries={['marker']}>
+                    <APIProvider apiKey={mapsApiKey} libraries={['marker']} region="IN">
                       <GoogleMap
                         mapId="DEMO_MAP_ID"
                         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -2646,7 +2910,7 @@ export const ExpertPediatricianSection: React.FC = () => {
                               </AdvancedMarker>
                             )}
 
-                            {searchType === 'postal_code' && searchCenter?.lat && searchCenter?.lng && (
+                            {(searchType === 'postal_code' || searchType === 'area_search') && searchCenter?.lat && searchCenter?.lng && (
                               <AdvancedMarker
                                 position={searchCenter}
                                 title={`Searched Area Center: ${searchLabel || executedSearchQuery}`}
@@ -2717,6 +2981,36 @@ export const ExpertPediatricianSection: React.FC = () => {
                           No hospitals matched &ldquo;{executedSearchQuery || hospitalSearch || searchLabel}&rdquo; in this view. Try clearing or switching facility filters.
                         </div>
                       )}
+                  </div>
+                ) : (
+                  <div
+                    ref={mapWrapperRef}
+                    className="rounded-3xl overflow-hidden border border-white/15 shadow-2xl h-[240px] sm:h-[280px] w-full bg-[#0b1329] flex flex-col items-center justify-center p-6 text-center gap-3"
+                  >
+                    {!mapsConfigLoaded ? (
+                      <>
+                        <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
+                        <div className="text-sm font-bold text-white">Loading Google Maps...</div>
+                      </>
+                    ) : (
+                      <>
+                        <MapPin className="w-8 h-8 text-amber-400" />
+                        <div className="text-sm sm:text-base font-bold text-white">Google Maps is currently unavailable in this environment</div>
+                        <p className="text-xs sm:text-sm text-slate-400 max-w-md">
+                          Verify that <span className="font-mono text-slate-200">GOOGLE_MAPS_API_KEY</span> is configured on the server, then tap Retry.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void loadMapsApiConfig();
+                            void fetchCityGoogleHospitals(selectedCity, selectedState, hospitalSearch.trim());
+                          }}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold cursor-pointer"
+                        >
+                          Retry Map Connection
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
 

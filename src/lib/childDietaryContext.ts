@@ -57,17 +57,50 @@ export function getChildDietaryContext(params: {
     };
   }
 
-  // Try per-child saved dietary configuration first
+  const childSlotKey = childId === 2 ? 'child2' : 'child1';
+  const scopeKey =
+    isAccountUser && profile?.uid
+      ? profile.uid
+      : isAccountUser && typeof window !== 'undefined' && localStorage.getItem('cached_user_uid')
+      ? localStorage.getItem('cached_user_uid')!
+      : 'guest';
+
+  // 1. Try per-child Firestore dietaryConfig first
+  const remoteChildDietary = isAccountUser ? (profile?.[childSlotKey] as any)?.dietaryConfig : null;
+  if (remoteChildDietary && typeof remoteChildDietary === 'object') {
+    return {
+      childName,
+      childAge,
+      isGeneralMode: false,
+      dietType: remoteChildDietary.dietType || 'Vegetarian',
+      religiousCultural: Array.isArray(remoteChildDietary.religiousCultural) ? remoteChildDietary.religiousCultural : [],
+      customRestrictions: remoteChildDietary.customRestrictions || '',
+      foodsToAvoid: [
+        ...(Array.isArray(remoteChildDietary.foodsToAvoid) ? remoteChildDietary.foodsToAvoid : []),
+        ...(remoteChildDietary.otherFoodsToAvoid ? [String(remoteChildDietary.otherFoodsToAvoid)] : []),
+      ].filter(Boolean),
+      allergiesIntolerances: [
+        ...(Array.isArray(remoteChildDietary.allergiesIntolerances) ? remoteChildDietary.allergiesIntolerances : []),
+        ...(remoteChildDietary.otherAllergyIntolerance ? [String(remoteChildDietary.otherAllergyIntolerance)] : []),
+      ].filter(Boolean),
+      feedingStyles: Array.isArray(remoteChildDietary.feedingStyles) ? remoteChildDietary.feedingStyles : [],
+      aiInstructions: remoteChildDietary.aiInstructions || '',
+    };
+  }
+
+  // 2. Try per-child scoped localStorage configuration
   if (typeof window !== 'undefined') {
     try {
-      const savedRaw = localStorage.getItem(`child_${childId}_dietary_config`);
+      const savedRaw =
+        localStorage.getItem(`child_${scopeKey}_${childId}_dietary_config`) ||
+        (!isAccountUser ? localStorage.getItem(`child_${childId}_dietary_config`) : null);
       if (savedRaw) {
         const parsed = JSON.parse(savedRaw);
         return {
           childName,
           childAge,
           isGeneralMode: false,
-          dietType: parsed.dietType || profile?.dietType || 'Vegetarian',
+          dietType: parsed.dietType || (childId === 1 ? profile?.dietType : null) || 'Vegetarian',
           religiousCultural: Array.isArray(parsed.religiousCultural) ? parsed.religiousCultural : [],
           customRestrictions: parsed.customRestrictions || '',
           foodsToAvoid: [
@@ -87,7 +120,7 @@ export function getChildDietaryContext(params: {
     }
   }
 
-  // Guest Account defaults for Ashwath (Child 1) & Ananya (Child 2)
+  // 3. Guest Account defaults for Ashwath (Child 1) & Ananya (Child 2)
   if (!isAccountUser) {
     const demo = childId === 2 ? DEMO_ANANYA_DIET : DEMO_ASHWATH_DIET;
     return {
@@ -98,7 +131,22 @@ export function getChildDietaryContext(params: {
     };
   }
 
-  // Personal Account profile fallback + generic localStorage fallback
+  // 4. Personal Account fallback: only inherit root profile dietary fields for Child 1; Child 2 starts clean
+  if (childId === 2) {
+    return {
+      childName,
+      childAge,
+      isGeneralMode: false,
+      dietType: 'Vegetarian',
+      religiousCultural: [],
+      customRestrictions: '',
+      foodsToAvoid: [],
+      allergiesIntolerances: [],
+      feedingStyles: [],
+      aiInstructions: '',
+    };
+  }
+
   let fallbackAvoid: string[] = [];
   let fallbackAllergies: string[] = [];
   if (typeof window !== 'undefined') {

@@ -1,5 +1,7 @@
 export interface PastConsultation {
   id: string;
+  childId?: string;
+  childName?: string;
   doctorName: string;
   degrees: string;
   hospital: string;
@@ -18,6 +20,8 @@ export interface PastConsultation {
 export interface UpcomingConsultation {
   id: string;
   userId?: string;
+  childId?: string;
+  childName?: string;
   doctorName: string;
   degrees?: string;
   clinic: string;
@@ -37,6 +41,8 @@ export interface UpcomingConsultation {
 export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
   {
     id: 'past-1',
+    childId: 'child_2',
+    childName: 'Ananya',
     doctorName: "Dr. Anjali Sharma",
     degrees: "MBBS, MD (Pediatrics), DNB, FIAP",
     hospital: "Cloudnine Pediatrics",
@@ -46,17 +52,19 @@ export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
     date: "12 Aug 2026",
     time: "10:00 AM - 10:30 AM",
     status: "Completed",
-    topic: "6-Month Solid Weaning & Iron Fortification",
-    summary: "Infant tolerating stewed apple and ragi porridge well. Prescribed 1 tsp cold-pressed ghee addition and continuation of Vit D drops (400 IU/day). Growth percentile tracked at 58th percentile.",
-    vitals: "Weight: 7.8 kg • Height: 68 cm • Temp: 36.9°C (98.4°F)",
+    topic: "Infant Solid Weaning Readiness & Iron Fortification",
+    summary: "Infant feeding & reflux evaluation. Prescribed continuation of Vit D drops (400 IU/day) and dairy-free gentle soothing care. Growth percentile tracked at 58th percentile.",
+    vitals: "Weight: 6.4 kg • Height: 62 cm • Temp: 36.9°C (98.4°F)",
     prescriptionRx: [
       "Vitamin D3 Oral Drops (400 IU daily morning)",
-      "Iron-fortified ragi malt porridge with cooked apple & ghee",
-      "Next review: 9 Months MMR-1 booster & iron panel"
+      "Gentle tummy massage and burping after feeds",
+      "Next review: 6-Month complementary solids readiness check"
     ]
   },
   {
     id: 'past-2',
+    childId: 'child_1',
+    childName: 'Ashwath',
     doctorName: "Dr. Rajesh Iyer",
     degrees: "MBBS, DCH, DNB (Pediatrics)",
     hospital: "Rainbow Children's Hospital",
@@ -67,8 +75,8 @@ export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
     time: "02:30 PM - 03:00 PM",
     status: "Completed",
     topic: "Toddler Sleep Regression & Teething Protocol",
-    summary: "Evaluated 18-month sleep regression. Prescribed consistent 7:30 PM sleep hygiene routine and chilled silicon teether for lower canine eruption. Night waking reduced.",
-    vitals: "Weight: 11.2 kg • Height: 82 cm • Temp: 37.0°C (98.6°F)",
+    summary: "Evaluated toddler sleep regression and molar discomfort. Prescribed consistent 7:30 PM sleep hygiene routine and chilled silicone teether. Night waking reduced.",
+    vitals: "Weight: 12.6 kg • Height: 89 cm • Temp: 37.0°C (98.6°F)",
     prescriptionRx: [
       "Calibrated gum massage with chilled silicone teether",
       "Magnesium-rich evening snack (banana & oatmeal)",
@@ -77,6 +85,8 @@ export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
   },
   {
     id: 'past-3',
+    childId: 'child_2',
+    childName: 'Ananya',
     doctorName: "Dr. Priya Varma",
     degrees: "MBBS, MD (Pediatrics), Fellowship in Pulmonology",
     hospital: "Fortis La Femme",
@@ -87,16 +97,18 @@ export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
     time: "11:30 AM - 12:00 PM",
     status: "Completed",
     topic: "Suspected Cow Milk Protein Allergy (CMPA)",
-    summary: "Evaluated mild eczema flare after dairy introduction. Initiated 2-week dairy elimination trial with notable skin clearance. Prescribed ceramide barrier cream twice daily.",
-    vitals: "Weight: 6.9 kg • Height: 64 cm • Temp: 36.8°C (98.2°F)",
+    summary: "Evaluated mild eczema flare after dairy exposure. Initiated strict dairy elimination with notable skin clearance. Prescribed ceramide barrier cream twice daily.",
+    vitals: "Weight: 5.9 kg • Height: 60 cm • Temp: 36.8°C (98.2°F)",
     prescriptionRx: [
       "Ceramide lipid barrier moisturizing cream twice daily",
-      "Strict dairy elimination trial for next 14 days",
+      "Strict dairy-free & lactose-safe maternal/infant protocol",
       "Follow-up: Food allergen challenge reintroduction"
     ]
   },
   {
     id: 'past-4',
+    childId: 'child_1',
+    childName: 'Ashwath',
     doctorName: "Dr. Rohan Mehta",
     degrees: "MBBS, MD (Pediatrics), DNB",
     hospital: "Kokilaben Dhirubhai Ambani Hospital",
@@ -106,13 +118,13 @@ export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
     date: "05 May 2026",
     time: "04:00 PM - 04:30 PM",
     status: "Completed",
-    topic: "Early Motor Milestones & Barefoot Walking Evaluation",
-    summary: "Evaluated pull-to-stand posture and cruising balance. Feet show normal physiological infant fat pad with no rigid flatfoot pathology. Recommended barefoot sensory surface exploration.",
-    vitals: "Weight: 9.4 kg • Height: 75 cm • Temp: 36.9°C (98.4°F)",
+    topic: "Toddler Motor Milestones & Barefoot Gait Evaluation",
+    summary: "Evaluated running balance and arch development. Feet show normal physiological toddler fat pad with no rigid flatfoot pathology. Recommended barefoot outdoor grass play.",
+    vitals: "Weight: 12.1 kg • Height: 86 cm • Temp: 36.9°C (98.4°F)",
     prescriptionRx: [
       "Barefoot outdoor grass and textured floor sensory walking",
-      "Daily 30-minute interactive floor cruising obstacle play",
-      "Standard vaccination booster review at 15 months"
+      "Daily 30-minute active obstacle play",
+      "Standard vaccination booster review"
     ]
   }
 ];
@@ -120,6 +132,8 @@ export const INITIAL_PAST_CONSULTATIONS: PastConsultation[] = [
 export const INITIAL_DEMO_UPCOMING_BOOKINGS: UpcomingConsultation[] = [
   {
     id: 'up-1',
+    childId: 'child_1',
+    childName: 'Ashwath',
     doctorName: "Dr. Sunita Rao",
     degrees: "MBBS, DCH, DNB (Pediatrics)",
     clinic: "Cloudnine Hospital",
@@ -136,33 +150,21 @@ export const INITIAL_DEMO_UPCOMING_BOOKINGS: UpcomingConsultation[] = [
   }
 ];
 
-export const getSavedPastConsultations = (): PastConsultation[] => {
-  if (typeof window === 'undefined') return INITIAL_PAST_CONSULTATIONS;
-  try {
-    const raw = localStorage.getItem('tt_past_consultations');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_PAST_CONSULTATIONS;
+const getConsultationsScope = (explicitScope?: string): string => {
+  if (explicitScope) return explicitScope;
+  if (typeof window === 'undefined') return 'guest';
+  const mode = localStorage.getItem('tt_auth_mode');
+  const uid = localStorage.getItem('cached_user_uid');
+  return mode === 'account' && uid ? uid : 'guest';
 };
 
-export const savePastConsultations = (items: PastConsultation[]): void => {
-  if (typeof window === 'undefined') return;
+export const getSavedPastConsultations = (explicitScope?: string): PastConsultation[] => {
+  const scope = getConsultationsScope(explicitScope);
+  const isGuest = scope === 'guest';
+  if (typeof window === 'undefined') return isGuest ? INITIAL_PAST_CONSULTATIONS : [];
+  const key = isGuest ? 'tt_past_consultations' : `tt_past_consultations_${scope}`;
   try {
-    localStorage.setItem('tt_past_consultations', JSON.stringify(items));
-  } catch (e) {
-    console.error(e);
-  }
-};
-
-export const getSavedUpcomingConsultations = (): UpcomingConsultation[] => {
-  if (typeof window === 'undefined') return INITIAL_DEMO_UPCOMING_BOOKINGS;
-  try {
-    const raw = localStorage.getItem('tt_upcoming_consultations');
+    const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
@@ -170,13 +172,43 @@ export const getSavedUpcomingConsultations = (): UpcomingConsultation[] => {
   } catch (e) {
     console.error(e);
   }
-  return INITIAL_DEMO_UPCOMING_BOOKINGS;
+  return isGuest ? INITIAL_PAST_CONSULTATIONS : [];
 };
 
-export const saveUpcomingConsultations = (items: UpcomingConsultation[]): void => {
+export const savePastConsultations = (items: PastConsultation[], explicitScope?: string): void => {
   if (typeof window === 'undefined') return;
+  const scope = getConsultationsScope(explicitScope);
+  const key = scope === 'guest' ? 'tt_past_consultations' : `tt_past_consultations_${scope}`;
   try {
-    localStorage.setItem('tt_upcoming_consultations', JSON.stringify(items));
+    localStorage.setItem(key, JSON.stringify(items));
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+export const getSavedUpcomingConsultations = (explicitScope?: string): UpcomingConsultation[] => {
+  const scope = getConsultationsScope(explicitScope);
+  const isGuest = scope === 'guest';
+  if (typeof window === 'undefined') return isGuest ? INITIAL_DEMO_UPCOMING_BOOKINGS : [];
+  const key = isGuest ? 'tt_upcoming_consultations' : `tt_upcoming_consultations_${scope}`;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  return isGuest ? INITIAL_DEMO_UPCOMING_BOOKINGS : [];
+};
+
+export const saveUpcomingConsultations = (items: UpcomingConsultation[], explicitScope?: string): void => {
+  if (typeof window === 'undefined') return;
+  const scope = getConsultationsScope(explicitScope);
+  const key = scope === 'guest' ? 'tt_upcoming_consultations' : `tt_upcoming_consultations_${scope}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
   } catch (e) {
     console.error(e);
   }

@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { db } from '../lib/firebase';
+import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { withRetry } from '../lib/firebaseUtils';
 import { playSound } from '../lib/sounds';
@@ -75,34 +75,55 @@ export const RoutineTracker: React.FC = () => {
         ? currentAgeGroupData.evening 
         : currentAgeGroupData.bedtime;
 
-  // Load checked routines from Firestore or local storage
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
+  const activeChildKey = `child_${pageChildId}`;
+  const routineStorageKey = `checked_routines_v2_${scopeKey}_${activeChildKey}`;
+  const canUseFirestore = Boolean(user && db && user.uid !== 'guest_instant_user');
+
+  // Load checked routines from Firestore or local storage scoped to active child
   useEffect(() => {
     const fetchCheckedState = async () => {
-      if (user && db) {
+      if (canUseFirestore && user) {
         setDbLoading(true);
         try {
           const docRef = doc(db, 'user_routines', user.uid);
           const docSnap = await withRetry(() => getDoc(docRef), 'get', docRef.path);
           if (docSnap.exists()) {
             const data = docSnap.data();
-            if (data && Array.isArray(data.completedIds)) {
+            const perChildIds = data?.completedIdsByChild?.[activeChildKey];
+            if (Array.isArray(perChildIds)) {
+              setCheckedRoutines(perChildIds);
+              setDbLoading(false);
+              return;
+            }
+            if (pageChildId === 1 && Array.isArray(data?.completedIds)) {
               setCheckedRoutines(data.completedIds);
               setDbLoading(false);
               return;
             }
           }
-        } catch (error) {
+          setCheckedRoutines([]);
+          setDbLoading(false);
+          return;
+        } catch (error: any) {
+          if (error?.code === 'permission-denied') {
+            handleFirestoreError(error, 'get', `user_routines/${user.uid}`);
+          }
           console.warn("Could not sync user routines from Firestore, using local fallback:", error);
         } finally {
           setDbLoading(false);
         }
       }
       
-      // Fallback to localStorage
+      // Fallback to scoped localStorage
       try {
-        const saved = localStorage.getItem('checked_routines_v2');
+        const saved =
+          localStorage.getItem(routineStorageKey) ||
+          (!isAccountUser && pageChildId === 1 ? localStorage.getItem('checked_routines_v2') : null);
         if (saved) {
           setCheckedRoutines(JSON.parse(saved));
+        } else {
+          setCheckedRoutines([]);
         }
       } catch {
         setCheckedRoutines([]);
@@ -110,7 +131,33 @@ export const RoutineTracker: React.FC = () => {
     };
 
     fetchCheckedState();
-  }, [user]);
+  }, [user, canUseFirestore, isAccountUser, pageChildId, scopeKey, activeChildKey, routineStorageKey]);
+
+  const persistRoutineIds = async (updated: string[]) => {
+    try {
+      localStorage.setItem(routineStorageKey, JSON.stringify(updated));
+    } catch (error) {
+      console.error("Local storage fail:", error);
+    }
+
+    if (canUseFirestore && user) {
+      try {
+        const docRef = doc(db, 'user_routines', user.uid);
+        await setDoc(docRef, {
+          completedIdsByChild: {
+            [activeChildKey]: updated
+          },
+          ...(pageChildId === 1 ? { completedIds: updated } : {}),
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (error: any) {
+        if (error?.code === 'permission-denied') {
+          handleFirestoreError(error, 'write', `user_routines/${user.uid}`);
+        }
+        console.error("Error syncing checked routine to Firestore:", error);
+      }
+    }
+  };
 
   // Handle checking/unchecking routines
   const handleToggleCheck = async (id: string) => {
@@ -123,25 +170,7 @@ export const RoutineTracker: React.FC = () => {
       void trackFeatureAction('Routine Checker', 'Routine Completed', 'routine');
     }
     setCheckedRoutines(updated);
-
-    // Persist checking
-    if (user) {
-      try {
-        const docRef = doc(db, 'user_routines', user.uid);
-        await setDoc(docRef, {
-          completedIds: updated,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      } catch (error) {
-        console.error("Error syncing checked routine to Firestore:", error);
-      }
-    } else {
-      try {
-        localStorage.setItem('checked_routines_v2', JSON.stringify(updated));
-      } catch (error) {
-        console.error("Local storage fail:", error);
-      }
-    }
+    await persistRoutineIds(updated);
 
     // Check if all items in current sub-list are checked off
     const currentIds = currentRoutinesList.map(r => r.id);
@@ -158,20 +187,7 @@ export const RoutineTracker: React.FC = () => {
     const updated = Array.from(new Set([...checkedRoutines, ...currentIds]));
     setCheckedRoutines(updated);
     void trackFeatureAction('Routine Checker', 'Routine Completed', 'routine');
-
-    if (user) {
-      try {
-        const docRef = doc(db, 'user_routines', user.uid);
-        await setDoc(docRef, {
-          completedIds: updated,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      localStorage.setItem('checked_routines_v2', JSON.stringify(updated));
-    }
+    await persistRoutineIds(updated);
     setShowCelebration(true);
   };
 
@@ -180,20 +196,7 @@ export const RoutineTracker: React.FC = () => {
     const currentIds = currentRoutinesList.map(r => r.id);
     const updated = checkedRoutines.filter(x => !currentIds.includes(x));
     setCheckedRoutines(updated);
-
-    if (user) {
-      try {
-        const docRef = doc(db, 'user_routines', user.uid);
-        await setDoc(docRef, {
-          completedIds: updated,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      localStorage.setItem('checked_routines_v2', JSON.stringify(updated));
-    }
+    await persistRoutineIds(updated);
     setShowCelebration(false);
   };
 

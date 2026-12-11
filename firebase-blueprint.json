@@ -17,6 +17,26 @@
           "type": "string",
           "description": "User's last name"
         },
+        "activeChildIndex": {
+          "type": "number",
+          "description": "Currently selected child profile index (1 or 2)"
+        },
+        "child1": {
+          "type": "object",
+          "description": "Primary child profile metadata and isolated dietary configuration"
+        },
+        "child2": {
+          "type": "object",
+          "description": "Secondary child profile metadata and isolated dietary configuration"
+        },
+        "vaccinationsByChild": {
+          "type": "object",
+          "description": "Per-child map (child_1, child_2) of immunization tracker records"
+        },
+        "vaccinationsVersion": {
+          "type": "string",
+          "description": "Schema version indicator for per-child vaccination data"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -70,6 +90,8 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "The UID of the parent who logged this" },
+        "childId": { "type": "string", "description": "Scoped child identifier (e.g. child_1 or child_2)" },
+        "childName": { "type": "string", "description": "Display name of the child profile for this milestone" },
         "milestoneId": { "type": "string", "description": "ID of the milestone (e.g. crawling)" },
         "achievedAge": { "type": "number", "description": "The baby's age in months when achieved" },
         "achievedDate": { "type": "string", "description": "Approximate calendar date achieved" },
@@ -84,6 +106,8 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "The UID of the parent who booked this" },
+        "childId": { "type": "string", "description": "Scoped child identifier (e.g. child_1 or child_2)" },
+        "childName": { "type": "string", "description": "Display name of the child patient for this booking" },
         "doctorName": { "type": "string", "description": "Name of the pediatrician" },
         "specialty": { "type": "string", "description": "Specialty of the pediatrician" },
         "city": { "type": "string", "description": "Selected city" },
@@ -103,7 +127,11 @@
         "completedIds": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Array of routine item IDs completed by the user"
+          "description": "Legacy array of routine item IDs completed by primary child"
+        },
+        "completedIdsByChild": {
+          "type": "object",
+          "description": "Per-child map (child_1, child_2) of completed routine item IDs"
         },
         "updatedAt": {
           "type": "string",

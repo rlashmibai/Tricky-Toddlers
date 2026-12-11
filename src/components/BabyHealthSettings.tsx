@@ -31,7 +31,7 @@ import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
-import { ALL_VACCINES, reconcileVaccinesWithSchedule } from './VaccineTracker';
+import { ALL_VACCINES, reconcileVaccinesWithSchedule, getVaccineStorageKey, getScopedVaccinesForChild } from './VaccineTracker';
 import { ChildProfileSelector } from './ChildProfileSelector';
 import { trackFeatureAction } from '../lib/analyticsTracker';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
@@ -161,6 +161,7 @@ export const BabyHealthSettings: React.FC = () => {
   const { user, profile, childProfiles, activeChild, activeChildIndex, switchActiveChild, refreshProfile, isAccountUser } = useAuth();
   const navigate = useNavigate();
   const isGuestAccount = !isAccountUser;
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const [selectedChildId, setSelectedChildId] = useState<1 | 2>(() => activeChildIndex || 1);
 
   const guardGuestDietaryEdit = (attemptedField: string): boolean => {
@@ -280,47 +281,24 @@ export const BabyHealthSettings: React.FC = () => {
     return ['Baby-led weaning (BLW)', 'Finger foods'];
   });
 
-  // Vaccinations (strictly 0% completed by default, reconciled to updated IAP-ACVIP 2025 schedule)
-  const [vaccinations, setVaccinations] = useState<VaccineRecord[]>(() => {
-    const toRecords = (list: any[]): VaccineRecord[] =>
-      reconcileVaccinesWithSchedule(list).map(v => ({
-        id: v.id,
-        ageMilestone: v.ageMilestone,
-        vaccineName: v.vaccineName,
-        diseaseProtected: v.diseaseProtected,
-        status: v.status,
-        doseNumber: v.doseNumber,
-        recommendedDate: v.recommendedWindow,
-        dateAdministered: v.dateAdministered || '',
-        notes: v.notes || v.description || '',
-        isCustom: v.isCustom || false
-      }));
+  const toVaccineRecords = (list: any[]): VaccineRecord[] =>
+    reconcileVaccinesWithSchedule(list).map(v => ({
+      id: v.id,
+      ageMilestone: v.ageMilestone,
+      vaccineName: v.vaccineName,
+      diseaseProtected: v.diseaseProtected,
+      status: v.status,
+      doseNumber: v.doseNumber,
+      recommendedDate: v.recommendedWindow,
+      dateAdministered: v.dateAdministered || '',
+      notes: v.notes || v.description || '',
+      isCustom: v.isCustom || false
+    }));
 
-    try {
-      const savedV2 = localStorage.getItem('comprehensive_baby_vaccines_v2');
-      if (savedV2) {
-        const parsed = JSON.parse(savedV2);
-        if (Array.isArray(parsed) && parsed.length > 0) return toRecords(parsed);
-      }
-      const savedV3 = localStorage.getItem('baby_vaccinations_v3');
-      if (savedV3) {
-        const parsed = JSON.parse(savedV3);
-        if (Array.isArray(parsed) && parsed.length > 0) return toRecords(parsed);
-      }
-      const savedV2Old = localStorage.getItem('baby_vaccinations_v2');
-      if (savedV2Old) {
-        const parsed = JSON.parse(savedV2Old);
-        if (Array.isArray(parsed) && parsed.length > 0) return toRecords(parsed);
-      }
-    } catch (e) {}
-
-    // Only load profile vaccinations if explicitly set in v2+
-    if ((profile as any)?.vaccinationsVersion === 'v2' && profile?.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length > 0) {
-      return toRecords(profile.vaccinations);
-    }
-
-    return DEFAULT_VACCINES.map(v => ({ ...v, status: 'Upcoming' as const, dateAdministered: '' }));
-  });
+  // Vaccinations (strictly scoped per child & account, reconciled to IAP-ACVIP 2025 schedule)
+  const [vaccinations, setVaccinations] = useState<VaccineRecord[]>(() =>
+    toVaccineRecords(getScopedVaccinesForChild(selectedChildId, scopeKey, isAccountUser, profile))
+  );
 
   const [vaccineFilter, setVaccineFilter] = useState<'All' | 'Completed' | 'Upcoming'>('All');
   const [showAddVaccine, setShowAddVaccine] = useState(false);
@@ -333,8 +311,10 @@ export const BabyHealthSettings: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync with Firestore profile when profile updates
+  // Sync with Firestore profile when profile or active child updates
   useEffect(() => {
+    setVaccinations(toVaccineRecords(getScopedVaccinesForChild(selectedChildId, scopeKey, isAccountUser, profile)));
+
     if (!isAccountUser) {
       setParentName('Lashmi');
       const demo = selectedChildId === 2 ? CHILD_2_DEMO : CHILD_1_DEMO;
@@ -359,78 +339,65 @@ export const BabyHealthSettings: React.FC = () => {
         setParentName(rawP);
       }
       const currentProfileChild = childProfiles.find(cp => cp.id === selectedChildId) || activeChild;
-      if (currentProfileChild?.name) {
-        setBabyName(currentProfileChild.name);
-      } else if (profile.babyName || profile.childName) {
-        setBabyName(profile.babyName || profile.childName);
-      }
-      if (currentProfileChild?.birthDate) {
-        setBabyBirthDate(currentProfileChild.birthDate);
-      } else if (profile.babyBirthDate) {
-        setBabyBirthDate(profile.babyBirthDate);
-      }
-      if (profile.aiInstructions) {
-        if (!profile.aiInstructions.startsWith('Ashwath is a healthy, active toddler') && !profile.aiInstructions.startsWith('Child 1 is a healthy, active toddler')) {
-          setAiInstructions(profile.aiInstructions);
+      const resolvedName = currentProfileChild?.name || (selectedChildId === 1 ? (profile.babyName || profile.childName || 'Child 1') : 'Child 2');
+      const resolvedDob = currentProfileChild?.birthDate || (selectedChildId === 1 ? (profile.babyBirthDate || '') : '');
+      setBabyName(resolvedName);
+      setBabyBirthDate(resolvedDob);
+
+      const childSlotKey = selectedChildId === 2 ? 'child2' : 'child1';
+      const remoteDietary = (profile?.[childSlotKey] as any)?.dietaryConfig || null;
+      let localDietary: Partial<ChildDietaryConfig> | null = null;
+      try {
+        const rawSaved = localStorage.getItem(`child_${scopeKey}_${selectedChildId}_dietary_config`);
+        if (rawSaved) localDietary = JSON.parse(rawSaved);
+      } catch {}
+
+      const effectiveDietary = remoteDietary || localDietary || (selectedChildId === 1 ? profile : null);
+
+      if (effectiveDietary) {
+        if (effectiveDietary.aiInstructions && !effectiveDietary.aiInstructions.startsWith('Ashwath is a healthy, active toddler') && !effectiveDietary.aiInstructions.startsWith('Child 1 is a healthy, active toddler')) {
+          setAiInstructions(effectiveDietary.aiInstructions);
+        } else {
+          setAiInstructions(`${resolvedName} enjoys nutritious home-cooked meals and age-appropriate routines. Please keep all advice gentle, actionable, and tailored to their developmental stage.`);
         }
-      }
-      if (profile.dietType) setDietType(profile.dietType);
-      if (profile.religiousCultural && Array.isArray(profile.religiousCultural)) setReligiousCultural(profile.religiousCultural);
-      if (profile.otherReligiousPreference !== undefined) setOtherReligiousPreference(profile.otherReligiousPreference);
-      if (profile.customRestrictions !== undefined) setCustomRestrictions(profile.customRestrictions);
-      if (profile.foodsToAvoid && Array.isArray(profile.foodsToAvoid)) setFoodsToAvoid(profile.foodsToAvoid);
-      if (profile.otherFoodsToAvoid !== undefined) setOtherFoodsToAvoid(profile.otherFoodsToAvoid);
-      if (profile.allergiesIntolerances && Array.isArray(profile.allergiesIntolerances)) setAllergiesIntolerances(profile.allergiesIntolerances);
-      if (profile.otherAllergyIntolerance !== undefined) setOtherAllergyIntolerance(profile.otherAllergyIntolerance);
-      if (profile.feedingStyles && Array.isArray(profile.feedingStyles)) setFeedingStyles(profile.feedingStyles);
-      if ((profile as any)?.vaccinationsVersion === 'v2' && profile.vaccinations && Array.isArray(profile.vaccinations) && profile.vaccinations.length > 0) {
-        setVaccinations(
-          reconcileVaccinesWithSchedule(profile.vaccinations).map(v => ({
-            id: v.id,
-            ageMilestone: v.ageMilestone,
-            vaccineName: v.vaccineName,
-            diseaseProtected: v.diseaseProtected,
-            status: v.status,
-            doseNumber: v.doseNumber,
-            recommendedDate: v.recommendedWindow,
-            dateAdministered: v.dateAdministered || '',
-            notes: v.notes || v.description || '',
-            isCustom: v.isCustom || false
-          }))
-        );
+        setDietType(effectiveDietary.dietType || 'Vegetarian');
+        setReligiousCultural(Array.isArray(effectiveDietary.religiousCultural) ? effectiveDietary.religiousCultural : ['No specific restrictions']);
+        setOtherReligiousPreference(effectiveDietary.otherReligiousPreference || '');
+        setCustomRestrictions(effectiveDietary.customRestrictions || '');
+        setFoodsToAvoid(Array.isArray(effectiveDietary.foodsToAvoid) ? effectiveDietary.foodsToAvoid : []);
+        setOtherFoodsToAvoid(effectiveDietary.otherFoodsToAvoid || '');
+        setAllergiesIntolerances(Array.isArray(effectiveDietary.allergiesIntolerances) ? effectiveDietary.allergiesIntolerances : []);
+        setOtherAllergyIntolerance(effectiveDietary.otherAllergyIntolerance || '');
+        setFeedingStyles(Array.isArray(effectiveDietary.feedingStyles) ? effectiveDietary.feedingStyles : ['Baby-led weaning (BLW)', 'Finger foods']);
+      } else {
+        setAiInstructions(`${resolvedName} enjoys nutritious home-cooked meals and age-appropriate routines. Please keep all advice gentle, actionable, and tailored to their developmental stage.`);
+        setDietType('Vegetarian');
+        setReligiousCultural(['No specific restrictions']);
+        setOtherReligiousPreference('');
+        setCustomRestrictions('');
+        setFoodsToAvoid([]);
+        setOtherFoodsToAvoid('');
+        setAllergiesIntolerances([]);
+        setOtherAllergyIntolerance('');
+        setFeedingStyles(['Baby-led weaning (BLW)', 'Finger foods']);
       }
     }
-  }, [profile, isAccountUser, selectedChildId]);
+  }, [profile, isAccountUser, selectedChildId, scopeKey]);
 
   // Listen for local changes from Dedicated Vaccine Tracker
   useEffect(() => {
-    const handleStorageChange = () => {
-      try {
-        const saved = localStorage.getItem('comprehensive_baby_vaccines_v2');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setVaccinations(
-              reconcileVaccinesWithSchedule(parsed).map(v => ({
-                id: v.id,
-                ageMilestone: v.ageMilestone,
-                vaccineName: v.vaccineName,
-                diseaseProtected: v.diseaseProtected,
-                status: v.status,
-                doseNumber: v.doseNumber,
-                recommendedDate: v.recommendedWindow,
-                dateAdministered: v.dateAdministered || '',
-                notes: v.notes || v.description || '',
-                isCustom: v.isCustom || false
-              }))
-            );
-          }
-        }
-      } catch (e) {}
+    const handleVaccinesSync = (evt?: Event) => {
+      const detail = (evt as CustomEvent<{ childId?: 1 | 2; scopeKey?: string }>)?.detail;
+      if (detail && (detail.childId !== selectedChildId || detail.scopeKey !== scopeKey)) return;
+      setVaccinations(toVaccineRecords(getScopedVaccinesForChild(selectedChildId, scopeKey, isAccountUser, profile)));
     };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+    window.addEventListener('storage', handleVaccinesSync);
+    window.addEventListener('vaccinesUpdated', handleVaccinesSync);
+    return () => {
+      window.removeEventListener('storage', handleVaccinesSync);
+      window.removeEventListener('vaccinesUpdated', handleVaccinesSync);
+    };
+  }, [selectedChildId, scopeKey, isAccountUser, profile]);
 
   // Handle switching child profile for dietary preferences
   const handleSwitchChild = (targetId: 1 | 2) => {
@@ -453,34 +420,40 @@ export const BabyHealthSettings: React.FC = () => {
         aiInstructions,
       };
       try {
-        localStorage.setItem(`child_${selectedChildId}_dietary_config`, JSON.stringify(currentConfig));
+        localStorage.setItem(`child_${scopeKey}_${selectedChildId}_dietary_config`, JSON.stringify(currentConfig));
       } catch {}
     }
 
     // 2. Switch to target child and load distinct config
     setSelectedChildId(targetId);
     switchActiveChild(targetId);
+    setVaccinations(toVaccineRecords(getScopedVaccinesForChild(targetId, scopeKey, isAccountUser, profile)));
+
     const matchedProfile = childProfiles.find(cp => cp.id === targetId);
+    const targetSlotKey = targetId === 2 ? 'child2' : 'child1';
+    const remoteDietary = isAccountUser ? ((profile?.[targetSlotKey] as any)?.dietaryConfig || null) : null;
+    const legacyRootFallback = targetId === 1 ? profile : null;
+
     let targetConfig: ChildDietaryConfig = isAccountUser
       ? {
           babyName: matchedProfile?.name || (targetId === 1 ? 'Child 1' : 'Child 2'),
           babyBirthDate: matchedProfile?.birthDate || '',
-          dietType: profile?.dietType || 'Vegetarian',
-          religiousCultural: profile?.religiousCultural || ['No specific restrictions'],
-          otherReligiousPreference: profile?.otherReligiousPreference || '',
-          customRestrictions: profile?.customRestrictions || '',
-          foodsToAvoid: profile?.foodsToAvoid || [],
-          otherFoodsToAvoid: profile?.otherFoodsToAvoid || '',
-          allergiesIntolerances: profile?.allergiesIntolerances || [],
-          otherAllergyIntolerance: profile?.otherAllergyIntolerance || '',
-          feedingStyles: profile?.feedingStyles || ['Baby-led weaning (BLW)', 'Finger foods'],
-          aiInstructions: `${matchedProfile?.name || 'Child'} enjoys nutritious home-cooked meals and age-appropriate routines. Please keep all advice gentle, actionable, and tailored to their developmental stage.`,
+          dietType: remoteDietary?.dietType || legacyRootFallback?.dietType || 'Vegetarian',
+          religiousCultural: remoteDietary?.religiousCultural || legacyRootFallback?.religiousCultural || ['No specific restrictions'],
+          otherReligiousPreference: remoteDietary?.otherReligiousPreference ?? legacyRootFallback?.otherReligiousPreference ?? '',
+          customRestrictions: remoteDietary?.customRestrictions ?? legacyRootFallback?.customRestrictions ?? '',
+          foodsToAvoid: remoteDietary?.foodsToAvoid || legacyRootFallback?.foodsToAvoid || [],
+          otherFoodsToAvoid: remoteDietary?.otherFoodsToAvoid ?? legacyRootFallback?.otherFoodsToAvoid ?? '',
+          allergiesIntolerances: remoteDietary?.allergiesIntolerances || legacyRootFallback?.allergiesIntolerances || [],
+          otherAllergyIntolerance: remoteDietary?.otherAllergyIntolerance ?? legacyRootFallback?.otherAllergyIntolerance ?? '',
+          feedingStyles: remoteDietary?.feedingStyles || legacyRootFallback?.feedingStyles || ['Baby-led weaning (BLW)', 'Finger foods'],
+          aiInstructions: remoteDietary?.aiInstructions || `${matchedProfile?.name || 'Child'} enjoys nutritious home-cooked meals and age-appropriate routines. Please keep all advice gentle, actionable, and tailored to their developmental stage.`,
         }
       : (targetId === 1 ? { ...CHILD_1_DEMO } : { ...CHILD_2_DEMO });
 
-    if (isAccountUser) {
+    if (isAccountUser && !remoteDietary) {
       try {
-        const saved = localStorage.getItem(`child_${targetId}_dietary_config`);
+        const saved = localStorage.getItem(`child_${scopeKey}_${targetId}_dietary_config`);
         if (saved) {
           targetConfig = { ...targetConfig, ...JSON.parse(saved) };
         }
@@ -657,32 +630,36 @@ export const BabyHealthSettings: React.FC = () => {
         aiInstructions: aiInstructions.trim(),
       };
       try {
-        localStorage.setItem(`child_${selectedChildId}_dietary_config`, JSON.stringify(currentConfig));
+        localStorage.setItem(`child_${scopeKey}_${selectedChildId}_dietary_config`, JSON.stringify(currentConfig));
       } catch {}
 
-      // Save all dietary, religious, foods to avoid, allergies, and feeding preferences
-      localStorage.setItem('baby_diet_type', dietType);
-      localStorage.setItem('baby_religious_cultural', JSON.stringify(religiousCultural));
-      localStorage.setItem('baby_other_religious_preference', otherReligiousPreference.trim());
-      localStorage.setItem('baby_custom_restrictions', customRestrictions.trim());
-      localStorage.setItem('baby_foods_to_avoid', JSON.stringify(foodsToAvoid));
-      localStorage.setItem('baby_other_foods_to_avoid', otherFoodsToAvoid.trim());
-      localStorage.setItem('baby_allergies_intolerances', JSON.stringify(allergiesIntolerances));
-      localStorage.setItem('baby_other_allergy_intolerance', otherAllergyIntolerance.trim());
-      localStorage.setItem('baby_feeding_styles', JSON.stringify(feedingStyles));
-
-      // Maintain legacy keys for backward-compatibility
       const combinedAllergies = [
         ...allergiesIntolerances,
         ...(otherAllergyIntolerance.trim() ? [otherAllergyIntolerance.trim()] : [])
       ];
-      localStorage.setItem('baby_allergies', JSON.stringify(combinedAllergies));
-      localStorage.setItem('baby_dietary_preferences', JSON.stringify([dietType, ...religiousCultural, ...feedingStyles]));
 
-      localStorage.setItem('baby_vaccinations', JSON.stringify(vaccinations));
-      localStorage.setItem('baby_vaccinations_v2', JSON.stringify(vaccinations));
-      localStorage.setItem('baby_vaccinations_v3', JSON.stringify(vaccinations));
-      localStorage.setItem('comprehensive_baby_vaccines_v2', JSON.stringify(vaccinations));
+      if (selectedChildId === 1) {
+        localStorage.setItem('baby_diet_type', dietType);
+        localStorage.setItem('baby_religious_cultural', JSON.stringify(religiousCultural));
+        localStorage.setItem('baby_other_religious_preference', otherReligiousPreference.trim());
+        localStorage.setItem('baby_custom_restrictions', customRestrictions.trim());
+        localStorage.setItem('baby_foods_to_avoid', JSON.stringify(foodsToAvoid));
+        localStorage.setItem('baby_other_foods_to_avoid', otherFoodsToAvoid.trim());
+        localStorage.setItem('baby_allergies_intolerances', JSON.stringify(allergiesIntolerances));
+        localStorage.setItem('baby_other_allergy_intolerance', otherAllergyIntolerance.trim());
+        localStorage.setItem('baby_feeding_styles', JSON.stringify(feedingStyles));
+        localStorage.setItem('baby_allergies', JSON.stringify(combinedAllergies));
+        localStorage.setItem('baby_dietary_preferences', JSON.stringify([dietType, ...religiousCultural, ...feedingStyles]));
+        localStorage.setItem('baby_vaccinations', JSON.stringify(vaccinations));
+        localStorage.setItem('baby_vaccinations_v2', JSON.stringify(vaccinations));
+        localStorage.setItem('baby_vaccinations_v3', JSON.stringify(vaccinations));
+        localStorage.setItem('comprehensive_baby_vaccines_v2', JSON.stringify(vaccinations));
+      }
+
+      const childKey = `child_${selectedChildId}`;
+      localStorage.setItem(getVaccineStorageKey(scopeKey, selectedChildId), JSON.stringify(vaccinations));
+      window.dispatchEvent(new CustomEvent('vaccinesUpdated', { detail: { childId: selectedChildId, scopeKey } }));
+
       localStorage.setItem('needs_profile_setup', 'false');
       localStorage.setItem('profile_completed', 'true');
 
@@ -705,31 +682,39 @@ export const BabyHealthSettings: React.FC = () => {
               ...existingSlot,
               name: babyName.trim(),
               birthDate: babyBirthDate,
+              dietaryConfig: currentConfig,
             },
-            aiInstructions: aiInstructions.trim(),
-            dietType,
-            religiousCultural,
-            otherReligiousPreference: otherReligiousPreference.trim(),
-            customRestrictions: customRestrictions.trim(),
-            foodsToAvoid,
-            otherFoodsToAvoid: otherFoodsToAvoid.trim(),
-            allergiesIntolerances,
-            otherAllergyIntolerance: otherAllergyIntolerance.trim(),
-            feedingStyles,
-            allergies: combinedAllergies,
-            dietaryPreferences: [dietType, ...religiousCultural, ...feedingStyles],
-            vaccinations,
+            [`vaccinationsByChild.${childKey}`]: vaccinations,
             vaccinationsVersion: 'v2',
             needsProfileSetup: false,
             profileCompleted: true,
             updatedAt: serverTimestamp(),
           };
 
+          if (selectedChildId === 1) {
+            updatePayload.aiInstructions = aiInstructions.trim();
+            updatePayload.dietType = dietType;
+            updatePayload.religiousCultural = religiousCultural;
+            updatePayload.otherReligiousPreference = otherReligiousPreference.trim();
+            updatePayload.customRestrictions = customRestrictions.trim();
+            updatePayload.foodsToAvoid = foodsToAvoid;
+            updatePayload.otherFoodsToAvoid = otherFoodsToAvoid.trim();
+            updatePayload.allergiesIntolerances = allergiesIntolerances;
+            updatePayload.otherAllergyIntolerance = otherAllergyIntolerance.trim();
+            updatePayload.feedingStyles = feedingStyles;
+            updatePayload.allergies = combinedAllergies;
+            updatePayload.dietaryPreferences = [dietType, ...religiousCultural, ...feedingStyles];
+            updatePayload.vaccinations = vaccinations;
+          }
+
           await updateDoc(userRef, updatePayload);
           window.dispatchEvent(new CustomEvent('activeChildChanged', { detail: { index: selectedChildId } }));
           window.dispatchEvent(new Event('storage'));
           await refreshProfile();
         } catch (dbErr: any) {
+          if (dbErr?.code === 'permission-denied') {
+            handleFirestoreError(dbErr, 'update', `users/${user.uid}`);
+          }
           console.warn("Firestore update notice:", dbErr);
         }
       } else {

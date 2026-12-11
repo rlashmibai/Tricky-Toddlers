@@ -24,6 +24,8 @@ export interface AIRecipeBatchRecord {
   time: string;
   timestamp: number;
   childAgeYears: string;
+  childId?: string;
+  childName?: string;
   ingredientsInput: string;
   recipes: GeneratedRecipe[];
   sources?: RecipeSourceLink[];
@@ -34,6 +36,19 @@ const STORAGE_KEY = 'tt_ai_baby_recipe_history_v2';
 export const RECIPE_HISTORY_RESET_FLAG = 'tt_ai_recipe_fresh_start_2026_11_27';
 
 export const INITIAL_RECIPE_HISTORY: AIRecipeBatchRecord[] = [];
+
+export const getRecipeHistoryScopeKey = (explicitScope?: string): string => {
+  if (explicitScope) return explicitScope;
+  if (typeof window === 'undefined') return 'guest';
+  const mode = localStorage.getItem('tt_auth_mode');
+  const uid = localStorage.getItem('cached_user_uid');
+  return mode === 'account' && uid ? uid : 'guest';
+};
+
+const getScopedRecipeStorageKey = (explicitScope?: string): string => {
+  const scope = getRecipeHistoryScopeKey(explicitScope);
+  return scope === 'guest' ? STORAGE_KEY : `${STORAGE_KEY}_${scope}`;
+};
 
 export const ensureFreshRecipeHistory = (): void => {
   if (typeof window === 'undefined') return;
@@ -47,13 +62,14 @@ export const ensureFreshRecipeHistory = (): void => {
   }
 };
 
-export const getSavedRecipeHistory = (): AIRecipeBatchRecord[] => {
+export const getSavedRecipeHistory = (explicitScope?: string): AIRecipeBatchRecord[] => {
   if (typeof window === 'undefined') return [];
   try {
     ensureFreshRecipeHistory();
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const key = getScopedRecipeStorageKey(explicitScope);
+    const raw = localStorage.getItem(key);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+      localStorage.setItem(key, JSON.stringify([]));
       return [];
     }
     const parsed = JSON.parse(raw);
@@ -67,13 +83,14 @@ export const getSavedRecipeHistory = (): AIRecipeBatchRecord[] => {
   }
 };
 
-export const saveRecipeBatch = (record: AIRecipeBatchRecord): AIRecipeBatchRecord[] => {
+export const saveRecipeBatch = (record: AIRecipeBatchRecord, explicitScope?: string): AIRecipeBatchRecord[] => {
   if (typeof window === 'undefined') return [record];
   try {
-    const existing = getSavedRecipeHistory();
+    const key = getScopedRecipeStorageKey(explicitScope);
+    const existing = getSavedRecipeHistory(explicitScope);
     // Prepend new batch to front
     const updated = [record, ...existing.filter(r => r.id !== record.id)];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(key, JSON.stringify(updated));
     return updated;
   } catch (err) {
     console.error('Error saving AI recipe batch:', err);
@@ -81,12 +98,13 @@ export const saveRecipeBatch = (record: AIRecipeBatchRecord): AIRecipeBatchRecor
   }
 };
 
-export const deleteRecipeBatch = (id: string): AIRecipeBatchRecord[] => {
+export const deleteRecipeBatch = (id: string, explicitScope?: string): AIRecipeBatchRecord[] => {
   if (typeof window === 'undefined') return [];
   try {
-    const existing = getSavedRecipeHistory();
+    const key = getScopedRecipeStorageKey(explicitScope);
+    const existing = getSavedRecipeHistory(explicitScope);
     const updated = existing.filter(r => r.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(key, JSON.stringify(updated));
     return updated;
   } catch (err) {
     console.error('Error deleting recipe batch:', err);
@@ -94,10 +112,11 @@ export const deleteRecipeBatch = (id: string): AIRecipeBatchRecord[] => {
   }
 };
 
-export const clearAllRecipeHistory = (): AIRecipeBatchRecord[] => {
+export const clearAllRecipeHistory = (explicitScope?: string): AIRecipeBatchRecord[] => {
   if (typeof window === 'undefined') return [];
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    const key = getScopedRecipeStorageKey(explicitScope);
+    localStorage.setItem(key, JSON.stringify([]));
     return [];
   } catch (err) {
     console.error('Error clearing recipe history:', err);

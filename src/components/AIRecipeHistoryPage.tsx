@@ -34,6 +34,7 @@ import {
   Info
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
+import { useAuth } from '../lib/AuthContext';
 import { 
   GeneratedRecipe, 
   AIRecipeBatchRecord, 
@@ -45,14 +46,17 @@ import { trackFeatureAction } from '../lib/analyticsTracker';
 
 export const AIRecipeHistoryPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user, isAccountUser, childProfiles } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
 
   // State
-  const [batches, setBatches] = useState<AIRecipeBatchRecord[]>(() => getSavedRecipeHistory());
+  const [batches, setBatches] = useState<AIRecipeBatchRecord[]>(() => getSavedRecipeHistory(scopeKey));
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   
   // Filter & Search states
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedChildFilter, setSelectedChildFilter] = useState<string>('all');
   const [selectedMealType, setSelectedMealType] = useState<'All' | 'Breakfast' | 'Lunch' | 'Snack' | 'Dinner'>('All');
   const [selectedAgeGroup, setSelectedAgeGroup] = useState<string>('All');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
@@ -61,6 +65,14 @@ export const AIRecipeHistoryPage: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  // Reload history cleanly on account switch
+  useEffect(() => {
+    const loaded = getSavedRecipeHistory(scopeKey);
+    setBatches(loaded);
+    setSelectedBatchId(loaded[0]?.id || null);
+    setSelectedRecipeId(loaded[0]?.recipes?.[0]?.id || null);
+  }, [scopeKey]);
 
   // Sync initial batch & recipe selection
   useEffect(() => {
@@ -71,6 +83,46 @@ export const AIRecipeHistoryPage: React.FC = () => {
       }
     }
   }, [batches, selectedBatchId]);
+
+  const profileFilterOptions = useMemo(() => {
+    const opts: Array<{ key: string; label: string; name: string }> = [
+      { key: 'all', label: 'All Profiles', name: 'All Profiles' },
+    ];
+    const seenKeys = new Set<string>(['all']);
+    const seenNames = new Set<string>();
+
+    (childProfiles || []).forEach((cp) => {
+      const k = `child_${cp.id}`;
+      const nm = (cp.name || '').trim();
+      if (!seenKeys.has(k) && nm) {
+        opts.push({ key: k, label: nm, name: nm });
+        seenKeys.add(k);
+        seenNames.add(nm.toLowerCase());
+      }
+    });
+
+    let hasGeneral = false;
+    batches.forEach((b) => {
+      if (b.childId === 'general' || /general/i.test(b.childName || '')) {
+        hasGeneral = true;
+        return;
+      }
+      const nm = (b.childName || '').trim();
+      if (nm && !seenNames.has(nm.toLowerCase())) {
+        const k = b.childId || `name_${nm.toLowerCase()}`;
+        if (!seenKeys.has(k)) {
+          opts.push({ key: k, label: nm, name: nm });
+          seenKeys.add(k);
+          seenNames.add(nm.toLowerCase());
+        }
+      }
+    });
+
+    if (hasGeneral) {
+      opts.push({ key: 'general', label: 'General (All Ages)', name: 'General (All Ages)' });
+    }
+    return opts;
+  }, [childProfiles, batches]);
 
   // Handle ingredient checklist
   const toggleIngredientCheck = (idx: number) => {
@@ -107,14 +159,28 @@ export const AIRecipeHistoryPage: React.FC = () => {
         const matchAge = selectedAgeGroup === 'All' ||
           batch.childAgeYears.toLowerCase().includes(selectedAgeGroup.toLowerCase());
 
-        return matchQuery && matchMeal && matchAge;
+        // Child profile filter
+        let matchChild = true;
+        if (selectedChildFilter !== 'all') {
+          if (selectedChildFilter === 'general') {
+            matchChild = batch.childId === 'general' || /general/i.test(batch.childName || '');
+          } else {
+            const targetOpt = profileFilterOptions.find((o) => o.key === selectedChildFilter);
+            const targetName = targetOpt?.name?.toLowerCase() || '';
+            matchChild =
+              batch.childId === selectedChildFilter ||
+              (!!targetName && (batch.childName || '').trim().toLowerCase() === targetName);
+          }
+        }
+
+        return matchQuery && matchMeal && matchAge && matchChild;
       })
       .sort((a, b) => {
         const timeA = a.timestamp || 0;
         const timeB = b.timestamp || 0;
         return sortOrder === 'newest' ? timeB - timeA : timeA - timeB;
       });
-  }, [batches, searchQuery, selectedMealType, selectedAgeGroup, sortOrder]);
+  }, [batches, searchQuery, selectedMealType, selectedAgeGroup, selectedChildFilter, profileFilterOptions, sortOrder]);
 
   // Currently active batch and recipe
   const activeBatch = useMemo(() => {
@@ -156,7 +222,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
   const handleDeleteBatch = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     playSound('pop');
-    const updated = deleteRecipeBatch(id);
+    const updated = deleteRecipeBatch(id, scopeKey);
     setBatches(updated);
     if (selectedBatchId === id) {
       const next = updated[0] || null;
@@ -168,7 +234,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
 
   const handleClearAll = () => {
     playSound('pop');
-    clearAllRecipeHistory();
+    clearAllRecipeHistory(scopeKey);
     setBatches([]);
     setSelectedBatchId(null);
     setSelectedRecipeId(null);
@@ -391,13 +457,13 @@ export const AIRecipeHistoryPage: React.FC = () => {
         <div className="p-5 sm:p-6 rounded-3xl bg-slate-900/80 border border-white/10 shadow-xl mb-8 backdrop-blur-xl">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
             {/* Search Input */}
-            <div className="md:col-span-5 relative">
+            <div className="md:col-span-4 relative">
               <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by recipe name, pantry ingredient, texture (e.g. oats, banana, khichdi)..."
+                placeholder="Search recipe, ingredient, or texture..."
                 className="w-full bg-white/5 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 placeholder:text-white/30 font-medium"
               />
               {searchQuery && (
@@ -410,15 +476,35 @@ export const AIRecipeHistoryPage: React.FC = () => {
               )}
             </div>
 
+            {/* Child Profile Filter */}
+            <div className="md:col-span-3 relative">
+              <Baby className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={selectedChildFilter}
+                onChange={(e) => {
+                  playSound('click');
+                  setSelectedChildFilter(e.target.value);
+                }}
+                aria-label="Filter recipe history by child profile"
+                className="w-full bg-white/5 border border-white/10 rounded-2xl pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400 font-medium cursor-pointer"
+              >
+                {profileFilterOptions.map((opt) => (
+                  <option key={opt.key} value={opt.key} className="bg-slate-900 text-white">
+                    {opt.key === 'all' ? 'All Profiles' : opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Age Filter */}
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <select
                 value={selectedAgeGroup}
                 onChange={(e) => setSelectedAgeGroup(e.target.value)}
                 aria-label="Filter recipes by child age group"
                 className="w-full bg-white/5 border border-white/10 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400 font-medium cursor-pointer"
               >
-                <option value="All" className="bg-slate-900 text-white">All Child Ages</option>
+                <option value="All" className="bg-slate-900 text-white">All Ages</option>
                 <option value="0.5" className="bg-slate-900 text-white">0-6 Months (Stage 1)</option>
                 <option value="6 - 9" className="bg-slate-900 text-white">6-9 Months (Stage 2)</option>
                 <option value="9 - 12" className="bg-slate-900 text-white">9-12 Months (Stage 3)</option>
@@ -432,25 +518,26 @@ export const AIRecipeHistoryPage: React.FC = () => {
             </div>
 
             {/* Sort Order */}
-            <div className="md:col-span-2">
+            <div className="md:col-span-1">
               <select
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
                 aria-label="Sort recipe generations by date"
-                className="w-full bg-white/5 border border-white/10 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400 font-medium cursor-pointer"
+                className="w-full bg-white/5 border border-white/10 rounded-2xl px-2.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400 font-medium cursor-pointer"
               >
-                <option value="newest" className="bg-slate-900 text-white">Newest First</option>
-                <option value="oldest" className="bg-slate-900 text-white">Oldest First</option>
+                <option value="newest" className="bg-slate-900 text-white">Newest</option>
+                <option value="oldest" className="bg-slate-900 text-white">Oldest</option>
               </select>
             </div>
 
             {/* Reset Filters button */}
             <div className="md:col-span-2 flex items-center justify-end">
-              {(searchQuery || selectedMealType !== 'All' || selectedAgeGroup !== 'All') ? (
+              {(searchQuery || selectedChildFilter !== 'all' || selectedMealType !== 'All' || selectedAgeGroup !== 'All') ? (
                 <button
                   onClick={() => {
                     playSound('pop');
                     setSearchQuery('');
+                    setSelectedChildFilter('all');
                     setSelectedMealType('All');
                     setSelectedAgeGroup('All');
                   }}
@@ -539,11 +626,12 @@ export const AIRecipeHistoryPage: React.FC = () => {
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
-              {(searchQuery || selectedMealType !== 'All' || selectedAgeGroup !== 'All') && (
+              {(searchQuery || selectedChildFilter !== 'all' || selectedMealType !== 'All' || selectedAgeGroup !== 'All') && (
                 <button
                   onClick={() => {
                     playSound('pop');
                     setSearchQuery('');
+                    setSelectedChildFilter('all');
                     setSelectedMealType('All');
                     setSelectedAgeGroup('All');
                   }}
@@ -598,6 +686,10 @@ export const AIRecipeHistoryPage: React.FC = () => {
                           <span className="text-xs font-bold text-white flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5 text-emerald-400" />
                             {batch.date} • {batch.time}
+                          </span>
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 flex items-center gap-1">
+                            <Baby className="w-3 h-3" />
+                            <span>{batch.childName || childProfiles?.[0]?.name || 'Child'}</span>
                           </span>
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                             Age: {batch.childAgeYears}
@@ -687,9 +779,13 @@ export const AIRecipeHistoryPage: React.FC = () => {
                         <ChefHat className="w-6 h-6" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                             {activeRecipe.mealType}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 flex items-center gap-1">
+                            <Baby className="w-3 h-3" />
+                            <span>{activeBatch?.childName || childProfiles?.[0]?.name || 'Child'}</span>
                           </span>
                           <span className="text-xs text-white/50 font-bold">
                             For {activeBatch?.childAgeYears || 'Toddler'}

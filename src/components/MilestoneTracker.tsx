@@ -1364,16 +1364,23 @@ export const MilestoneTracker: React.FC = () => {
     setNeedsUpdateNotice(false);
   }, [pageChildId]);
 
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
+  const activeChildKey = `child_${pageChildId}`;
+  const milestoneLocalStorageKey = `milestone_logs_${scopeKey}_${activeChildKey}`;
+  const milestoneClearedKey = `milestones_user_cleared_${scopeKey}_${activeChildKey}`;
   const canUseFirestore = Boolean(user && db && user.uid !== 'guest_instant_user');
 
-  // Fetch from Firebase (and seed 2 default milestones for guest demo accounts if empty)
+  // Fetch from Firebase (and seed 2 default milestones for guest demo Child 1 only if empty)
   useEffect(() => {
-    const userClearedGuest =
-      typeof window !== 'undefined' && sessionStorage.getItem('guest_milestones_user_cleared') === 'true';
+    setLoading(true);
+    const userCleared =
+      typeof window !== 'undefined' && sessionStorage.getItem(milestoneClearedKey) === 'true';
 
     if (!canUseFirestore) {
       try {
-        const cached = localStorage.getItem('milestone_logs_guest');
+        const cached =
+          localStorage.getItem(milestoneLocalStorageKey) ||
+          (!isAccountUser && pageChildId === 1 ? localStorage.getItem('milestone_logs_guest') : null);
         if (cached) {
           const parsed = JSON.parse(cached);
           if (parsed && Object.keys(parsed).length > 0) {
@@ -1385,13 +1392,15 @@ export const MilestoneTracker: React.FC = () => {
       } catch {
         // ignore storage parse error
       }
-      if (isGuestDemo && !userClearedGuest) {
+      if (isGuestDemo && pageChildId === 1 && !userCleared) {
         setLoggedMilestones(GUEST_DEFAULT_MILESTONES);
         try {
-          localStorage.setItem('milestone_logs_guest', JSON.stringify(GUEST_DEFAULT_MILESTONES));
+          localStorage.setItem(milestoneLocalStorageKey, JSON.stringify(GUEST_DEFAULT_MILESTONES));
         } catch {
           // ignore storage write error
         }
+      } else {
+        setLoggedMilestones({});
       }
       setLoading(false);
       return;
@@ -1407,6 +1416,12 @@ export const MilestoneTracker: React.FC = () => {
         const dataMap: Record<string, LoggedMilestone> = {};
         querySnapshot.forEach((snapshotDoc) => {
           const data = snapshotDoc.data();
+          const docChildId = data.childId as string | undefined;
+          const matchesActiveChild = docChildId
+            ? docChildId === activeChildKey
+            : pageChildId === 1;
+          if (!matchesActiveChild) return;
+
           dataMap[data.milestoneId] = {
             milestoneId: data.milestoneId,
             achievedAge: data.achievedAge,
@@ -1415,13 +1430,16 @@ export const MilestoneTracker: React.FC = () => {
           };
         });
 
-        if (isGuestDemo && Object.keys(dataMap).length === 0 && !userClearedGuest) {
+        if (isGuestDemo && pageChildId === 1 && Object.keys(dataMap).length === 0 && !userCleared) {
           setLoggedMilestones(GUEST_DEFAULT_MILESTONES);
           await Promise.all(
             Object.values(GUEST_DEFAULT_MILESTONES).map((item) => {
-              const docPath = `milestones/${user!.uid}_${item.milestoneId}`;
-              return setDoc(doc(db, 'milestones', `${user!.uid}_${item.milestoneId}`), {
+              const docId = `${user!.uid}_${activeChildKey}_${item.milestoneId}`;
+              const docPath = `milestones/${docId}`;
+              return setDoc(doc(db, 'milestones', docId), {
                 userId: user!.uid,
+                childId: activeChildKey,
+                childName,
                 milestoneId: item.milestoneId,
                 achievedAge: item.achievedAge,
                 achievedDate: item.achievedDate,
@@ -1449,7 +1467,7 @@ export const MilestoneTracker: React.FC = () => {
     };
 
     fetchMilestones();
-  }, [user, isGuestDemo, canUseFirestore]);
+  }, [user, isGuestDemo, isAccountUser, canUseFirestore, pageChildId, scopeKey, activeChildKey, milestoneLocalStorageKey, milestoneClearedKey]);
 
   const handleToggleMilestone = async (milestone: MilestoneDefinition) => {
     if (savingIds[milestone.id]) return;
@@ -1467,14 +1485,19 @@ export const MilestoneTracker: React.FC = () => {
       setLoggedMilestones(nextMap);
 
       if (isGuestDemo && Object.keys(nextMap).length === 0 && typeof window !== 'undefined') {
-        sessionStorage.setItem('guest_milestones_user_cleared', 'true');
+        sessionStorage.setItem(milestoneClearedKey, 'true');
       }
 
       try {
         if (canUseFirestore && user) {
-          const docPath = `milestones/${user.uid}_${milestone.id}`;
+          const scopedDocId = `${user.uid}_${activeChildKey}_${milestone.id}`;
+          const docPath = `milestones/${scopedDocId}`;
           try {
-            await deleteDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`));
+            await deleteDoc(doc(db, 'milestones', scopedDocId));
+            // Clean up legacy unscoped Child 1 record if it existed
+            if (pageChildId === 1) {
+              await deleteDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`)).catch(() => {});
+            }
             void trackFeatureAction('Milestone Tracker', 'Milestone Unchecked', 'milestones');
           } catch (err: any) {
             if (err?.code === 'permission-denied') {
@@ -1483,7 +1506,7 @@ export const MilestoneTracker: React.FC = () => {
             throw err;
           }
         } else {
-          localStorage.setItem('milestone_logs_guest', JSON.stringify(nextMap));
+          localStorage.setItem(milestoneLocalStorageKey, JSON.stringify(nextMap));
         }
       } catch (err) {
         console.error('Error unchecking milestone:', err);
@@ -1501,7 +1524,7 @@ export const MilestoneTracker: React.FC = () => {
     // 1-click check -> record today's date immediately
     playSound('pop');
     if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('guest_milestones_user_cleared');
+      sessionStorage.removeItem(milestoneClearedKey);
     }
     const todayDate = getTodayLocalDate();
     const fallbackMidpoint = Math.round((milestone.whoRangeStart + milestone.whoRangeEnd) / 2);
@@ -1519,9 +1542,12 @@ export const MilestoneTracker: React.FC = () => {
 
     try {
       if (canUseFirestore && user) {
-        const docPath = `milestones/${user.uid}_${milestone.id}`;
+        const scopedDocId = `${user.uid}_${activeChildKey}_${milestone.id}`;
+        const docPath = `milestones/${scopedDocId}`;
         const payload = {
           userId: user.uid,
+          childId: activeChildKey,
+          childName,
           milestoneId: milestone.id,
           achievedAge: Number(achievedAge),
           achievedDate: todayDate,
@@ -1529,7 +1555,7 @@ export const MilestoneTracker: React.FC = () => {
           updatedAt: new Date().toISOString()
         };
         try {
-          await setDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`), payload);
+          await setDoc(doc(db, 'milestones', scopedDocId), payload);
           void trackFeatureAction('Milestone Tracker', 'Milestone Recorded', 'milestones');
         } catch (err: any) {
           if (err?.code === 'permission-denied') {
@@ -1538,7 +1564,7 @@ export const MilestoneTracker: React.FC = () => {
           throw err;
         }
       } else {
-        localStorage.setItem('milestone_logs_guest', JSON.stringify(nextMap));
+        localStorage.setItem(milestoneLocalStorageKey, JSON.stringify(nextMap));
       }
     } catch (err) {
       console.error('Error recording milestone:', err);
@@ -1578,10 +1604,13 @@ export const MilestoneTracker: React.FC = () => {
 
     try {
       if (canUseFirestore && user) {
-        const docPath = `milestones/${user.uid}_${milestone.id}`;
+        const scopedDocId = `${user.uid}_${activeChildKey}_${milestone.id}`;
+        const docPath = `milestones/${scopedDocId}`;
         try {
-          await setDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`), {
+          await setDoc(doc(db, 'milestones', scopedDocId), {
             userId: user.uid,
+            childId: activeChildKey,
+            childName,
             milestoneId: milestone.id,
             achievedAge: Number(updatedAge),
             achievedDate: newDate,
@@ -1595,7 +1624,7 @@ export const MilestoneTracker: React.FC = () => {
           throw err;
         }
       } else {
-        localStorage.setItem('milestone_logs_guest', JSON.stringify(nextMap));
+        localStorage.setItem(milestoneLocalStorageKey, JSON.stringify(nextMap));
       }
     } catch (err) {
       console.error('Error updating milestone date:', err);

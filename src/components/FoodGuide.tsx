@@ -608,6 +608,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
       setPageChildId(activeChildIndex);
     }
   }, [activeChildIndex]);
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const isGeneralMode = pageChildId === 'general';
   const currentChild = isGeneralMode ? undefined : (childProfiles?.find(cp => cp.id === pageChildId) || childProfiles?.[0]);
   const childName = isGeneralMode ? 'General' : (currentChild?.name || profile?.childName || profile?.babyName || profile?.toddlerName || (isAccountUser ? 'Child' : (pageChildId === 2 ? 'Ananya' : 'Ashwath')));
@@ -928,12 +929,14 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
         time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
         timestamp: Date.now(),
         childAgeYears: `${customAgeYears === 'All Ages' ? 'All Ages' : `${customAgeYears} Years`}`,
+        childId: isGeneralMode ? 'general' : `child_${pageChildId}`,
+        childName: isGeneralMode ? 'General (All Ages)' : childName,
         ingredientsInput: summaryInput,
         recipes: data.recipes,
         sources: Array.isArray(data.sources) ? data.sources : [],
       };
 
-      saveRecipeBatch(newBatch);
+      saveRecipeBatch(newBatch, scopeKey);
       setCurrentBatch(newBatch);
       playSound('pop');
       void trackFeatureAction('AI Recipe Maker', 'Recipe Generated', 'food');
@@ -996,7 +999,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
           sources: mergedSources,
         };
 
-        saveRecipeBatch(updatedBatch);
+        saveRecipeBatch(updatedBatch, scopeKey);
         setCurrentBatch(updatedBatch);
         playSound('pop');
         void trackFeatureAction('AI Recipe Maker', 'More Recipes Generated', 'food');

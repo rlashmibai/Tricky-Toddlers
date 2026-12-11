@@ -143,7 +143,8 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
 }) => {
   const navigate = useNavigate();
   const { language, getAIPromptModifier } = useLanguage();
-  const { isPremiumLocked, childProfiles, activeChildIndex, isAccountUser, profile } = useAuth();
+  const { user, isPremiumLocked, childProfiles, activeChildIndex, isAccountUser, profile } = useAuth();
+  const scopeKey = isAccountUser && user?.uid ? user.uid : 'guest';
   const [foodLensChildId, setFoodLensChildId] = useState<1 | 2 | 'general'>(() =>
     activeChildIndex === 2 ? 2 : 1
   );
@@ -308,15 +309,20 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
   const handleLogScannedDish = () => {
     if (!scanResult) return;
     playSound('pop');
-    saveLoggedMeal({
-      dishName: scanResult.name,
-      calories: scanResult.calories,
-      protein: scanResult.protein,
-      sodium: scanResult.sodium,
-      score: scanResult.score,
-      mealType: 'Meal'
-    });
-    setLoggedMealToast(`Added "${scanResult.name}" to Daily Dish Log!`);
+    saveLoggedMeal(
+      {
+        dishName: scanResult.name,
+        calories: scanResult.calories,
+        protein: scanResult.protein,
+        sodium: scanResult.sodium,
+        score: scanResult.score,
+        mealType: 'Meal',
+        childId: isFoodLensGeneral ? 'general' : `child_${foodLensChildId}`,
+        childName: isFoodLensGeneral ? 'General (All Ages)' : evalChildName,
+      },
+      scopeKey
+    );
+    setLoggedMealToast(`Added "${scanResult.name}" to Daily Dish Log (${isFoodLensGeneral ? 'General' : evalChildName})!`);
     setTimeout(() => setLoggedMealToast(null), 3500);
   };
 

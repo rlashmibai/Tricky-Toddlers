@@ -4310,81 +4310,130 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
     return null;
   };
 
-  // Resolve a geographic anchor via Geocoding REST API first, with automatic fallback to Places Text Search (New)
+  const cityGeoCache = new Map<
+    string,
+    { center: { lat: number; lng: number } | null; formattedAddress: string; viewport: any }
+  >();
+
+  const normalizeMatchStr = (value: string) =>
+    String(value || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const levenshteinDistance = (a: string, b: string): number => {
+    const m = a.length;
+    const n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      let prev = dp[0];
+      dp[0] = i;
+      for (let j = 1; j <= n; j++) {
+        const temp = dp[j];
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+        prev = temp;
+      }
+    }
+    return dp[n];
+  };
+
+  const diceSimilarity = (a: string, b: string): number => {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (a.length < 2 || b.length < 2) return 0;
+    const bigramsA = new Map<string, number>();
+    for (let i = 0; i < a.length - 1; i++) {
+      const bg = a.slice(i, i + 2);
+      bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1);
+    }
+    let overlap = 0;
+    for (let i = 0; i < b.length - 1; i++) {
+      const bg = b.slice(i, i + 2);
+      const count = bigramsA.get(bg) || 0;
+      if (count > 0) {
+        overlap++;
+        bigramsA.set(bg, count - 1);
+      }
+    }
+    return (2 * overlap) / (a.length - 1 + (b.length - 1));
+  };
+
+  const fuzzyTokenMatch = (token: string, candidateText: string): boolean => {
+    const cleanTok = normalizeMatchStr(token);
+    const cleanCand = normalizeMatchStr(candidateText);
+    if (!cleanTok || !cleanCand) return false;
+    if (cleanCand.includes(cleanTok)) return true;
+    if (cleanTok.length < 4) return false;
+    const words = cleanCand.split(/\s+/).filter(Boolean);
+    const maxDist = cleanTok.length >= 7 ? 2 : 1;
+    for (const w of words) {
+      if (Math.abs(w.length - cleanTok.length) <= 3) {
+        if (levenshteinDistance(cleanTok, w) <= maxDist) return true;
+        if (diceSimilarity(cleanTok, w) >= 0.6) return true;
+      }
+    }
+    return false;
+  };
+
+  // Resolve a geographic anchor via Places Text Search (New) & Autocomplete (avoids blocked legacy Geocoding calls)
   const resolveGeoLocation = async (
     queryText: string,
     apiKey: string,
-    options?: { postalCode?: string; regionCode?: string }
+    options?: { postalCode?: string; regionCode?: string; biasCenter?: { lat: number; lng: number } | null }
   ): Promise<{
     center: { lat: number; lng: number } | null;
     formattedAddress: string;
     viewport: any;
+    postalMatched?: boolean;
     quotaExceeded?: boolean;
   }> => {
-    try {
-      const geoUrl = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-      if (options?.postalCode) {
-        const comp = options.regionCode
-          ? `postal_code:${options.postalCode}|country:${options.regionCode}`
-          : `postal_code:${options.postalCode}`;
-        geoUrl.searchParams.set("components", comp);
-        if (queryText && queryText !== options.postalCode) {
-          geoUrl.searchParams.set("address", queryText);
-        }
-      } else {
-        geoUrl.searchParams.set("address", queryText);
+    const matchesPostal = (place: any, postalCode: string): boolean => {
+      if (!place) return false;
+      const addr = String(place.formattedAddress || "");
+      const addrRegex = new RegExp(`\\b${postalCode}\\b`);
+      if (addrRegex.test(addr)) return true;
+      if (Array.isArray(place.addressComponents)) {
+        return place.addressComponents.some(
+          (c: any) =>
+            Array.isArray(c?.types) &&
+            (c.types.includes("postal_code") || c.types.includes("postal_code_prefix")) &&
+            (String(c.longText || "").includes(postalCode) || String(c.shortText || "").includes(postalCode))
+        );
       }
-      if (options?.regionCode) {
-        geoUrl.searchParams.set("region", options.regionCode.toLowerCase());
-      }
-      geoUrl.searchParams.set("key", apiKey);
-
-      const geoResp = await fetch(geoUrl.toString());
-      if (geoResp.status === 429) {
-        return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
-      }
-      const geoData: any = await geoResp.json();
-      if (geoData?.status === "OVER_QUERY_LIMIT") {
-        return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
-      }
-      const firstGeo = geoData?.results?.[0];
-      if (geoData?.status === "OK" && firstGeo?.geometry?.location) {
-        const vp = firstGeo.geometry.viewport;
-        return {
-          center: {
-            lat: Number(firstGeo.geometry.location.lat),
-            lng: Number(firstGeo.geometry.location.lng),
-          },
-          formattedAddress: firstGeo.formatted_address || queryText,
-          viewport: vp
-            ? {
-                low: { latitude: vp.southwest?.lat, longitude: vp.southwest?.lng },
-                high: { latitude: vp.northeast?.lat, longitude: vp.northeast?.lng },
-              }
-            : null,
-        };
-      }
-    } catch {
-      // Fall through cleanly to Places API location lookup
-    }
+      return false;
+    };
 
     try {
-      const fallbackBody: any = {
+      const body: any = {
         textQuery: queryText,
-        pageSize: 1,
+        pageSize: options?.postalCode ? 3 : 1,
       };
       if (options?.regionCode) {
-        fallbackBody.regionCode = options.regionCode.toLowerCase();
+        body.regionCode = options.regionCode.toLowerCase();
       }
+      if (options?.biasCenter) {
+        body.locationBias = {
+          circle: {
+            center: { latitude: options.biasCenter.lat, longitude: options.biasCenter.lng },
+            radius: 30000.0,
+          },
+        };
+      }
+
       const placeGeoResp = await fetch("https://places.googleapis.com/v1/places:searchText", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-Goog-Api-Key": apiKey,
           "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
-          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.viewport",
+          "X-Goog-FieldMask":
+            "places.id,places.displayName,places.formattedAddress,places.location,places.viewport,places.types,places.addressComponents",
         },
-        body: JSON.stringify(fallbackBody),
+        body: JSON.stringify(body),
       });
       if (placeGeoResp.status === 429) {
         return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
@@ -4393,7 +4442,76 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
       if (placeGeoData?.error?.status === "RESOURCE_EXHAUSTED") {
         return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
       }
-      const geoPlace = placeGeoData?.places?.[0];
+
+      const candidates: any[] = Array.isArray(placeGeoData?.places) ? placeGeoData.places : [];
+      if (options?.postalCode) {
+        const matched = candidates.find((p) => matchesPostal(p, options.postalCode!));
+        if (matched?.location?.latitude != null && matched?.location?.longitude != null) {
+          return {
+            center: {
+              lat: Number(matched.location.latitude),
+              lng: Number(matched.location.longitude),
+            },
+            formattedAddress: matched.formattedAddress || matched.displayName?.text || options.postalCode,
+            viewport: matched.viewport || null,
+            postalMatched: true,
+          };
+        }
+
+        // Secondary check via Places Autocomplete for postal code before treating as invalid PIN
+        const autoResp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+          },
+          body: JSON.stringify({
+            input: options.postalCode,
+            includedRegionCodes: options.regionCode ? [options.regionCode.toLowerCase()] : ["in"],
+          }),
+        });
+        if (autoResp.status === 429) {
+          return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
+        }
+        const autoData: any = await autoResp.json();
+        const preds = Array.isArray(autoData?.suggestions) ? autoData.suggestions : [];
+        const pinPred = preds
+          .map((s: any) => s?.placePrediction)
+          .find(
+            (p: any) =>
+              p?.placeId &&
+              String(p?.text?.text || "").includes(options.postalCode!)
+          );
+        if (pinPred?.placeId) {
+          const detailResp = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(pinPred.placeId)}`, {
+            method: "GET",
+            headers: {
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+              "X-Goog-FieldMask": "id,displayName,formattedAddress,location,viewport,addressComponents",
+            },
+          });
+          if (detailResp.ok) {
+            const detail: any = await detailResp.json();
+            if (detail?.location?.latitude != null && detail?.location?.longitude != null && matchesPostal(detail, options.postalCode!)) {
+              return {
+                center: {
+                  lat: Number(detail.location.latitude),
+                  lng: Number(detail.location.longitude),
+                },
+                formattedAddress: detail.formattedAddress || pinPred.text?.text || options.postalCode,
+                viewport: detail.viewport || null,
+                postalMatched: true,
+              };
+            }
+          }
+        }
+
+        return { center: null, formattedAddress: "", viewport: null, postalMatched: false };
+      }
+
+      const geoPlace = candidates[0];
       if (geoPlace?.location?.latitude != null && geoPlace?.location?.longitude != null) {
         return {
           center: {
@@ -4405,10 +4523,31 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         };
       }
     } catch {
-      // Ignore location resolution errors and let main query execute
+      // Ignore transient location resolution errors and let caller fall back
     }
 
-    return { center: null, formattedAddress: "", viewport: null };
+    return { center: null, formattedAddress: "", viewport: null, postalMatched: false };
+  };
+
+  const getCityGeoAnchor = async (cleanCity: string, cleanState: string, apiKey: string) => {
+    const label = [cleanCity, cleanState].filter(Boolean).join(", ");
+    if (!label) {
+      return { center: null, formattedAddress: "", viewport: null, quotaExceeded: false };
+    }
+    const cacheKey = `${cleanCity.toLowerCase()}|${cleanState.toLowerCase()}`;
+    const cached = cityGeoCache.get(cacheKey);
+    if (cached) {
+      return { ...cached, quotaExceeded: false };
+    }
+    const resolved = await resolveGeoLocation(`${label}, India`, apiKey, { regionCode: "IN" });
+    if (resolved.center) {
+      cityGeoCache.set(cacheKey, {
+        center: resolved.center,
+        formattedAddress: resolved.formattedAddress,
+        viewport: resolved.viewport,
+      });
+    }
+    return resolved;
   };
 
   // Helper to format Google Places API (New) place item into real hospital record
@@ -4485,6 +4624,98 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
     "places.reviewSummary",
     "places.regularOpeningHours",
   ].join(",");
+
+  // Live Google Places Autocomplete (New) for area names, typos, hospitals, and PIN codes
+  router.post("/hospitals/autocomplete", async (req, res) => {
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "Google Maps API key not configured." });
+    }
+
+    const input = String(req.body?.input || "").trim();
+    if (input.length < 2) {
+      return res.json({ suggestions: [] });
+    }
+
+    const cleanCity = String(req.body?.city || "").trim();
+    const cleanState = String(req.body?.state || "").trim();
+    const sessionToken = typeof req.body?.sessionToken === "string" ? req.body.sessionToken : undefined;
+    const cLat = Number(req.body?.centerLat);
+    const cLng = Number(req.body?.centerLng);
+    let anchorCenter: { lat: number; lng: number } | null =
+      Number.isFinite(cLat) && Number.isFinite(cLng) && (cLat !== 0 || cLng !== 0)
+        ? { lat: cLat, lng: cLng }
+        : null;
+
+    try {
+      if (!anchorCenter && (cleanCity || cleanState)) {
+        const cityGeo = await getCityGeoAnchor(cleanCity, cleanState, apiKey);
+        if (cityGeo.quotaExceeded) {
+          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+        }
+        anchorCenter = cityGeo.center;
+      }
+
+      const body: any = {
+        input,
+        includedRegionCodes: ["in"],
+      };
+      if (sessionToken) {
+        body.sessionToken = sessionToken;
+      }
+      if (anchorCenter) {
+        body.locationBias = {
+          circle: {
+            center: { latitude: anchorCenter.lat, longitude: anchorCenter.lng },
+            radius: 30000.0,
+          },
+        };
+      }
+
+      const autoResp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (autoResp.status === 429) {
+        return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+      }
+      if (autoResp.status === 400 || autoResp.status === 403) {
+        const errPayload: any = await autoResp.json().catch(() => ({}));
+        return res.status(autoResp.status).json({
+          error: errPayload?.error?.message || "Places Autocomplete request rejected.",
+        });
+      }
+
+      const data: any = await autoResp.json();
+      if (data?.error?.status === "RESOURCE_EXHAUSTED") {
+        return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+      }
+
+      const rawSuggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
+      const suggestions = rawSuggestions
+        .map((item: any) => item?.placePrediction)
+        .filter((p: any) => p?.placeId && p?.text?.text)
+        .slice(0, 6)
+        .map((p: any) => ({
+          placeId: String(p.placeId),
+          text: String(p.text.text),
+          mainText: String(p.structuredFormat?.mainText?.text || p.text.text),
+          secondaryText: String(p.structuredFormat?.secondaryText?.text || ""),
+          types: Array.isArray(p.types) ? p.types : [],
+        }));
+
+      return res.json({ suggestions });
+    } catch (err: any) {
+      console.error("Google Places autocomplete error:", err);
+      return res.status(500).json({ error: "Failed to fetch location suggestions." });
+    }
+  });
 
   // Real Google Maps Places API (New): GPS Nearby Hospital Lookup (Zero Cooked-Up Data)
   router.post("/hospitals/nearby", async (req, res) => {
@@ -4565,7 +4796,9 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         }
       }
 
-      let hospitals = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, originCenter));
+      let hospitals = mergedPlaces
+        .map((p) => mapGooglePlaceToHospital(p, originCenter))
+        .filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
       const maxKm = clampedRadius / 1000 + 3;
       const inRadius = hospitals.filter((h) => h.distanceKm === null || h.distanceKm <= maxKm);
       if (inRadius.length > 0) {
@@ -4586,6 +4819,8 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         searchBounds,
         searchLabel: `GPS (${Math.round(clampedRadius / 1000)} km radius)`,
         searchType: "gps_nearby",
+        fallbackUsed: false,
+        matchNotice: "",
       });
     } catch (err: any) {
       console.error("Google Places nearby lookup error:", err);
@@ -4593,9 +4828,9 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
     }
   });
 
-  // Real Google Maps Places API (New) + Geocoding API: City / State / PIN / ZIP / Facility-Type Hospital Search
+  // Real Google Maps Places API (New): City / State / PIN / ZIP / Area / Typo / Facility-Type Hospital Search
   router.post("/hospitals/search", async (req, res) => {
-    const { city, state, query, centerLat, centerLng } = req.body;
+    const { city, state, query, centerLat, centerLng, placeId: requestedPlaceId } = req.body;
     const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
       return res.status(503).json({ error: "Google Maps API key not configured." });
@@ -4604,6 +4839,8 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
     const rawQuery = String(query || "").trim();
     const cleanCity = String(city || "").trim();
     const cleanState = String(state || "").trim();
+    const targetCity = cleanCity || "Bengaluru";
+    const targetState = cleanState || "Karnataka";
     const pinMatch = rawQuery.match(/\b(\d{5,6})\b/);
     const providedCenter =
       typeof centerLat === "number" &&
@@ -4621,7 +4858,223 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
       "X-Goog-FieldMask": PLACES_FIELD_MASK,
     };
 
+    const runCityFallbackSearch = async (fallbackReason?: string) => {
+      const cityGeo = await getCityGeoAnchor(targetCity, targetState, apiKey);
+      if (cityGeo.quotaExceeded) {
+        return { quotaExceeded: true as const };
+      }
+
+      const searchQuery = `Best Pediatric and Children Hospitals in ${targetCity}, ${targetState}, India`;
+      const textBody: any = {
+        textQuery: searchQuery,
+        pageSize: 20,
+        regionCode: "in",
+      };
+      if (cityGeo.center) {
+        textBody.locationBias = {
+          circle: {
+            center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
+            radius: 20000.0,
+          },
+        };
+      }
+
+      const cityRequests: Promise<Response>[] = [
+        fetch("https://places.googleapis.com/v1/places:searchText", {
+          method: "POST",
+          headers: placesHeaders,
+          body: JSON.stringify(textBody),
+        }),
+      ];
+
+      if (cityGeo.center) {
+        cityRequests.push(
+          fetch("https://places.googleapis.com/v1/places:searchNearby", {
+            method: "POST",
+            headers: placesHeaders,
+            body: JSON.stringify({
+              includedTypes: ["hospital"],
+              maxResultCount: 15,
+              rankPreference: "POPULARITY",
+              locationRestriction: {
+                circle: {
+                  center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
+                  radius: 15000.0,
+                },
+              },
+            }),
+          })
+        );
+      }
+
+      const cityResps = await Promise.all(cityRequests);
+      for (const r of cityResps) {
+        if (r.status === 429) {
+          return { quotaExceeded: true as const };
+        }
+      }
+
+      const cityPayloads: any[] = await Promise.all(cityResps.map((r) => r.json()));
+      for (const p of cityPayloads) {
+        if (p?.error?.status === "RESOURCE_EXHAUSTED") {
+          return { quotaExceeded: true as const };
+        }
+      }
+
+      const seenCity = new Set<string>();
+      const cityPlaces: any[] = [];
+      for (const payload of cityPayloads) {
+        if (Array.isArray(payload?.places)) {
+          for (const p of payload.places) {
+            if (p?.id && !seenCity.has(p.id)) {
+              seenCity.add(p.id);
+              cityPlaces.push(p);
+            }
+          }
+        }
+      }
+
+      const originRef =
+        cityGeo.center ||
+        (cityPlaces[0]?.location ? { lat: cityPlaces[0].location.latitude, lng: cityPlaces[0].location.longitude } : null);
+      const hospitals = cityPlaces
+        .map((p) => mapGooglePlaceToHospital(p, originRef))
+        .filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+      const searchBounds = computeSearchBounds(
+        [cityGeo.center, ...hospitals.slice(0, 12).map((h) => h.location)],
+        cityGeo.viewport
+      );
+
+      return {
+        quotaExceeded: false as const,
+        payload: {
+          hospitals,
+          totalCount: hospitals.length,
+          source: "google_places_api_live",
+          queryUsed: searchQuery,
+          searchCenter: originRef,
+          searchBounds,
+          searchLabel: fallbackReason ? `${targetCity}, ${targetState}` : targetCity,
+          searchType: fallbackReason ? "closest_match" : "city_browse",
+          fallbackUsed: Boolean(fallbackReason),
+          matchNotice: fallbackReason || "",
+        },
+      };
+    };
+
     try {
+      // Case 0: Direct placeId selection from Autocomplete suggestion
+      if (typeof requestedPlaceId === "string" && requestedPlaceId.trim()) {
+        const cleanPlaceId = requestedPlaceId.trim();
+        const detailResp = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(cleanPlaceId)}`, {
+          method: "GET",
+          headers: {
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+            "X-Goog-FieldMask":
+              "id,displayName,formattedAddress,location,viewport,types,rating,userRatingCount,nationalPhoneNumber,internationalPhoneNumber,websiteUri,primaryType,primaryTypeDisplayName,businessStatus,editorialSummary,googleMapsUri,googleMapsLinks,reviews,reviewSummary,regularOpeningHours",
+          },
+        });
+        if (detailResp.status === 429) {
+          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+        }
+        if (detailResp.ok) {
+          const detail: any = await detailResp.json();
+          if (detail?.location?.latitude != null && detail?.location?.longitude != null) {
+            const selectedCenter = {
+              lat: Number(detail.location.latitude),
+              lng: Number(detail.location.longitude),
+            };
+            const isMedicalPlace =
+              Array.isArray(detail.types) &&
+              detail.types.some((t: string) => ["hospital", "doctor", "medical_lab", "pharmacy"].includes(t));
+            const areaLabel = detail.displayName?.text || detail.formattedAddress || rawQuery;
+
+            const [textResp, nearbyResp] = await Promise.all([
+              fetch("https://places.googleapis.com/v1/places:searchText", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  textQuery: isMedicalPlace
+                    ? `${areaLabel} ${detail.formattedAddress || ""}`
+                    : `pediatric children maternity hospital clinic in ${detail.formattedAddress || areaLabel}`,
+                  pageSize: 20,
+                  regionCode: "in",
+                  locationBias: {
+                    circle: {
+                      center: { latitude: selectedCenter.lat, longitude: selectedCenter.lng },
+                      radius: 10000.0,
+                    },
+                  },
+                }),
+              }),
+              fetch("https://places.googleapis.com/v1/places:searchNearby", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  includedTypes: ["hospital", "doctor"],
+                  maxResultCount: 20,
+                  rankPreference: "DISTANCE",
+                  locationRestriction: {
+                    circle: {
+                      center: { latitude: selectedCenter.lat, longitude: selectedCenter.lng },
+                      radius: 10000.0,
+                    },
+                  },
+                }),
+              }),
+            ]);
+
+            if (textResp.status === 429 || nearbyResp.status === 429) {
+              return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+            }
+
+            const [tData, nData]: any[] = await Promise.all([textResp.json(), nearbyResp.json()]);
+            const seen = new Set<string>();
+            const merged: any[] = [];
+            if (isMedicalPlace && detail.id) {
+              seen.add(detail.id);
+              merged.push(detail);
+            }
+            for (const list of [tData?.places, nData?.places]) {
+              if (Array.isArray(list)) {
+                for (const p of list) {
+                  if (p?.id && !seen.has(p.id)) {
+                    seen.add(p.id);
+                    merged.push(p);
+                  }
+                }
+              }
+            }
+
+            let hospitals = merged
+              .map((p) => mapGooglePlaceToHospital(p, selectedCenter))
+              .filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+            const nearby = hospitals.filter((h) => h.distanceKm === null || h.distanceKm <= 25);
+            if (nearby.length > 0) hospitals = nearby;
+
+            if (hospitals.length > 0) {
+              const searchBounds = computeSearchBounds(
+                [selectedCenter, ...hospitals.slice(0, 12).map((h) => h.location)],
+                detail.viewport
+              );
+              return res.json({
+                hospitals,
+                totalCount: hospitals.length,
+                source: "google_places_api_live",
+                queryUsed: areaLabel,
+                searchCenter: selectedCenter,
+                searchBounds,
+                searchLabel: areaLabel,
+                searchType: isMedicalPlace ? "text_search" : "area_search",
+                fallbackUsed: false,
+                matchNotice: "",
+              });
+            }
+          }
+        }
+      }
+
       // Case 1: User searched by PIN / ZIP code (e.g., 560100, 10001, "pediatric hospital 560100")
       if (pinMatch) {
         const pinCode = pinMatch[1];
@@ -4639,6 +5092,17 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
 
         if (geoResolved.quotaExceeded) {
           return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+        }
+
+        // Invalid / unrecognized PIN (e.g. 999999 or fake code) -> closest match for selected State & City
+        if (!geoResolved.postalMatched || !geoResolved.center) {
+          const fallbackRes = await runCityFallbackSearch(
+            `PIN/ZIP "${pinCode}" was not found — showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
         }
 
         const pinCenter = geoResolved.center;
@@ -4668,16 +5132,14 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
           pediatricTextBody.regionCode = "in";
         }
 
-        if (pinCenter) {
-          const biasCircle = {
-            circle: {
-              center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
-              radius: 10000.0,
-            },
-          };
-          generalTextBody.locationBias = biasCircle;
-          pediatricTextBody.locationBias = biasCircle;
-        }
+        const biasCircle = {
+          circle: {
+            center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
+            radius: 10000.0,
+          },
+        };
+        generalTextBody.locationBias = biasCircle;
+        pediatricTextBody.locationBias = biasCircle;
 
         const requests: Promise<Response>[] = [
           fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -4690,27 +5152,22 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
             headers: placesHeaders,
             body: JSON.stringify(pediatricTextBody),
           }),
-        ];
-
-        if (pinCenter) {
-          requests.push(
-            fetch("https://places.googleapis.com/v1/places:searchNearby", {
-              method: "POST",
-              headers: placesHeaders,
-              body: JSON.stringify({
-                includedTypes: wantsClinicFocus ? ["hospital", "doctor"] : ["hospital"],
-                maxResultCount: 20,
-                rankPreference: "DISTANCE",
-                locationRestriction: {
-                  circle: {
-                    center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
-                    radius: 12000.0,
-                  },
+          fetch("https://places.googleapis.com/v1/places:searchNearby", {
+            method: "POST",
+            headers: placesHeaders,
+            body: JSON.stringify({
+              includedTypes: wantsClinicFocus ? ["hospital", "doctor"] : ["hospital"],
+              maxResultCount: 20,
+              rankPreference: "DISTANCE",
+              locationRestriction: {
+                circle: {
+                  center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
+                  radius: 12000.0,
                 },
-              }),
-            })
-          );
-        }
+              },
+            }),
+          }),
+        ];
 
         const responses = await Promise.all(requests);
         for (const r of responses) {
@@ -4742,7 +5199,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         let hospitals = mergedPlaces
           .map((p) => mapGooglePlaceToHospital(p, pinCenter))
           .filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
-        if (pinCenter && hospitals.length > 0) {
+        if (hospitals.length > 0) {
           const hasRichDetails = (h: any) =>
             h.userRatingCount > 0 || Boolean(h.phone) || Boolean(h.websiteUri) || (h.weekdayHours?.length ?? 0) > 0;
           hospitals.sort((a, b) => {
@@ -4754,6 +5211,16 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
           if (nearbyOnly.length > 0) {
             hospitals = nearbyOnly;
           }
+        }
+
+        if (hospitals.length === 0) {
+          const fallbackRes = await runCityFallbackSearch(
+            `No hospitals found near PIN "${pinCode}" — showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
         }
 
         const finalCenter = pinCenter || hospitals[0]?.location || null;
@@ -4772,10 +5239,12 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
           searchLabel,
           searchType: "postal_code",
           postalCode: pinCode,
+          fallbackUsed: false,
+          matchNotice: "",
         });
       }
 
-      // Case 2: Facility type query (e.g. "hospital", "pediatric clinic", "maternity") OR specific name / locality
+      // Case 2: Facility type query OR locality/area (including typos like "jayanager") OR hospital name OR wrong/invalid query
       if (rawQuery) {
         const GENERIC_FACILITY_TERMS = new Set([
           "hospital",
@@ -4834,13 +5303,13 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         const isFacilityTypeQuery =
           tokens.length > 0 && tokens.every((tok) => GENERIC_FACILITY_TERMS.has(tok));
 
-        // Resolve geographic anchor for the selected city / GPS area
+        // Resolve geographic anchor for the selected city / state / GPS area
         const cityLabel = [cleanCity, cleanState].filter(Boolean).join(", ");
         let anchorCenter = providedCenter;
         let anchorViewport: any = null;
 
         if (!anchorCenter && cityLabel) {
-          const cityGeo = await resolveGeoLocation(`${cityLabel}, India`, apiKey, { regionCode: "IN" });
+          const cityGeo = await getCityGeoAnchor(cleanCity, cleanState, apiKey);
           if (cityGeo.quotaExceeded) {
             return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
           }
@@ -4857,6 +5326,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
           const textBody: any = {
             textQuery: `${rawQuery}${areaPhrase}`.trim(),
             pageSize: 20,
+            regionCode: "in",
           };
           if (wantsHospitalType && !wantsClinicType) {
             textBody.includedType = "hospital";
@@ -4945,6 +5415,16 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
             h.userRatingCount > 0 || Boolean(h.phone) || Boolean(h.websiteUri) || (h.weekdayHours?.length ?? 0) > 0;
           hospitals.sort((a, b) => (hasRichDetails(b) ? 1 : 0) - (hasRichDetails(a) ? 1 : 0));
 
+          if (hospitals.length === 0) {
+            const fallbackRes = await runCityFallbackSearch(
+              `No "${rawQuery}" matches found — showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+            );
+            if (fallbackRes.quotaExceeded) {
+              return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+            }
+            return res.json(fallbackRes.payload);
+          }
+
           const resolvedCenter = anchorCenter || hospitals[0]?.location || null;
           const searchBounds = computeSearchBounds(
             [anchorCenter, ...hospitals.slice(0, 12).map((h) => h.location)],
@@ -4960,12 +5440,242 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
             searchBounds,
             searchLabel: cleanCity ? `${rawQuery} in ${cleanCity}` : rawQuery,
             searchType: "facility_type",
+            fallbackUsed: false,
+            matchNotice: "",
           });
         }
 
-        // Named hospital or locality query (supports both local city match & wider/explicit place names)
-        const hasHospitalWord = /\b(hospital|clinic|medical|institute|centre|center|nursing)\b/i.test(rawQuery);
-        const queryStem = hasHospitalWord ? rawQuery : `${rawQuery} hospital`;
+        // First use Places Autocomplete (New) to resolve areas & spell-correct typos (e.g. "jayanager" -> "Jayanagar, Bengaluru")
+        const specificTokens = tokens.filter((t) => !GENERIC_FACILITY_TERMS.has(t));
+        const cityNorm = normalizeMatchStr(cleanCity);
+        const stateNorm = normalizeMatchStr(cleanState);
+
+        let bestPrediction: {
+          placeId: string;
+          text: string;
+          mainText: string;
+          secondaryText: string;
+          types: string[];
+          isGeographic: boolean;
+          matchesCityOrState: boolean;
+        } | null = null;
+
+        try {
+          const autoBody: any = {
+            input: rawQuery,
+            includedRegionCodes: ["in"],
+          };
+          if (anchorCenter) {
+            autoBody.locationBias = {
+              circle: {
+                center: { latitude: anchorCenter.lat, longitude: anchorCenter.lng },
+                radius: 35000.0,
+              },
+            };
+          }
+          const autoResp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+            },
+            body: JSON.stringify(autoBody),
+          });
+          if (autoResp.status === 429) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          const autoData: any = await autoResp.json();
+          if (autoData?.error?.status === "RESOURCE_EXHAUSTED") {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+
+          const preds = (Array.isArray(autoData?.suggestions) ? autoData.suggestions : [])
+            .map((s: any) => s?.placePrediction)
+            .filter((p: any) => p?.placeId && p?.text?.text);
+
+          const GEO_TYPES = new Set([
+            "locality",
+            "sublocality",
+            "sublocality_level_1",
+            "sublocality_level_2",
+            "neighborhood",
+            "postal_code",
+            "administrative_area_level_2",
+            "administrative_area_level_3",
+            "political",
+            "geocode",
+          ]);
+          const MEDICAL_TYPES = new Set(["hospital", "doctor", "medical_lab", "pharmacy"]);
+
+          let topScore = -1;
+          for (const p of preds) {
+            const fullText = String(p.text.text);
+            const mainText = String(p.structuredFormat?.mainText?.text || fullText);
+            const secondaryText = String(p.structuredFormat?.secondaryText?.text || "");
+            const pTypes: string[] = Array.isArray(p.types) ? p.types : [];
+            const isGeo = pTypes.some((t) => GEO_TYPES.has(t)) && !pTypes.some((t) => MEDICAL_TYPES.has(t));
+            const normFull = normalizeMatchStr(fullText);
+            const matchesCityOrState =
+              (cityNorm && normFull.includes(cityNorm)) || (stateNorm && normFull.includes(stateNorm));
+
+            const matchedCount = specificTokens.reduce(
+              (acc, tok) => acc + (fuzzyTokenMatch(tok, `${mainText} ${fullText}`) ? 1 : 0),
+              0
+            );
+            if (specificTokens.length > 0 && matchedCount === 0) continue;
+
+            const score = matchedCount * 10 + (matchesCityOrState ? 5 : 0) + (isGeo ? 2 : 0);
+            if (score > topScore) {
+              topScore = score;
+              bestPrediction = {
+                placeId: String(p.placeId),
+                text: fullText,
+                mainText,
+                secondaryText,
+                types: pTypes,
+                isGeographic: isGeo,
+                matchesCityOrState: Boolean(matchesCityOrState),
+              };
+            }
+          }
+        } catch {
+          // Autocomplete best-effort — continue cleanly to Text Search
+        }
+
+        // If Autocomplete resolved a locality/area/sublocality (e.g. "jayanager" -> "Jayanagar, Bengaluru, Karnataka"),
+        // center the search directly on that resolved area!
+        if (bestPrediction && bestPrediction.isGeographic) {
+          let areaCenter: { lat: number; lng: number } | null = null;
+          let areaViewport: any = null;
+          let areaFormatted = bestPrediction.text;
+
+          try {
+            const placeResp = await fetch(
+              `https://places.googleapis.com/v1/places/${encodeURIComponent(bestPrediction.placeId)}`,
+              {
+                method: "GET",
+                headers: {
+                  "X-Goog-Api-Key": apiKey,
+                  "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+                  "X-Goog-FieldMask": "id,displayName,formattedAddress,location,viewport",
+                },
+              }
+            );
+            if (placeResp.status === 429) {
+              return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+            }
+            if (placeResp.ok) {
+              const placeDetail: any = await placeResp.json();
+              if (placeDetail?.location?.latitude != null && placeDetail?.location?.longitude != null) {
+                areaCenter = {
+                  lat: Number(placeDetail.location.latitude),
+                  lng: Number(placeDetail.location.longitude),
+                };
+                areaViewport = placeDetail.viewport || null;
+                areaFormatted = placeDetail.formattedAddress || bestPrediction.text;
+              }
+            }
+          } catch {
+            // Fall through cleanly
+          }
+
+          if (areaCenter) {
+            const areaRequests: Promise<Response>[] = [
+              fetch("https://places.googleapis.com/v1/places:searchText", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  textQuery: `pediatric children maternity hospital clinic in ${areaFormatted}`,
+                  pageSize: 20,
+                  regionCode: "in",
+                  locationBias: {
+                    circle: {
+                      center: { latitude: areaCenter.lat, longitude: areaCenter.lng },
+                      radius: 8000.0,
+                    },
+                  },
+                }),
+              }),
+              fetch("https://places.googleapis.com/v1/places:searchNearby", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  includedTypes: ["hospital", "doctor"],
+                  maxResultCount: 20,
+                  rankPreference: "DISTANCE",
+                  locationRestriction: {
+                    circle: {
+                      center: { latitude: areaCenter.lat, longitude: areaCenter.lng },
+                      radius: 8000.0,
+                    },
+                  },
+                }),
+              }),
+            ];
+
+            const areaResps = await Promise.all(areaRequests);
+            for (const r of areaResps) {
+              if (r.status === 429) {
+                return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+              }
+            }
+            const areaPayloads: any[] = await Promise.all(areaResps.map((r) => r.json()));
+            for (const p of areaPayloads) {
+              if (p?.error?.status === "RESOURCE_EXHAUSTED") {
+                return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+              }
+            }
+
+            const seenArea = new Set<string>();
+            const areaPlaces: any[] = [];
+            for (const payload of areaPayloads) {
+              if (Array.isArray(payload?.places)) {
+                for (const p of payload.places) {
+                  if (p?.id && !seenArea.has(p.id)) {
+                    seenArea.add(p.id);
+                    areaPlaces.push(p);
+                  }
+                }
+              }
+            }
+
+            let hospitals = areaPlaces
+              .map((p) => mapGooglePlaceToHospital(p, areaCenter))
+              .filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+            const nearby = hospitals.filter((h) => h.distanceKm === null || h.distanceKm <= 20);
+            if (nearby.length > 0) hospitals = nearby;
+
+            if (hospitals.length > 0) {
+              const wasTypoCorrected =
+                normalizeMatchStr(bestPrediction.mainText) !== normalizeMatchStr(rawQuery);
+              const searchBounds = computeSearchBounds(
+                [areaCenter, ...hospitals.slice(0, 12).map((h) => h.location)],
+                areaViewport
+              );
+              return res.json({
+                hospitals,
+                totalCount: hospitals.length,
+                source: "google_places_api_live",
+                queryUsed: bestPrediction.mainText,
+                correctedQuery: wasTypoCorrected ? bestPrediction.mainText : undefined,
+                searchCenter: areaCenter,
+                searchBounds,
+                searchLabel: bestPrediction.mainText,
+                searchType: "area_search",
+                fallbackUsed: wasTypoCorrected,
+                matchNotice: wasTypoCorrected
+                  ? `Showing closest hospitals for "${bestPrediction.mainText}" (matched from "${rawQuery}").`
+                  : "",
+              });
+            }
+          }
+        }
+
+        // Named hospital or specific text query (also handles medical typo matches & fallback to city/state)
+        const queryInput = bestPrediction?.mainText || rawQuery;
+        const hasHospitalWord = /\b(hospital|clinic|medical|institute|centre|center|nursing)\b/i.test(queryInput);
+        const queryStem = hasHospitalWord ? queryInput : `${queryInput} hospital`;
         const scopedQuery = `${queryStem}${cleanCity ? ` ${cleanCity}` : ""}${cleanState ? ` ${cleanState}` : ""}`
           .replace(/\s+/g, " ")
           .trim();
@@ -4974,6 +5684,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         const scopedBody: any = {
           textQuery: scopedQuery,
           pageSize: 20,
+          regionCode: "in",
         };
         if (anchorCenter) {
           scopedBody.locationBias = {
@@ -4987,6 +5698,7 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
         const broadBody: any = {
           textQuery: broadQuery,
           pageSize: 20,
+          regionCode: "in",
         };
 
         const [resp, broadResp] = await Promise.all([
@@ -5011,19 +5723,16 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
           return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
         }
 
-        const seen = new Set<string>();
-        const places: any[] = [];
         const primaryList = Array.isArray(data?.places) ? data.places : [];
         const secondaryList = Array.isArray(broadData?.places) ? broadData.places : [];
 
-        const queryTokens = rawQuery
-          .toLowerCase()
-          .split(/\s+/)
-          .filter((t) => t.length > 2 && !["hospital", "clinic", "medical", "india", "the", "and"].includes(t));
         const scorePlaceMatch = (p: any) => {
-          const hay = `${p?.displayName?.text || ""} ${p?.formattedAddress || ""}`.toLowerCase();
-          return queryTokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
+          const hay = `${p?.displayName?.text || ""} ${p?.formattedAddress || ""}`;
+          return specificTokens.reduce((acc, tok) => acc + (fuzzyTokenMatch(tok, hay) ? 1 : 0), 0);
         };
+
+        const seen = new Set<string>();
+        const places: any[] = [];
         const topPrimaryScore = primaryList[0] ? scorePlaceMatch(primaryList[0]) : 0;
         const topSecondaryScore = secondaryList[0] ? scorePlaceMatch(secondaryList[0]) : 0;
         const preferBroad = primaryList.length === 0 || (topSecondaryScore > topPrimaryScore && primaryList.length < 3);
@@ -5038,118 +5747,65 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
           }
         }
 
-        const hospitals = places.map((p) => mapGooglePlaceToHospital(p, anchorCenter));
+        const anyMeaningfulTokenMatch =
+          specificTokens.length === 0 ||
+          Boolean(bestPrediction) ||
+          places.some((p) => scorePlaceMatch(p) > 0);
+
+        // Wrong / unrecognizable query (e.g. gibberish "xyznotaplace123") -> closest match in selected State & City
+        if (!anyMeaningfulTokenMatch || places.length === 0) {
+          const fallbackRes = await runCityFallbackSearch(
+            `No exact match for "${rawQuery}" — showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
+        }
+
+        const hospitals = places
+          .map((p) => mapGooglePlaceToHospital(p, anchorCenter))
+          .filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+
+        if (hospitals.length === 0) {
+          const fallbackRes = await runCityFallbackSearch(
+            `No open hospitals matched "${rawQuery}" — showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
+        }
+
         const resolvedCenter = hospitals[0]?.location || anchorCenter || null;
         const searchBounds = computeSearchBounds(hospitals.slice(0, 12).map((h) => h.location));
+        const wasTypoCorrected =
+          Boolean(bestPrediction?.mainText) &&
+          normalizeMatchStr(bestPrediction!.mainText) !== normalizeMatchStr(rawQuery);
 
         return res.json({
           hospitals,
           totalCount: hospitals.length,
           source: "google_places_api_live",
           queryUsed: preferBroad ? broadQuery : scopedQuery,
+          correctedQuery: wasTypoCorrected ? bestPrediction!.mainText : undefined,
           searchCenter: resolvedCenter,
           searchBounds,
-          searchLabel: rawQuery,
+          searchLabel: wasTypoCorrected ? bestPrediction!.mainText : rawQuery,
           searchType: "text_search",
+          fallbackUsed: wasTypoCorrected,
+          matchNotice: wasTypoCorrected
+            ? `Showing hospitals for "${bestPrediction!.mainText}" (closest match for "${rawQuery}").`
+            : "",
         });
       }
 
       // Case 3: Default City & State browse
-      const targetCity = cleanCity || "Bengaluru";
-      const targetState = cleanState || "Karnataka";
-      const cityGeo = await resolveGeoLocation(`${targetCity}, ${targetState}, India`, apiKey, {
-        regionCode: "IN",
-      });
-      if (cityGeo.quotaExceeded) {
+      const defaultCityRes = await runCityFallbackSearch();
+      if (defaultCityRes.quotaExceeded) {
         return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
       }
-
-      const searchQuery = `Best Pediatric and Children Hospitals in ${targetCity}, ${targetState}, India`;
-      const textBody: any = {
-        textQuery: searchQuery,
-        pageSize: 20,
-      };
-      if (cityGeo.center) {
-        textBody.locationBias = {
-          circle: {
-            center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
-            radius: 20000.0,
-          },
-        };
-      }
-
-      const cityRequests: Promise<Response>[] = [
-        fetch("https://places.googleapis.com/v1/places:searchText", {
-          method: "POST",
-          headers: placesHeaders,
-          body: JSON.stringify(textBody),
-        }),
-      ];
-
-      if (cityGeo.center) {
-        cityRequests.push(
-          fetch("https://places.googleapis.com/v1/places:searchNearby", {
-            method: "POST",
-            headers: placesHeaders,
-            body: JSON.stringify({
-              includedTypes: ["hospital"],
-              maxResultCount: 15,
-              rankPreference: "POPULARITY",
-              locationRestriction: {
-                circle: {
-                  center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
-                  radius: 15000.0,
-                },
-              },
-            }),
-          })
-        );
-      }
-
-      const cityResps = await Promise.all(cityRequests);
-      for (const r of cityResps) {
-        if (r.status === 429) {
-          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
-        }
-      }
-
-      const cityPayloads: any[] = await Promise.all(cityResps.map((r) => r.json()));
-      for (const p of cityPayloads) {
-        if (p?.error?.status === "RESOURCE_EXHAUSTED") {
-          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
-        }
-      }
-
-      const seenCity = new Set<string>();
-      const cityPlaces: any[] = [];
-      for (const payload of cityPayloads) {
-        if (Array.isArray(payload?.places)) {
-          for (const p of payload.places) {
-            if (p?.id && !seenCity.has(p.id)) {
-              seenCity.add(p.id);
-              cityPlaces.push(p);
-            }
-          }
-        }
-      }
-
-      const originRef = cityGeo.center || (cityPlaces[0]?.location ? { lat: cityPlaces[0].location.latitude, lng: cityPlaces[0].location.longitude } : null);
-      const hospitals = cityPlaces.map((p) => mapGooglePlaceToHospital(p, originRef));
-      const searchBounds = computeSearchBounds(
-        [cityGeo.center, ...hospitals.slice(0, 12).map((h) => h.location)],
-        cityGeo.viewport
-      );
-
-      return res.json({
-        hospitals,
-        totalCount: hospitals.length,
-        source: "google_places_api_live",
-        queryUsed: searchQuery,
-        searchCenter: originRef,
-        searchBounds,
-        searchLabel: targetCity,
-        searchType: "city_browse",
-      });
+      return res.json(defaultCityRes.payload);
     } catch (err: any) {
       console.error("Google Places text search error:", err);
       return res.status(500).json({ error: "Failed to search Google Places API for hospitals." });
