@@ -717,7 +717,7 @@ export const ToddlerVideoLibrary: React.FC<ToddlerVideoLibraryProps> = ({ onGoHo
             <h1 className="text-lg sm:text-3xl lg:text-4xl xl:text-5xl font-black text-white tracking-tight mb-2 text-balance">
               Pediatric Guidance <span className="bg-gradient-to-r from-cheerful-yellow via-amber-300 to-purple-300 bg-clip-text text-transparent">On Demand</span>
             </h1>
-            <p className="text-[11px] sm:text-xs lg:text-[15px] text-purple-100/80 font-medium leading-snug lg:leading-relaxed">
+            <p className="text-xs sm:text-sm lg:text-[15px] text-purple-100/85 font-medium leading-relaxed">
               Bite-sized, evidence-backed video lessons from top pediatric sleep consultants, speech therapists, and child behavior experts.
             </p>
           </div>

@@ -42,8 +42,8 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
           <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300">
             Select Option:
           </span>
-          <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
-            (Click checkbox to select for {sectionContextName})
+          <span className="text-xs text-slate-400 font-medium hidden sm:inline">
+            (Tap to select for {sectionContextName})
           </span>
         </div>
 
@@ -84,8 +84,8 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
                 </div>
 
                 <div className="flex flex-col min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-sm sm:text-lg font-black tracking-tight leading-tight break-words sm:truncate ${
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className={`text-sm sm:text-base lg:text-lg font-black tracking-tight leading-snug break-words ${
                       isGeneralSelected ? 'text-white' : 'text-slate-200'
                     }`}>
                       General
@@ -156,8 +156,8 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
                 </div>
 
                 <div className="flex flex-col min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-sm sm:text-lg font-black tracking-tight leading-tight break-words sm:truncate ${
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className={`text-sm sm:text-base lg:text-lg font-black tracking-tight leading-snug break-words ${
                       isSelected ? 'text-white' : 'text-slate-200'
                     }`}>
                       {cp.name}

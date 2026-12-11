@@ -2285,26 +2285,26 @@ export const ExpertPediatricianSection: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-10 space-y-10 sm:space-y-14 text-left text-slate-100 font-sans mb-16">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-6 sm:space-y-10 text-left text-slate-100 font-sans mb-16">
       
       {/* =========================================================
           HERO LANDING SECTION (COMPACT WIDTH, SINGLE-LINE TEXT)
       ========================================================== */}
-      <section className="relative overflow-hidden max-w-4xl mx-auto rounded-[2rem] border border-indigo-400/25 bg-gradient-to-br from-[#12192d] via-[#0c1324] to-[#070b16] px-6 py-6 sm:px-10 sm:py-8 shadow-2xl">
+      <section className="relative overflow-hidden max-w-4xl mx-auto rounded-[2rem] border border-indigo-400/25 bg-gradient-to-br from-[#12192d] via-[#0c1324] to-[#070b16] px-5 py-5 sm:px-10 sm:py-8 shadow-2xl">
         <div className="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-indigo-500/10 blur-[90px]" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-emerald-500/10 blur-[90px]" />
 
-        <div className="relative z-10 text-center space-y-2">
-          <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 text-indigo-300 text-[10px] sm:text-[11px] lg:text-xs font-bold tracking-wider uppercase">
+        <div className="relative z-10 text-center space-y-2.5">
+          <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 text-indigo-300 text-xs font-bold tracking-wider uppercase">
             <Stethoscope className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             <span>Verified Pediatric Clinical Suite</span>
           </div>
 
-          <h1 className="text-base sm:text-xl md:text-2xl lg:text-3xl font-black text-white tracking-tight leading-snug lg:whitespace-nowrap">
+          <h1 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-black text-white tracking-tight leading-snug lg:whitespace-nowrap">
             {gt('sectionTitle')}
           </h1>
 
-          <p className="text-[10.5px] sm:text-xs lg:text-sm text-slate-300 leading-snug lg:leading-normal lg:whitespace-nowrap">
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed lg:whitespace-nowrap">
             {gt('sectionSubtitle')}
           </p>
         </div>
@@ -2326,27 +2326,27 @@ export const ExpertPediatricianSection: React.FC = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {/* Menu Nav Button 1: Pediatric 1:1 Consult */}
           <button
             type="button"
             onClick={() => { setActiveTab('consults'); playSound('click'); }}
-            className={`p-4 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex items-start gap-3.5 ${
+            className={`p-3 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex flex-col sm:flex-row items-start gap-2.5 sm:gap-3.5 ${
               activeTab === 'consults'
                 ? 'bg-indigo-600 text-white border-indigo-400 shadow-xl shadow-indigo-600/25'
                 : 'bg-[#121c33] text-slate-200 border-white/10 hover:border-indigo-400/40 hover:bg-[#16223d]'
             }`}
           >
-            <div className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+            <div className={`p-2 sm:p-2.5 rounded-xl shrink-0 ${
               activeTab === 'consults' ? 'bg-white/20 text-white' : 'bg-indigo-500/15 text-indigo-300'
             }`}>
-              <Stethoscope className="w-5 h-5" />
+              <Stethoscope className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-sm sm:text-base font-black leading-snug">
+              <div className="text-xs sm:text-base font-black leading-snug">
                 {gt('tabConsults')}
               </div>
-              <div className={`text-xs leading-relaxed ${
+              <div className={`text-[11px] sm:text-xs leading-relaxed ${
                 activeTab === 'consults' ? 'text-indigo-100' : 'text-slate-400'
               }`}>
                 {gt('tabConsultsSub')}
@@ -2358,22 +2358,22 @@ export const ExpertPediatricianSection: React.FC = () => {
           <button
             type="button"
             onClick={() => { setActiveTab('live'); playSound('click'); }}
-            className={`p-4 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex items-start gap-3.5 ${
+            className={`p-3 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex flex-col sm:flex-row items-start gap-2.5 sm:gap-3.5 ${
               activeTab === 'live'
                 ? 'bg-rose-600 text-white border-rose-400 shadow-xl shadow-rose-600/25'
                 : 'bg-[#121c33] text-slate-200 border-white/10 hover:border-rose-400/40 hover:bg-[#16223d]'
             }`}
           >
-            <div className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+            <div className={`p-2 sm:p-2.5 rounded-xl shrink-0 ${
               activeTab === 'live' ? 'bg-white/20 text-white' : 'bg-rose-500/15 text-rose-300'
             }`}>
-              <Tv className="w-5 h-5" />
+              <Tv className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-sm sm:text-base font-black leading-snug">
+              <div className="text-xs sm:text-base font-black leading-snug">
                 {gt('tabLive')}
               </div>
-              <div className={`text-xs leading-relaxed ${
+              <div className={`text-[11px] sm:text-xs leading-relaxed ${
                 activeTab === 'live' ? 'text-rose-100' : 'text-slate-400'
               }`}>
                 {gt('tabLiveSub')}
@@ -2385,22 +2385,22 @@ export const ExpertPediatricianSection: React.FC = () => {
           <button
             type="button"
             onClick={() => { setActiveTab('chat'); playSound('click'); }}
-            className={`p-4 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex items-start gap-3.5 ${
+            className={`p-3 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex flex-col sm:flex-row items-start gap-2.5 sm:gap-3.5 ${
               activeTab === 'chat'
                 ? 'bg-emerald-600 text-white border-emerald-400 shadow-xl shadow-emerald-600/25'
                 : 'bg-[#121c33] text-slate-200 border-white/10 hover:border-emerald-400/40 hover:bg-[#16223d]'
             }`}
           >
-            <div className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+            <div className={`p-2 sm:p-2.5 rounded-xl shrink-0 ${
               activeTab === 'chat' ? 'bg-white/20 text-white' : 'bg-emerald-500/15 text-emerald-300'
             }`}>
-              <MessageSquare className="w-5 h-5" />
+              <MessageSquare className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-sm sm:text-base font-black leading-snug">
+              <div className="text-xs sm:text-base font-black leading-snug">
                 {gt('tabChat')}
               </div>
-              <div className={`text-xs leading-relaxed ${
+              <div className={`text-[11px] sm:text-xs leading-relaxed ${
                 activeTab === 'chat' ? 'text-emerald-100' : 'text-slate-400'
               }`}>
                 {gt('tabChatSub')}
@@ -2412,22 +2412,22 @@ export const ExpertPediatricianSection: React.FC = () => {
           <button
             type="button"
             onClick={() => { setActiveTab('reports'); playSound('click'); }}
-            className={`p-4 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex items-start gap-3.5 ${
+            className={`p-3 sm:p-5 rounded-2xl text-left border transition-all duration-200 cursor-pointer flex flex-col sm:flex-row items-start gap-2.5 sm:gap-3.5 ${
               activeTab === 'reports'
                 ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-xl shadow-amber-500/25'
                 : 'bg-[#121c33] text-slate-200 border-white/10 hover:border-amber-400/40 hover:bg-[#16223d]'
             }`}
           >
-            <div className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+            <div className={`p-2 sm:p-2.5 rounded-xl shrink-0 ${
               activeTab === 'reports' ? 'bg-slate-950/15 text-slate-950' : 'bg-amber-500/15 text-amber-300'
             }`}>
-              <FileText className="w-5 h-5" />
+              <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-sm sm:text-base font-black leading-snug">
+              <div className="text-xs sm:text-base font-black leading-snug">
                 {gt('tabReports')}
               </div>
-              <div className={`text-xs leading-relaxed ${
+              <div className={`text-[11px] sm:text-xs leading-relaxed ${
                 activeTab === 'reports' ? 'text-slate-900 font-semibold' : 'text-slate-400'
               }`}>
                 {gt('tabReportsSub')}
@@ -2441,7 +2441,7 @@ export const ExpertPediatricianSection: React.FC = () => {
           MAIN CONTENT SECTIONS (SPACIOUS SECTION-BY-SECTION FLOW)
       ========================================================== */}
       <div className="relative z-10">
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           {activeTab === 'consults' && (
             <motion.div
               key="consults-panel"

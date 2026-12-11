@@ -1227,7 +1227,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                       <h2 className="text-lg sm:text-xl font-black text-white">
                         AI Recipe Maker
                       </h2>
-                      <p className="text-xs text-slate-300 mt-0.5">
+                      <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
                         Generate 3 custom meals from the ingredients you have.
                       </p>
                     </div>
@@ -1244,48 +1244,48 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-teal-200">
                       1. Child Profile Mode
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1">
+                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
                       Switch between {childProfiles.length > 0 ? childProfiles.map((c) => c.name).join(', ') : (isAccountUser ? 'Child 1, Child 2' : 'Ashwath, Ananya')}, or General mode before generating.
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                  <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-teal-200">
                       2. Text &amp; Voice Pantry Input
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1">
+                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
                       Type available kitchen items or dictate them using Speak Ingredients.
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                  <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-teal-200">
                       3. Custom Preferences &amp; Servings
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1">
+                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
                       Customize recipes by meal type, dietary needs, time, equipment, and portions.
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                  <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-teal-200">
                       4. 6 Pure Recipe Suggestions
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1">
+                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
                       Generates 6 distinct recipe options centered on your core ingredients, with one-tap More Recipes.
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
+                  <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-teal-200">
                       5. Prep Steps &amp; Safety Notes
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1">
+                    <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
                       Shows prep time, cook time, steps, texture guide, and safety warnings.
                     </p>
                   </div>

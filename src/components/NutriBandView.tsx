@@ -795,28 +795,28 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
                   <div className="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✕</div>
                   <div>
                     <strong className="text-slate-200 block font-semibold">Single Rigid Form Factor</strong>
-                    <span className="text-slate-400 text-xs">Adult or teen wrist-only; slips off toddler wrists and unusable for infants in diapers.</span>
+                    <span className="text-slate-400 text-xs leading-relaxed block mt-0.5">Adult or teen wrist-only; slips off toddler wrists and unusable for infants in diapers.</span>
                   </div>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✕</div>
                   <div>
                     <strong className="text-slate-200 block font-semibold">Uncalibrated Fever Guesswork</strong>
-                    <span className="text-slate-400 text-xs">Generic optical pulse with ±1.5°C skin error; prone to false alerts during crying or room changes.</span>
+                    <span className="text-slate-400 text-xs leading-relaxed block mt-0.5">Generic optical pulse with ±1.5°C skin error; prone to false alerts during crying or room changes.</span>
                   </div>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✕</div>
                   <div>
                     <strong className="text-slate-200 block font-semibold">Zero Nutrition Telemetry</strong>
-                    <span className="text-slate-400 text-xs">Isolated step counter with no meal analysis, allergen warnings, or dietary tracking.</span>
+                    <span className="text-slate-400 text-xs leading-relaxed block mt-0.5">Isolated step counter with no meal analysis, allergen warnings, or dietary tracking.</span>
                   </div>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✕</div>
                   <div>
                     <strong className="text-slate-200 block font-semibold">Constant High Wi-Fi Radiation</strong>
-                    <span className="text-slate-400 text-xs">Continuous Wi-Fi/4G transmission held directly against sensitive toddler skin.</span>
+                    <span className="text-slate-400 text-xs leading-relaxed block mt-0.5">Continuous Wi-Fi/4G transmission held directly against sensitive toddler skin.</span>
                   </div>
                 </li>
               </ul>
@@ -839,28 +839,28 @@ export const NutriBandView: React.FC<NutriBandViewProps> = ({
                   <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✓</div>
                   <div>
                     <strong className="text-white block font-bold">Triple Wear from 0 to 18 Years</strong>
-                    <span className="text-cyan-100/70 text-xs">0–12m Diaper Clip, 1–8y Organic Cotton Band, and 10–18y Silicone Sport Band all in one box.</span>
+                    <span className="text-cyan-100/70 text-xs leading-relaxed block mt-0.5">0–12m Diaper Clip, 1–8y Organic Cotton Band, and 10–18y Silicone Sport Band all in one box.</span>
                   </div>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✓</div>
                   <div>
                     <strong className="text-white block font-bold">Clinical ±0.1°C (±0.2°F) Thermistor Sensors</strong>
-                    <span className="text-cyan-100/70 text-xs">Continuous skin and ambient baseline logging with real-time pediatric fever spike alerts.</span>
+                    <span className="text-cyan-100/70 text-xs leading-relaxed block mt-0.5">Continuous skin and ambient baseline logging with real-time pediatric fever spike alerts.</span>
                   </div>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✓</div>
                   <div>
                     <strong className="text-white block font-bold">Seamless FoodLens AI Integration</strong>
-                    <span className="text-cyan-100/70 text-xs">Correlates daily activity and sleep with food nutrient scorecards compliant with IAP, FSSAI &amp; ICMR.</span>
+                    <span className="text-cyan-100/70 text-xs leading-relaxed block mt-0.5">Correlates daily activity and sleep with food nutrient scorecards compliant with IAP, FSSAI &amp; ICMR.</span>
                   </div>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5 font-black text-xs">✓</div>
                   <div>
                     <strong className="text-white block font-bold">Ultra-Low Radiation BLE 5.3</strong>
-                    <span className="text-cyan-100/70 text-xs">Emits &lt;0.01% of standard smartphone radiation, specifically engineered for infant crib safety.</span>
+                    <span className="text-cyan-100/70 text-xs leading-relaxed block mt-0.5">Emits &lt;0.01% of standard smartphone radiation, specifically engineered for infant crib safety.</span>
                   </div>
                 </li>
               </ul>

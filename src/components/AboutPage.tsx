@@ -89,7 +89,7 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             </p>
 
             <div className="p-5 sm:p-6 rounded-2xl bg-indigo-500/10 border border-indigo-500/25">
-              <h2 className="text-sm sm:text-base lg:text-xl font-black text-white leading-snug lg:whitespace-nowrap">
+              <h2 className="text-sm sm:text-base lg:text-xl font-black text-white leading-snug text-balance">
                 “How much information does a parent actually have to manage every single day?”
               </h2>
             </div>
@@ -103,7 +103,7 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             </p>
 
             <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-amber-500/15 via-indigo-500/15 to-purple-500/15 border border-amber-400/30">
-              <h2 className="text-sm sm:text-base lg:text-xl font-black text-white tracking-tight leading-snug lg:whitespace-nowrap">
+              <h2 className="text-sm sm:text-base lg:text-xl font-black text-white tracking-tight leading-snug text-balance">
                 “There is actually too much information. The information is just scattered everywhere.”
               </h2>
             </div>
@@ -118,11 +118,11 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
 
             {/* Visual problem vs solution representation */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-6">
-              <div className="p-5 rounded-2xl bg-red-500/[0.06] border border-red-500/20 space-y-2">
+              <div className="p-5 rounded-2xl bg-red-500/[0.06] border border-red-500/20 space-y-2.5">
                 <h3 className="flex items-center gap-2 text-red-400 font-bold text-sm sm:text-base">
                   <span>❌ The Old Way: Scattered Frustration</span>
                 </h3>
-                <ul className="text-xs sm:text-sm text-slate-300 space-y-1.5 list-disc list-inside">
+                <ul className="text-xs sm:text-sm text-slate-300 leading-relaxed space-y-2 list-disc list-inside">
                   <li>6 different apps with separate logins</li>
                   <li>Searching multiple websites with scary conflicting opinions</li>
                   <li>Watching multiple videos just to find one simple weaning answer</li>
@@ -130,11 +130,11 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
                 </ul>
               </div>
 
-              <div className="p-5 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/20 space-y-2">
+              <div className="p-5 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/20 space-y-2.5">
                 <h3 className="flex items-center gap-2 text-emerald-400 font-bold text-sm sm:text-base">
                   <span>✅ My Solution: One Connected Ecosystem</span>
                 </h3>
-                <ul className="text-xs sm:text-sm text-slate-300 space-y-1.5 list-disc list-inside">
+                <ul className="text-xs sm:text-sm text-slate-300 leading-relaxed space-y-2 list-disc list-inside">
                   <li>One child profile holding routines, growth, and foods</li>
                   <li>Fine-tuned AI giving verified answers in 10 seconds</li>
                   <li>NutriBand sensor &amp; FoodLens camera feeding the same profile</li>

@@ -91,7 +91,7 @@ export const PlansPremiumPage: React.FC = () => {
       </div>
 
       {/* Pilot Version Notice */}
-      <div className="max-w-5xl mx-auto p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-semibold flex flex-col items-center justify-center gap-1 text-center leading-relaxed">
+      <div className="max-w-5xl mx-auto p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-semibold flex flex-col items-center justify-center gap-2 text-center leading-relaxed">
         <div className="inline-flex items-center justify-center gap-2 flex-wrap">
           <Info className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
           <span>
@@ -157,7 +157,7 @@ export const PlansPremiumPage: React.FC = () => {
         {/* ================= PLAN 1: FREE PLAN ================= */}
         <motion.div
           whileHover={{ y: -4 }}
-          className={`relative rounded-[2.25rem] p-8 sm:p-10 flex flex-col justify-between border backdrop-blur-xl transition-all shadow-2xl ${
+          className={`relative rounded-[2.25rem] p-5 sm:p-8 lg:p-10 flex flex-col justify-between border backdrop-blur-xl transition-all shadow-2xl ${
             activePlan === 'free'
               ? 'bg-[#0b1329]/90 border-blue-500/40 ring-2 ring-blue-500/20'
               : 'bg-[#080d1c]/80 border-white/10'
@@ -214,7 +214,7 @@ export const PlansPremiumPage: React.FC = () => {
                     <div className="w-5 h-5 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-300 shrink-0 mt-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
-                    <span className="leading-snug text-slate-200">{feat}</span>
+                    <span className="leading-relaxed text-slate-200">{feat}</span>
                   </li>
                 ))}
               </ul>
@@ -240,7 +240,7 @@ export const PlansPremiumPage: React.FC = () => {
         {/* ================= PLAN 2: COMPREHENSIVE PREMIUM (₹499/mo) ================= */}
         <motion.div
           whileHover={{ y: -4 }}
-          className={`relative rounded-[2.25rem] p-8 sm:p-10 flex flex-col justify-between border backdrop-blur-xl transition-all shadow-2xl ${
+          className={`relative rounded-[2.25rem] p-5 sm:p-8 lg:p-10 flex flex-col justify-between border backdrop-blur-xl transition-all shadow-2xl ${
             activePlan === 'comprehensive'
               ? 'bg-gradient-to-b from-[#1f1705] via-[#140e03] to-[#0a0701] border-amber-400 ring-2 ring-amber-400/30'
               : 'bg-gradient-to-b from-[#1a1205] via-[#100b03] to-[#090702] border-amber-500/40 shadow-amber-950/40'
@@ -313,7 +313,7 @@ export const PlansPremiumPage: React.FC = () => {
                       <div className="w-4 h-4 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0 mt-0.5">
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </div>
-                      <span className="leading-snug text-slate-100 font-medium">{feat}</span>
+                      <span className="leading-relaxed text-slate-100 font-medium">{feat}</span>
                     </li>
                   ))}
                 </ul>
@@ -349,7 +349,7 @@ export const PlansPremiumPage: React.FC = () => {
                       <div className="w-4 h-4 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300 shrink-0 mt-0.5">
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </div>
-                      <span className="leading-snug text-slate-100 font-medium">{feat}</span>
+                      <span className="leading-relaxed text-slate-100 font-medium">{feat}</span>
                     </li>
                   ))}
                 </ul>

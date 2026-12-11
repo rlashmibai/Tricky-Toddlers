@@ -1344,7 +1344,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
         <div className="relative z-10 max-w-5xl mx-auto space-y-8">
           
           {/* Section Heading + Child Context Strip */}
-          <div className="text-center w-full max-w-3xl mx-auto space-y-3">
+          <div className="text-center w-full max-w-4xl mx-auto space-y-3">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-black tracking-widest uppercase">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               FOOD LENS · CHILD-AWARE SCANNER
@@ -1352,10 +1352,10 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
               Scan Nutrition Facts Label or Barcode
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium max-w-2xl mx-auto">
               Check nutrition values, verified brand info, NOVA processing, and allergen alerts tailored to your child profile.
             </p>
-            <div className="pt-2 flex flex-col items-center gap-2">
+            <div className="pt-2 flex flex-col items-center gap-2 w-full">
               <ChildProfileSelector
                 selectedChildId={foodLensChildId}
                 onSelectChild={(id) => setFoodLensChildId(id)}
@@ -1363,7 +1363,7 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
                 allowGeneral={true}
               />
               {!isFoodLensGeneral && activeChildDietaryContext.allergiesIntolerances.length > 0 && (
-                <span className="text-[11px] font-bold text-amber-300">
+                <span className="text-xs font-bold text-amber-300 leading-relaxed">
                   Active Allergy Guard for {evalChildName} ({evalChildAge}): {activeChildDietaryContext.allergiesIntolerances.join(', ')} · {activeChildDietaryContext.dietType}
                 </span>
               )}

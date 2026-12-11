@@ -228,7 +228,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-cyan-500/15 blur-[120px] rounded-full pointer-events-none" />
 
         <div className="relative z-10 w-full text-center space-y-4 sm:space-y-5">
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] sm:text-xs lg:text-sm font-bold tracking-wide shadow-inner text-balance">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs lg:text-sm font-bold tracking-wide shadow-inner text-balance">
             <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>The One Stop Solution to All Your Parenting Needs</span>
           </div>
@@ -428,7 +428,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </h2>
 
           <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-center md:text-left">
-            <p className="text-sm sm:text-base md:text-lg font-bold text-amber-200 leading-snug">
+            <p className="text-sm sm:text-base md:text-lg font-bold text-amber-200 leading-relaxed">
               “The problem is not a lack of information. The problem is scattered information.”
             </p>
           </div>
