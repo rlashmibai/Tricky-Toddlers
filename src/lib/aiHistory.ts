@@ -363,6 +363,9 @@ export function saveAISearchRecord(
 
 export function deleteAISearchRecord(id: string, explicitScope?: string): AISearchRecord[] {
   try {
+    if (getAIHistoryScopeKey(explicitScope) === 'guest') {
+      return getAISearchRecords(explicitScope);
+    }
     const storageKey = getScopedAIHistoryKey(explicitScope);
     const current = getAISearchRecords(explicitScope);
     const updated = current.filter(item => item.id !== id);
@@ -375,6 +378,9 @@ export function deleteAISearchRecord(id: string, explicitScope?: string): AISear
 
 export function clearAllAISearchRecords(explicitScope?: string): void {
   try {
+    if (getAIHistoryScopeKey(explicitScope) === 'guest') {
+      return;
+    }
     const storageKey = getScopedAIHistoryKey(explicitScope);
     localStorage.setItem(storageKey, JSON.stringify([]));
   } catch (err) {

@@ -736,7 +736,7 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
   const [makerDietaryPrefs, setMakerDietaryPrefs] = useState<string[]>(['Vegetarian']);
   const [makerServings, setMakerServings] = useState<number>(2);
   const [makerServingsLabel, setMakerServingsLabel] = useState<string>('2 Servings');
-  const [makerEquipment, setMakerEquipment] = useState<string>('Stovetop / One-Pan');
+  const [makerEquipment, setMakerEquipment] = useState<string[]>(['Stovetop / One-Pan']);
   const [applyDietaryPreferences, setApplyDietaryPreferences] = useState<boolean>(true);
   const [aiRecipe, setAiRecipe] = useState<string>('');
   const [aiLoading, setAiLoading] = useState<boolean>(false);
@@ -748,6 +748,13 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
     playSound('pop');
     setMakerDietaryPrefs((prev) =>
       prev.includes(pref) ? prev.filter((p) => p !== pref) : [...prev, pref]
+    );
+  };
+
+  const toggleMakerEquipment = (equip: string) => {
+    playSound('pop');
+    setMakerEquipment((prev) =>
+      prev.includes(equip) ? prev.filter((item) => item !== equip) : [...prev, equip]
     );
   };
 
@@ -897,7 +904,9 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const selectedDietSummary = makerDietaryPrefs.length > 0 ? makerDietaryPrefs.join(', ') : 'Balanced';
-    const summaryInput = `${customIngredients} • ${makerMealType} • ${makerCookingTime} • ${selectedDietSummary} • ${makerServingsLabel} • ${makerEquipment}`;
+    const selectedEquipmentSummary =
+      makerEquipment.length > 0 ? makerEquipment.join(', ') : 'Any Kitchen Equipment';
+    const summaryInput = `${customIngredients} • ${makerMealType} • ${makerCookingTime} • ${selectedDietSummary} • ${makerServingsLabel} • ${selectedEquipmentSummary}`;
 
     try {
       const response = await fetch('/api/generate-recipes', {
@@ -1469,10 +1478,10 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
 
                   <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <h3 className="text-xs sm:text-sm font-black text-indigo-200">
-                      6. Delete Batch or Clear All
+                      6. Saved History Protection
                     </h3>
                     <p className="text-xs text-slate-300 mt-1">
-                      Remove an individual saved batch or clear the entire history log.
+                      Personal accounts can remove batches anytime; Guest demo recipe logs stay preserved.
                     </p>
                   </div>
                 </div>
@@ -1818,14 +1827,14 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                     </div>
                   </div>
 
-                  {/* Question 6: Kitchen Equipment (Single-Select Chips) */}
+                  {/* Question 6: Kitchen Equipment (Multi-Select Chips) */}
                   <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
                     <div>
                       <span className="text-[11px] font-black uppercase tracking-wider text-emerald-300">
                         6. Kitchen Equipment
                       </span>
                       <p className="text-sm sm:text-base font-black text-white mt-0.5">
-                        What do you want to cook with?
+                        What do you want to cook with? <span className="text-xs font-semibold text-white/50">(Optional • Multi-Select)</span>
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -1837,22 +1846,20 @@ export const FoodGuide: React.FC<FoodGuideProps> = ({ onNavigateToFoodLens }) =>
                         'Instant Pot / Pressure Cooker',
                         'No-Cook',
                       ].map((option) => {
-                        const active = makerEquipment === option;
+                        const active = makerEquipment.includes(option);
                         return (
                           <button
                             key={option}
                             type="button"
-                            onClick={() => {
-                              playSound('pop');
-                              setMakerEquipment(option);
-                            }}
-                            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer border ${
+                            onClick={() => toggleMakerEquipment(option)}
+                            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
                               active
                                 ? 'bg-indigo-400 text-slate-950 border-indigo-300 font-black shadow-md shadow-indigo-500/20'
                                 : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/10'
                             }`}
                           >
-                            {option}
+                            {active && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            <span>{option}</span>
                           </button>
                         );
                       })}

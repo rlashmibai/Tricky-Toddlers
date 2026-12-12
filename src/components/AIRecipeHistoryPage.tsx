@@ -221,6 +221,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
 
   const handleDeleteBatch = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!isAccountUser) return;
     playSound('pop');
     const updated = deleteRecipeBatch(id, scopeKey);
     setBatches(updated);
@@ -233,6 +234,10 @@ export const AIRecipeHistoryPage: React.FC = () => {
   };
 
   const handleClearAll = () => {
+    if (!isAccountUser) {
+      setShowClearConfirm(false);
+      return;
+    }
     playSound('pop');
     clearAllRecipeHistory(scopeKey);
     setBatches([]);
@@ -347,7 +352,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
               <span>Open AI Recipe Maker</span>
             </button>
 
-            {batches.length > 0 && (
+            {batches.length > 0 && isAccountUser && (
               <button
                 onClick={() => {
                   playSound('pop');
@@ -364,7 +369,7 @@ export const AIRecipeHistoryPage: React.FC = () => {
         </div>
 
         {/* Clear All Confirmation Modal */}
-        {showClearConfirm && (
+        {showClearConfirm && isAccountUser && (
           <div
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowClearConfirm(false);
@@ -697,17 +702,19 @@ export const AIRecipeHistoryPage: React.FC = () => {
                         <button
                           onClick={() => handleCookAgainInGenerator(batch)}
                           title="Cook again with these ingredients in AI Generator"
-                          className="p-1.5 rounded-lg text-white/40 hover:text-emerald-300 hover:bg-white/5 transition-all"
+                          className="p-1.5 rounded-lg text-white/40 hover:text-emerald-300 hover:bg-white/5 transition-all cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          onClick={(e) => handleDeleteBatch(batch.id, e)}
-                          title="Delete this history record"
-                          className="p-1.5 rounded-lg text-white/40 hover:text-rose-400 hover:bg-white/5 transition-all"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {isAccountUser && (
+                          <button
+                            onClick={(e) => handleDeleteBatch(batch.id, e)}
+                            title="Delete this history record"
+                            className="p-1.5 rounded-lg text-white/40 hover:text-rose-400 hover:bg-white/5 transition-all cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
 

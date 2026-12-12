@@ -898,20 +898,26 @@ export const Navbar: React.FC = () => {
                             <span>{t('dietaryPreferences') || 'Dietary Preferences'}</span>
                           </Link>
 
-                          {(user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal') && (
-                            <Link
-                              to="/admin"
-                              onClick={() => {
-                                playSound('glass');
-                                setTabletAccountOpen(false);
-                                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                              }}
-                              className="w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 hover:bg-cyan-500/15 text-cyan-200 font-bold"
-                            >
-                              <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                              <span>Admin Analytics</span>
-                            </Link>
-                          )}
+                          <Link
+                            to="/admin"
+                            onClick={() => {
+                              playSound('glass');
+                              setTabletAccountOpen(false);
+                              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                            }}
+                            className={`w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 font-bold ${
+                              user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal'
+                                ? 'hover:bg-cyan-500/15 text-cyan-200'
+                                : 'hover:bg-white/8 text-slate-300'
+                            }`}
+                          >
+                            <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                            <span>
+                              {user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal'
+                                ? 'Admin Analytics'
+                                : 'Admin Portal'}
+                            </span>
+                          </Link>
 
                           <button
                             type="button"
@@ -970,6 +976,19 @@ export const Navbar: React.FC = () => {
                               <div className="text-xs font-bold">Sign In</div>
                               <div className="text-[10px] text-slate-400">Access your existing account</div>
                             </div>
+                          </Link>
+
+                          <Link
+                            to="/admin"
+                            onClick={() => {
+                              playSound('click');
+                              setTabletAccountOpen(false);
+                              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                            }}
+                            className="w-full text-left p-2 rounded-xl bg-white/5 hover:bg-cyan-500/15 border border-white/10 text-cyan-200 transition-all flex items-center gap-2 text-xs font-bold"
+                          >
+                            <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                            <span>Admin Portal</span>
                           </Link>
                         </>
                       )}
@@ -1713,19 +1732,19 @@ export const Navbar: React.FC = () => {
                             {t('contactFeedback') || 'Contact & Feedback'}
                           </Link>
 
-                          {/* 7. Admin Analytics (Admin Only) */}
-                          {(user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal') && (
-                            <Link
-                              to="/admin"
-                              onClick={() => {
-                                playSound('glass');
-                                setMobileAccountOpen(false);
-                              }}
-                              className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-bold text-center transition-all"
-                            >
-                              Admin Analytics
-                            </Link>
-                          )}
+                          {/* 7. Admin Portal / Analytics */}
+                          <Link
+                            to="/admin"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-bold text-center transition-all"
+                          >
+                            {user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal'
+                              ? 'Admin Analytics'
+                              : 'Admin Portal'}
+                          </Link>
 
                           {/* 8. Sign Out */}
                           <button
@@ -1823,6 +1842,18 @@ export const Navbar: React.FC = () => {
                             className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold text-center transition-all"
                           >
                             {t('contactFeedback') || 'Contact & Feedback'}
+                          </Link>
+
+                          {/* 8. Admin Portal */}
+                          <Link
+                            to="/admin"
+                            onClick={() => {
+                              playSound('glass');
+                              setMobileAccountOpen(false);
+                            }}
+                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-bold text-center transition-all"
+                          >
+                            Admin Portal
                           </Link>
                         </div>
                       )}

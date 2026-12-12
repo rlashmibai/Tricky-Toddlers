@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { LanguageProvider } from './lib/LanguageContext';
@@ -439,6 +439,14 @@ const AppContent: React.FC = () => {
             >
               Cookie Policy
             </button>
+            <span className="text-white/20">·</span>
+            <Link
+              to="/admin"
+              onClick={() => playSound('click')}
+              className="hover:text-indigo-300 transition-colors"
+            >
+              Admin
+            </Link>
           </div>
         </div>
       </footer>

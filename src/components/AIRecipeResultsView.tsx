@@ -228,6 +228,7 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
 
   const handleDeleteBatch = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!isAccountUser) return;
     playSound('pop');
     const updated = deleteRecipeBatch(id, scopeKey);
     setHistoryList(updated);
@@ -355,7 +356,7 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
             type="button"
             onClick={() => { 
               playSound('pop'); 
-              setHistoryList(getSavedRecipeHistory());
+              setHistoryList(getSavedRecipeHistory(scopeKey));
               setViewTab('history'); 
             }}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
@@ -906,14 +907,16 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteBatch(batchRecord.id, e)}
-                      title="Delete this history record"
-                      className="text-white/40 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-all self-end sm:self-auto cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {isAccountUser && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteBatch(batchRecord.id, e)}
+                        title="Delete this history record"
+                        className="text-white/40 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-all self-end sm:self-auto cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
 
                   <p className="text-xs text-white/60">

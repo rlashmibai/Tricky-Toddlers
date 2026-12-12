@@ -284,7 +284,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data();
-        const isDemo = !isAccountMode && (
+        const isAdminEmail =
+          data.email === 'admin@securepass.internal' ||
+          data.email === 'rlashmi086@gmail.com';
+        const isDemo = !isAccountMode && !isAdminEmail && (
           uid === 'guest_instant_user' ||
           data.email === GUEST_DISPLAY_EMAIL ||
           data.contactEmail === GUEST_DISPLAY_EMAIL ||
@@ -796,8 +799,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const isAdminSessionEmail =
+    user?.email === 'rlashmi086@gmail.com' ||
+    user?.email === 'admin@securepass.internal';
   const storedAuthMode = typeof window !== 'undefined' ? localStorage.getItem('tt_auth_mode') : null;
-  const isDemoSession = storedAuthMode !== 'account' && (
+  const isDemoSession = !isAdminSessionEmail && storedAuthMode !== 'account' && (
     storedAuthMode === 'guest' ||
     user?.uid === 'guest_instant_user' ||
     user?.email === GUEST_AUTH_EMAIL ||

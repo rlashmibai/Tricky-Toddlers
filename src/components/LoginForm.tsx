@@ -89,6 +89,7 @@ export const LoginForm: React.FC = () => {
           return;
         }
         const adminEmail = 'admin@securepass.internal';
+        let fbWarning: string | null = null;
         try {
           await signInWithEmailAndPassword(auth, adminEmail, password);
         } catch (fbErr: any) {
@@ -97,11 +98,10 @@ export const LoginForm: React.FC = () => {
               await createUserWithEmailAndPassword(auth, adminEmail, password);
             } catch (createErr: any) {
               if (createErr.code === 'auth/email-already-in-use') {
-                setError('Please open /admin and click "Continue with Google (Admin Email)" or "Forgot password?" to sign in and update your password.');
-                setLoading(false);
-                return;
+                fbWarning = 'Server admin verified. Complete Google verification inside the dashboard to stream live Firestore records.';
+              } else {
+                throw createErr;
               }
-              throw createErr;
             }
           } else {
             throw fbErr;
@@ -111,7 +111,11 @@ export const LoginForm: React.FC = () => {
         localStorage.setItem('tt_auth_mode', 'account');
         setSessionActive(true);
         window.dispatchEvent(new CustomEvent('tt-admin-token', { detail: { token: adminData.token, username: adminData.username } }));
-        triggerToast('Signed into Admin Analytics Portal.', 'success', 'Admin Verified');
+        triggerToast(
+          fbWarning || 'Signed into Admin Analytics Portal.',
+          fbWarning ? 'info' : 'success',
+          'Admin Verified'
+        );
         navigate('/admin', { state: { adminToken: adminData.token, adminUsername: adminData.username }, replace: true });
         return;
       }
@@ -312,11 +316,22 @@ export const LoginForm: React.FC = () => {
             </button>
           </form>
 
-          <footer className="mt-3.5 text-center text-xs text-white/45">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
-              Join the community
-            </Link>
+          <footer className="mt-3.5 text-center text-xs text-white/45 space-y-2">
+            <div>
+              Don't have an account?{' '}
+              <Link to="/register" className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
+                Join the community
+              </Link>
+            </div>
+            <div>
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-300/80 hover:text-cyan-200 transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin Analytics Portal</span>
+              </Link>
+            </div>
           </footer>
         </div>
       </motion.div>

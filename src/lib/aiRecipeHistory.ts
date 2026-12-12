@@ -101,6 +101,9 @@ export const saveRecipeBatch = (record: AIRecipeBatchRecord, explicitScope?: str
 export const deleteRecipeBatch = (id: string, explicitScope?: string): AIRecipeBatchRecord[] => {
   if (typeof window === 'undefined') return [];
   try {
+    if (getRecipeHistoryScopeKey(explicitScope) === 'guest') {
+      return getSavedRecipeHistory(explicitScope);
+    }
     const key = getScopedRecipeStorageKey(explicitScope);
     const existing = getSavedRecipeHistory(explicitScope);
     const updated = existing.filter(r => r.id !== id);
@@ -115,6 +118,9 @@ export const deleteRecipeBatch = (id: string, explicitScope?: string): AIRecipeB
 export const clearAllRecipeHistory = (explicitScope?: string): AIRecipeBatchRecord[] => {
   if (typeof window === 'undefined') return [];
   try {
+    if (getRecipeHistoryScopeKey(explicitScope) === 'guest') {
+      return getSavedRecipeHistory(explicitScope);
+    }
     const key = getScopedRecipeStorageKey(explicitScope);
     localStorage.setItem(key, JSON.stringify([]));
     return [];

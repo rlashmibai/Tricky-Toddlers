@@ -3531,7 +3531,12 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
         ? dietaryNeeds
         : "Vegetarian";
     const targetServings = servings || "2 Servings";
-    const targetEquipment = equipment || "Stovetop / One-Pan";
+    const targetEquipment =
+      Array.isArray(equipment) && equipment.length > 0
+        ? equipment.map((e: any) => String(e || "").trim()).filter(Boolean).join(", ")
+        : typeof equipment === "string" && equipment.trim()
+        ? equipment.trim()
+        : "Any Standard Kitchen Equipment";
     const targetCount = Math.min(12, Math.max(1, Number(count) || 6));
     const excludedList: string[] = Array.isArray(excludeRecipeNames)
       ? excludeRecipeNames.map((n: any) => String(n || "").trim()).filter(Boolean).slice(0, 30)
@@ -3555,14 +3560,14 @@ ${languagePromptModifier ? `\nREMINDER: Write all JSON string values in the requ
 - Cooking Time Limit: "${targetCookTime}"
 - Dietary Preferences & Goals: "${targetDietary}"
 - Number of Servings (scale all ingredient quantities accurately): "${targetServings}"
-- Kitchen Equipment to Use: "${targetEquipment}"
+- Kitchen Equipment Available: "${targetEquipment}"
 
 Strict Culinary & Authenticity Rules:
 1. PURE CORE-INGREDIENT RULE: "${rawIngredients}" MUST be the hero/core centerpiece of EVERY SINGLE one of the ${targetCount} recipes, and the core ingredient name MUST appear clearly in each dish title. NEVER add unrequested secondary proteins, cheeses, or major vegetables (such as paneer, cheese, tofu, chicken, fish, egg, mushrooms, or unrelated vegetables) unless explicitly included in "${rawIngredients}". Only pair "${rawIngredients}" with everyday kitchen staples/binders (rice, wheat flour/atta, rava/suji, oats, basic dal/lentils, oil/ghee, water/milk, and mild herbs/spices) to make pure dishes centered on "${rawIngredients}" (e.g., if only "carrot" is entered, create pure carrot-focused dishes like Carrot Rice, Carrot Pulao, Carrot Moong Dal Khichdi, Carrot Paratha, Carrot Upma, Carrot Idli — never Carrot Paneer dishes unless paneer was entered).
 2. Return ${targetCount} DISTINCT, real, well-known Indian or global dishes matching "${targetMealType}" — NEVER invent generic placeholder titles like "Carrot Breakfast Bowl".
-3. Every recipe MUST genuinely work in "${targetEquipment}", finish within "${targetCookTime}", strictly adhere to "${targetDietary}", and be developmentally safe for age "${childAgeYears || 'All Ages'}" (no raw hard choking chunks for toddlers; no honey/salt/added sugar if under 12 months).
+3. Every recipe MUST genuinely work using "${targetEquipment}" (match each dish cleanly to the selected equipment), finish within "${targetCookTime}", strictly adhere to "${targetDietary}", and be developmentally safe for age "${childAgeYears || 'All Ages'}" (no raw hard choking chunks for toddlers; no honey/salt/added sugar if under 12 months).
 4. List EVERY single required ingredient individually with exact household measurements scaled for "${targetServings}" (for example: "2 medium carrots, finely grated", "1 cup aged basmati rice, soaked", "1/2 tsp cumin seeds (jeera)", "1 tbsp desi ghee", "2 cups water"). EVERY ingredient mentioned in the steps (including tempering spices, oil/ghee, water, salt) MUST appear in "ingredients".
-5. Write 7 to 10 clear, granular cooking steps in "instructions" covering prep/soaking, ${targetEquipment} mode/flame/temperature, tempering spices, cooking duration, visual doneness indicators, cooling check, and serving tips.${excludeClause}
+5. Write 7 to 10 clear, granular cooking steps in "instructions" covering prep/soaking, equipment mode/flame/temperature (${targetEquipment}), tempering spices, cooking duration, visual doneness indicators, cooling check, and serving tips.${excludeClause}
 ${excludedList.length > 0 ? "7" : "6"}. Output ONLY a valid JSON array of exactly ${targetCount} recipe objects (no markdown code fence, no extra prose).${langClause}
 
 Each JSON object MUST have these exact keys:
@@ -3572,7 +3577,7 @@ Each JSON object MUST have these exact keys:
 - "mealType": string ("${targetMealType}")
 - "prepTime": string (e.g. "10 mins")
 - "cookTime": string (fitting within "${targetCookTime}")
-- "textureGuide": string (texture, ${targetServings} portion note, and ${targetEquipment} cooking tip)
+- "textureGuide": string (texture, ${targetServings} portion note, and cooking tip for ${targetEquipment})
 - "ingredients": string[] (6 to 14 itemized ingredients with exact measurements for ${targetServings})
 - "instructions": string[] (7 to 10 detailed step-by-step cooking instructions)
 - "nutritionBenefits": string (key vitamins, minerals, fiber/protein, and "${targetDietary}" benefits)

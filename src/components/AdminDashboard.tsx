@@ -15,7 +15,10 @@ import {
   signOut,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   sendPasswordResetEmail,
+  sendEmailVerification,
   updatePassword,
   linkWithCredential,
   EmailAuthProvider,
@@ -127,10 +130,48 @@ export const AdminDashboard: React.FC = () => {
   const isFirebaseAdmin =
     user?.email === 'rlashmi086@gmail.com' ||
     user?.email === 'admin@securepass.internal';
+  const isEmailVerifiedAdmin =
+    user?.email === 'admin@securepass.internal' ||
+    (user?.email === 'rlashmi086@gmail.com' && Boolean(user?.emailVerified));
 
-  const isAuthenticatedAdmin =
-    user?.email === 'rlashmi086@gmail.com' ||
-    user?.email === 'admin@securepass.internal';
+  const isAuthenticatedAdmin = isFirebaseAdmin || Boolean(adminToken);
+
+  // Sync route state token/username when navigated from /login
+  useEffect(() => {
+    const state = location.state as { adminToken?: string; adminUsername?: string } | null;
+    if (state?.adminToken) {
+      setAdminToken(state.adminToken);
+    }
+    if (state?.adminUsername) {
+      setAdminUsername(state.adminUsername);
+    }
+  }, [location.state]);
+
+  // Complete Google Sign-In redirect flow if popup fell back to redirect
+  useEffect(() => {
+    if (!auth) return;
+    let active = true;
+    getRedirectResult(auth)
+      .then(async (cred) => {
+        if (!active || !cred?.user) return;
+        const email = (cred.user.email || '').toLowerCase();
+        if (email !== 'rlashmi086@gmail.com') {
+          await signOut(auth);
+          setAuthError('Access denied: this Google account is not authorized for Admin Analytics.');
+          return;
+        }
+        localStorage.removeItem('user_logged_out');
+        localStorage.setItem('tt_auth_mode', 'account');
+        setAdminUsername(cred.user.displayName || 'Admin');
+        setSessionActive(true);
+        playSound('glass');
+        triggerToast('Signed in via Google Admin Account.', 'success', 'Admin Verified');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [setSessionActive]);
 
   // Fetch admin configuration status from backend
   useEffect(() => {
@@ -142,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
           setServerStatus(data);
           if (data.adminUsername) {
             setUsernameInput(data.adminUsername);
-            setAdminUsername(data.adminUsername);
+            setAdminUsername((prev) => (prev === 'admin' ? data.adminUsername : prev));
           }
         }
       })
@@ -259,6 +300,8 @@ export const AdminDashboard: React.FC = () => {
           return;
         }
         try {
+          localStorage.removeItem('user_logged_out');
+          localStorage.setItem('tt_auth_mode', 'account');
           await signInWithEmailAndPassword(auth, cleanUser, cleanPass);
           setAdminUsername('Admin');
           setPasswordInput('');
@@ -267,7 +310,7 @@ export const AdminDashboard: React.FC = () => {
           triggerToast('Welcome to the Private Admin Analytics Dashboard.', 'success', 'Admin Authenticated');
         } catch (emailErr: any) {
           if (emailErr.code === 'auth/invalid-credential' || emailErr.code === 'auth/wrong-password' || emailErr.code === 'auth/user-not-found') {
-            setAuthError('Incorrect email password or no password set yet. Use "Forgot Admin Password" or "Continue with Google" below.');
+            setAuthError('Incorrect email password or no password set yet. Use "Forgot password?" or "Continue with Google" below.');
           } else {
             setAuthError(emailErr?.message || 'Admin email sign-in failed.');
           }
@@ -292,30 +335,28 @@ export const AdminDashboard: React.FC = () => {
       }
 
       // 2. Authenticate with Firebase Auth as admin@securepass.internal so Firestore rules grant read access
+      localStorage.removeItem('user_logged_out');
+      localStorage.setItem('tt_auth_mode', 'account');
       const adminEmail = 'admin@securepass.internal';
+      let fbSyncNeeded = false;
       try {
         await signInWithEmailAndPassword(auth, adminEmail, cleanPass);
       } catch (fbErr: any) {
         if (
           fbErr.code === 'auth/user-not-found' ||
-          fbErr.code === 'auth/invalid-credential'
+          fbErr.code === 'auth/invalid-credential' ||
+          fbErr.code === 'auth/wrong-password'
         ) {
           try {
             await createUserWithEmailAndPassword(auth, adminEmail, cleanPass);
           } catch (createErr: any) {
             if (createErr.code === 'auth/email-already-in-use') {
-              setAuthError(
-                'Incorrect admin password, or server password was updated separately. Use "Continue with Google (Admin)" or "Forgot Admin Password" below to recover access and set a new password.'
-              );
-              setAuthLoading(false);
-              return;
+              // Server credentials succeeded; enter dashboard via server token and offer 1-click Google verification for Firestore stream
+              fbSyncNeeded = true;
+            } else {
+              throw createErr;
             }
-            throw createErr;
           }
-        } else if (fbErr.code === 'auth/wrong-password') {
-          setAuthError('Incorrect admin password.');
-          setAuthLoading(false);
-          return;
         } else {
           throw fbErr;
         }
@@ -331,7 +372,13 @@ export const AdminDashboard: React.FC = () => {
       );
       setSessionActive(true);
       playSound('glass');
-      triggerToast('Welcome to the Private Admin Analytics Dashboard.', 'success', 'Admin Authenticated');
+      triggerToast(
+        fbSyncNeeded
+          ? 'Admin Portal unlocked. Click "Continue with Google (Admin Email)" inside the banner to stream live Firestore logs.'
+          : 'Welcome to the Private Admin Analytics Dashboard.',
+        fbSyncNeeded ? 'info' : 'success',
+        'Admin Authenticated'
+      );
     } catch (err: any) {
       setAuthError(err?.message || 'Admin sign-in failed. Please try again.');
     } finally {
@@ -343,9 +390,11 @@ export const AdminDashboard: React.FC = () => {
     setAuthError(null);
     setGoogleLoading(true);
     playSound('click');
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
+      localStorage.removeItem('user_logged_out');
+      localStorage.setItem('tt_auth_mode', 'account');
       const cred = await signInWithPopup(auth, provider);
       const email = (cred.user.email || '').toLowerCase();
       if (email !== 'rlashmi086@gmail.com') {
@@ -357,12 +406,22 @@ export const AdminDashboard: React.FC = () => {
       setAdminUsername(cred.user.displayName || 'Admin');
       setSessionActive(true);
       playSound('glass');
-      triggerToast('Signed in via Google Admin Account. You can now update your password in the header.', 'success', 'Admin Verified');
+      triggerToast('Signed in via Google Admin Account. Live analytics stream active.', 'success', 'Admin Verified');
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr: any) {
+          setAuthError(redirectErr?.message || 'Google redirect sign-in failed. Please try email/password or reset.');
+        }
+      } else if (err?.code === 'auth/popup-closed-by-user') {
         setAuthError(null);
       } else {
-        setAuthError(err?.message || 'Google sign-in failed. Please try resetting via your admin email below.');
+        setAuthError(err?.message || 'Google sign-in failed. Please try signing in with your admin email/password below.');
       }
     } finally {
       setGoogleLoading(false);
@@ -1260,12 +1319,28 @@ export const AdminDashboard: React.FC = () => {
               <ShieldCheck className="w-3.5 h-3.5 text-cyan-300" />
               <span>Private Admin Analytics</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Real-Time Firestore Stream Active</span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                isFirebaseAdmin && isEmailVerifiedAdmin
+                  ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                  : 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isFirebaseAdmin && isEmailVerifiedAdmin
+                    ? 'bg-emerald-400 animate-pulse'
+                    : 'bg-amber-400'
+                }`}
+              />
+              <span>
+                {isFirebaseAdmin && isEmailVerifiedAdmin
+                  ? 'Real-Time Firestore Stream Active'
+                  : 'Server Verified · Google Sync Needed'}
+              </span>
             </span>
             <span className="text-xs text-slate-400 font-semibold">
-              Signed in as: <strong className="text-white">{adminUsername}</strong> ({user?.email})
+              Signed in as: <strong className="text-white">{adminUsername}</strong> ({isFirebaseAdmin ? user?.email : 'Admin Token'})
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
@@ -1406,6 +1481,55 @@ export const AdminDashboard: React.FC = () => {
                 <span>Save New Password</span>
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {(!isFirebaseAdmin || !isEmailVerifiedAdmin) && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/35 text-amber-100 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold text-white">
+                {!isFirebaseAdmin
+                  ? 'Verify Owner Google Account to Stream Live Firestore Analytics'
+                  : 'Verify Email Address to Stream Live Firestore Analytics'}
+              </p>
+              <p className="text-xs text-amber-100/80">
+                {!isFirebaseAdmin
+                  ? 'Your admin server session is active, but Firestore security rules require signing in via rlashmi086@gmail.com or matching Firebase admin credentials to read /site_analytics.'
+                  : 'Firestore security rules require your owner email (rlashmi086@gmail.com) to be verified. Sign in via Google or send a verification link.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleGoogleAdminSignIn}
+              disabled={googleLoading}
+              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+            >
+              {googleLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+              <span>Verify via Google</span>
+            </button>
+            {isFirebaseAdmin && user?.email === 'rlashmi086@gmail.com' && !user.emailVerified && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    if (auth?.currentUser) {
+                      await sendEmailVerification(auth.currentUser);
+                      triggerToast('Verification email sent to rlashmi086@gmail.com.', 'success', 'Email Sent');
+                    }
+                  } catch (e: any) {
+                    triggerToast(e?.message || 'Could not send verification email.', 'error', 'Verification Error');
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs cursor-pointer"
+              >
+                Send Verification Email
+              </button>
+            )}
           </div>
         </div>
       )}

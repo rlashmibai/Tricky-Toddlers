@@ -141,6 +141,7 @@ export const AIChatHistoryPage: React.FC = () => {
 
   const handleDelete = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (!isAccountUser) return;
     playSound('pop');
     const updated = deleteAISearchRecord(id, scopeKey);
     setRecords(updated);
@@ -151,6 +152,10 @@ export const AIChatHistoryPage: React.FC = () => {
   };
 
   const handleClearAll = () => {
+    if (!isAccountUser) {
+      setShowClearConfirm(false);
+      return;
+    }
     playSound('pop');
     clearAllAISearchRecords(scopeKey);
     setRecords([]);
@@ -211,7 +216,7 @@ export const AIChatHistoryPage: React.FC = () => {
               <span>Ask New Question</span>
             </button>
 
-            {records.length > 0 && (
+            {records.length > 0 && isAccountUser && (
               <button
                 onClick={() => {
                   playSound('pop');
@@ -464,13 +469,15 @@ export const AIChatHistoryPage: React.FC = () => {
                       <span className="text-indigo-400 font-semibold flex items-center gap-1">
                         View Assessment <ChevronRight className="w-3 h-3" />
                       </span>
-                      <button
-                        onClick={(e) => handleDelete(item.id, e)}
-                        className="text-slate-500 hover:text-rose-400 transition-colors p-1"
-                        title="Delete log"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {isAccountUser && (
+                        <button
+                          onClick={(e) => handleDelete(item.id, e)}
+                          className="text-slate-500 hover:text-rose-400 transition-colors p-1 cursor-pointer"
+                          title="Delete log"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 );
@@ -524,13 +531,15 @@ export const AIChatHistoryPage: React.FC = () => {
                       >
                         <Printer className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => handleDelete(selectedRecord.id)}
-                        className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors cursor-pointer"
-                        title="Delete this record"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {isAccountUser && (
+                        <button
+                          onClick={() => handleDelete(selectedRecord.id)}
+                          className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors cursor-pointer"
+                          title="Delete this record"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -659,7 +668,7 @@ export const AIChatHistoryPage: React.FC = () => {
       </div>
 
       {/* Confirmation Modal for Clearing History */}
-      {showClearConfirm && (
+      {showClearConfirm && isAccountUser && (
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowClearConfirm(false);
