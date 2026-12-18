@@ -55,7 +55,6 @@ import {
   normalizeGuestChild2Name
 } from '../lib/AuthContext';
 import { PremiumFeatureLock } from './PremiumFeatureLock';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { ChildProfileSelector } from './ChildProfileSelector';
 import { getChildDietaryContext } from '../lib/childDietaryContext';
 
@@ -492,9 +491,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       }
       setScanResult(data);
       setScanStatus(data.isFood ? 'analyzed' : 'error');
-      if (data.isFood) {
-        void trackFeatureAction('FoodLens AI', analyticsLabel, 'foodlens');
-      }
       scrollToResultCard();
     } catch (err) {
       console.error("Image analysis error:", err);
@@ -636,7 +632,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       foodType: food.foodType,
       brandName: food.brandName
     });
-    void trackFeatureAction('FoodLens AI', 'Food Scanned', 'foodlens');
     setTimeout(() => {
       const el = document.getElementById('scan-result-card');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -674,7 +669,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       brandName: item.brandName
     });
     setScanStatus('analyzed');
-    void trackFeatureAction('FoodLens AI', 'Food Scanned', 'foodlens');
     setTimeout(() => {
       if (resultCardRef.current) {
         resultCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -751,9 +745,6 @@ export const FoodLensView: React.FC<FoodLensViewProps> = ({
       }
       setScanResult(data);
       setScanStatus(data.isFood ? 'analyzed' : 'error');
-      if (data.isFood) {
-        void trackFeatureAction('FoodLens AI', 'Food Query Scanned', 'foodlens');
-      }
     } catch (err) {
       console.error("Query analysis error:", err);
       setScanResult({

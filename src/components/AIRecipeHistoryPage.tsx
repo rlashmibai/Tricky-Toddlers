@@ -42,7 +42,6 @@ import {
   deleteRecipeBatch,
   clearAllRecipeHistory
 } from '../lib/aiRecipeHistory';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 
 export const AIRecipeHistoryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -230,7 +229,6 @@ export const AIRecipeHistoryPage: React.FC = () => {
       setSelectedBatchId(next ? next.id : null);
       setSelectedRecipeId(next?.recipes?.[0]?.id || null);
     }
-    void trackFeatureAction('AI Recipe Maker', 'Delete Recipe History', 'food');
   };
 
   const handleClearAll = () => {
@@ -244,7 +242,6 @@ export const AIRecipeHistoryPage: React.FC = () => {
     setSelectedBatchId(null);
     setSelectedRecipeId(null);
     setShowClearConfirm(false);
-    void trackFeatureAction('AI Recipe Maker', 'Clear Recipe History', 'food');
   };
 
   const handleCopyRecipe = (recipe: GeneratedRecipe) => {

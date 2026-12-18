@@ -22,7 +22,6 @@ import {
   getResponsibleAIRefusal, 
   getHowICanSupportYou 
 } from '../lib/aiHistory';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { getChildDietaryContext } from '../lib/childDietaryContext';
 
 interface ChatAttachment {
@@ -1403,7 +1402,6 @@ export const SearchSection: React.FC = () => {
         },
         scopeKey
       );
-      void trackFeatureAction('AI Assistant', 'AI Question Answered', 'ai');
     } catch (err: any) {
       clearTimeout(timeoutId);
 

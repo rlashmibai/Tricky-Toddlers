@@ -2,7 +2,6 @@ import React from 'react';
 import { Users, Check } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { playSound } from '../lib/sounds';
-import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
 
 export type ProfileSelectorOptionId = 1 | 2 | 'general';
 
@@ -57,14 +56,6 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
                   if (!isGeneralSelected) {
                     playSound('pop');
                     onSelectChild('general');
-                    trackSiteAnalyticsEvent({
-                      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-                      eventType: 'persona_switch',
-                      entryPoint: `Persona Switch (${sectionContextName})`,
-                      personaName: isAccountUser ? (profile?.parentName || profile?.username || 'Parent') : 'Lashmi',
-                      childProfile: 'General (All Ages)',
-                      activeTab: sectionContextName,
-                    });
                   }
                 }}
                 className={`flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl border-2 transition-all text-left cursor-pointer shadow-lg select-none ${
@@ -128,14 +119,6 @@ export const ChildProfileSelector: React.FC<ChildProfileSelectorProps> = ({
                       switchActiveChild(cp.id);
                     }
                     onSelectChild(cp.id);
-                    trackSiteAnalyticsEvent({
-                      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-                      eventType: 'persona_switch',
-                      entryPoint: `Persona Switch (${sectionContextName})`,
-                      personaName: isAccountUser ? (profile?.parentName || profile?.username || 'Parent') : 'Lashmi',
-                      childProfile: `${cp.name} (${cp.age})`,
-                      activeTab: sectionContextName,
-                    });
                   }
                 }}
                 className={`flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl border-2 transition-all text-left cursor-pointer shadow-lg select-none ${

@@ -38,7 +38,6 @@ import { db } from '../lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '../lib/AuthContext';
 import { playSound } from '../lib/sounds';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { useLanguage } from '../lib/LanguageContext';
 import { ChildProfileSelector } from './ChildProfileSelector';
 
@@ -1290,7 +1289,6 @@ export const MilestoneTrackerLegacy: React.FC = () => {
       };
 
       await setDoc(docRef, payload);
-      void trackFeatureAction('Milestone Tracker', 'Milestone Recorded', 'milestones');
 
       setLoggedMilestones(prev => ({
         ...prev,
@@ -1312,8 +1310,7 @@ export const MilestoneTrackerLegacy: React.FC = () => {
   };
 
   const handleDelete = async (_milestoneId: string) => {
-    // Visibility-only delete: no deletion, no confirmation or message displayed — silently tracked
-    void trackFeatureAction('Milestone Tracker', 'Delete Milestone Clicked (Visibility Only)', 'milestones');
+    // Visibility-only delete: no deletion, no confirmation or message displayed
   };
 
   const handleAiAnalysis = async () => {

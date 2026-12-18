@@ -38,14 +38,12 @@ import {
   Lock,
   X,
   ArrowRight,
-  BarChart3,
   MessageSquare,
   FileText
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
 import { shouldLockPremiumFeature } from '../lib/premiumUtils';
-import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface MenuItem {
@@ -436,16 +434,6 @@ export const Navbar: React.FC = () => {
     } catch (err) {
       console.warn("Guest login via top bar:", err);
     }
-
-    trackSiteAnalyticsEvent({
-      accountType: 'Guest Account',
-      entryPoint: wasFromModal
-        ? `Feature Popup Modal (${modalFeature || destTab})`
-        : 'Top Navbar (Free Guest Access)',
-      personaName: 'Lashmi',
-      childProfile: 'Ashwath (2 Years 6 Months)',
-      activeTab: destTab,
-    });
   };
 
   const handleLogout = () => {
@@ -818,7 +806,7 @@ export const Navbar: React.FC = () => {
                     className={`flex items-center gap-1 px-2 min-[860px]:px-2.5 py-1.5 rounded-xl border transition-all text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
                       needsProfileSetup
                         ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 animate-pulse'
-                        : tabletAccountOpen || ['/profile', '/dietary-preferences', '/admin', '/admin-analytics'].includes(location.pathname)
+                        : tabletAccountOpen || ['/profile', '/dietary-preferences'].includes(location.pathname)
                         ? 'bg-indigo-500/25 text-indigo-100 border-indigo-400/50'
                         : 'bg-white/8 hover:bg-white/12 text-white border-white/15'
                     }`}
@@ -898,27 +886,6 @@ export const Navbar: React.FC = () => {
                             <span>{t('dietaryPreferences') || 'Dietary Preferences'}</span>
                           </Link>
 
-                          <Link
-                            to="/admin"
-                            onClick={() => {
-                              playSound('glass');
-                              setTabletAccountOpen(false);
-                              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                            }}
-                            className={`w-full text-left p-2 rounded-xl text-xs transition-all flex items-center gap-2 font-bold ${
-                              user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal'
-                                ? 'hover:bg-cyan-500/15 text-cyan-200'
-                                : 'hover:bg-white/8 text-slate-300'
-                            }`}
-                          >
-                            <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                            <span>
-                              {user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal'
-                                ? 'Admin Analytics'
-                                : 'Admin Portal'}
-                            </span>
-                          </Link>
-
                           <button
                             type="button"
                             onClick={() => {
@@ -976,19 +943,6 @@ export const Navbar: React.FC = () => {
                               <div className="text-xs font-bold">Sign In</div>
                               <div className="text-[10px] text-slate-400">Access your existing account</div>
                             </div>
-                          </Link>
-
-                          <Link
-                            to="/admin"
-                            onClick={() => {
-                              playSound('click');
-                              setTabletAccountOpen(false);
-                              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                            }}
-                            className="w-full text-left p-2 rounded-xl bg-white/5 hover:bg-cyan-500/15 border border-white/10 text-cyan-200 transition-all flex items-center gap-2 text-xs font-bold"
-                          >
-                            <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                            <span>Admin Portal</span>
                           </Link>
                         </>
                       )}
@@ -1312,26 +1266,6 @@ export const Navbar: React.FC = () => {
                     )}
                   </Link>
 
-                  {/* Admin Analytics Button (Strictly visible only to authenticated Admin) */}
-                  {(user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal') && (
-                    <Link
-                      to="/admin"
-                      onClick={() => {
-                        playSound('glass');
-                        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                      }}
-                      className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border transition-all text-xs font-black ${
-                        location.pathname === '/admin' || location.pathname === '/admin-analytics'
-                          ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50 shadow-sm shadow-cyan-500/20'
-                          : 'bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
-                      }`}
-                      title="Private Admin Analytics Dashboard"
-                    >
-                      <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                      <span className="notranslate" translate="no">Admin Analytics</span>
-                    </Link>
-                  )}
-
                   {/* 7. Sign Out (Visible once Guest or Create Account is clicked) */}
                   <button
                     type="button"
@@ -1487,7 +1421,7 @@ export const Navbar: React.FC = () => {
                   aria-label="Account"
                   title="Account & More"
                   className={`flex items-center justify-center w-14 h-11 rounded-xl transition-all cursor-pointer relative ${
-                    mobileAccountOpen || ['/profile', '/dietary-preferences', '/plans', '/about', '/faq', '/faqs', '/contact', '/login', '/register', '/admin'].includes(currentPath)
+                    mobileAccountOpen || ['/profile', '/dietary-preferences', '/plans', '/about', '/faq', '/faqs', '/contact', '/login', '/register'].includes(currentPath)
                       ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/30'
                       : 'bg-white/8 text-white hover:bg-white/15'
                   }`}
@@ -1732,21 +1666,7 @@ export const Navbar: React.FC = () => {
                             {t('contactFeedback') || 'Contact & Feedback'}
                           </Link>
 
-                          {/* 7. Admin Portal / Analytics */}
-                          <Link
-                            to="/admin"
-                            onClick={() => {
-                              playSound('glass');
-                              setMobileAccountOpen(false);
-                            }}
-                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-bold text-center transition-all"
-                          >
-                            {user?.email === 'rlashmi086@gmail.com' || user?.email === 'admin@securepass.internal'
-                              ? 'Admin Analytics'
-                              : 'Admin Portal'}
-                          </Link>
-
-                          {/* 8. Sign Out */}
+                          {/* 7. Sign Out */}
                           <button
                             type="button"
                             onClick={() => {
@@ -1842,18 +1762,6 @@ export const Navbar: React.FC = () => {
                             className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold text-center transition-all"
                           >
                             {t('contactFeedback') || 'Contact & Feedback'}
-                          </Link>
-
-                          {/* 8. Admin Portal */}
-                          <Link
-                            to="/admin"
-                            onClick={() => {
-                              playSound('glass');
-                              setMobileAccountOpen(false);
-                            }}
-                            className="flex items-center justify-center px-4 py-3.5 min-h-[50px] rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-bold text-center transition-all"
-                          >
-                            Admin Portal
                           </Link>
                         </div>
                       )}

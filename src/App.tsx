@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { LanguageProvider } from './lib/LanguageContext';
@@ -30,10 +30,8 @@ import { FaqPage } from './components/FaqPage';
 import { PlansPremiumPage } from './components/PlansPremiumPage';
 import { CommunityGuidelines } from './components/CommunityGuidelines';
 import { CheckoutPage } from './components/CheckoutPage';
-import { AdminDashboard } from './components/AdminDashboard';
 import { Loader2, ArrowUp } from 'lucide-react';
 import { playSound } from './lib/sounds';
-import { trackUrlVisit, trackSessionDurationPing, trackSiteAnalyticsEvent } from './lib/analyticsTracker';
 import { ensureFreshAIHistory } from './lib/aiHistory';
 import { ensureFreshRecipeHistory } from './lib/aiRecipeHistory';
 
@@ -118,100 +116,6 @@ const AppContent: React.FC = () => {
     }
   }, [location.pathname]);
 
-  const currentUid = user?.uid || null;
-
-  React.useEffect(() => {
-    if (currentUid && !loading) {
-      void trackUrlVisit(location.pathname);
-
-      const p = (location.pathname || '/').toLowerCase();
-      if (!p.startsWith('/admin') && p !== '/' && p !== '/tricky-toddlers') {
-        const routeFeatureMap: Array<[string, string]> = [
-          ['/faq', 'FAQ & Help'],
-          ['/faqs', 'FAQ & Help'],
-          ['/about', 'About Us'],
-          ['/plans', 'Membership Plans'],
-          ['/premium', 'Membership Plans'],
-          ['/checkout', 'Membership Checkout'],
-          ['/contact', 'Contact & Feedback'],
-          ['/feedback', 'Contact & Feedback'],
-          ['/profile', 'Profile & Settings'],
-          ['/dietary-preferences', 'Dietary Preferences'],
-          ['/ai-chat-history', 'AI Assistant'],
-          ['/ai-recipe-history', 'AI Recipe Maker'],
-          ['/recipe-history', 'AI Recipe Maker'],
-          ['/consultation-history', 'Pediatric Care'],
-          ['/consultations', 'Pediatric Care'],
-          ['/doctor-chat-history', 'Pediatric Care'],
-          ['/sample-foods', 'FoodLens AI'],
-          ['/dish-log', 'FoodLens AI'],
-          ['/daily-dish-log', 'FoodLens AI'],
-          ['/cart', 'NutriBand'],
-          ['/nutriband-cart', 'NutriBand'],
-          ['/community-guidelines', 'Community Help'],
-          ['/disclaimer', 'Legal & Policies'],
-          ['/privacy', 'Legal & Policies'],
-          ['/cookie', 'Legal & Policies'],
-        ];
-        const match = routeFeatureMap.find(([prefix]) => p === prefix || p.endsWith(prefix));
-        if (match) {
-          const accountMode = localStorage.getItem('tt_auth_mode') === 'account' ? 'Personal Account' : 'Guest Account';
-          void trackSiteAnalyticsEvent({
-            accountType: accountMode,
-            eventType: 'feature_use',
-            featureName: match[1],
-            entryPoint: `Page View: ${p}`,
-            activeTab: p.replace(/^\/+/, '').slice(0, 60) || 'page',
-          });
-        }
-      }
-    }
-  }, [currentUid, loading, location.pathname]);
-
-  // Global active session duration tracker (logs incremental active foreground seconds)
-  React.useEffect(() => {
-    if (!currentUid || loading) return;
-    if (location.pathname.toLowerCase().startsWith('/admin')) return;
-
-    let lastFlushMs = Date.now();
-    const flushDuration = () => {
-      const now = Date.now();
-      const elapsedSec = Math.round((now - lastFlushMs) / 1000);
-      if (elapsedSec >= 5) {
-        lastFlushMs = now;
-        void trackSessionDurationPing(elapsedSec, location.pathname || '/');
-      }
-    };
-
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        flushDuration();
-      } else {
-        lastFlushMs = Date.now();
-      }
-    }, 30000);
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        flushDuration();
-      } else {
-        lastFlushMs = Date.now();
-      }
-    };
-
-    const onPageHide = () => flushDuration();
-
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pagehide', onPageHide);
-
-    return () => {
-      flushDuration();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', onPageHide);
-    };
-  }, [currentUid, loading]);
-
   // Preload and decode all core tab visuals immediately on app mount so switching tabs renders images with zero delay
   React.useEffect(() => {
     const criticalAssets = [
@@ -253,10 +157,7 @@ const AppContent: React.FC = () => {
         p === '/profile' ||
         p === '/tricky-toddlers/profile' ||
         p === '/login' ||
-        p === '/register' ||
-        p === '/admin' ||
-        p === '/admin-analytics' ||
-        p === '/tricky-toddlers/admin';
+        p === '/register';
       if (!isAllowed) {
         navigate('/profile?mandatory=true', { replace: true });
       }
@@ -315,9 +216,6 @@ const AppContent: React.FC = () => {
           <Routes location={location}>
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/tricky-toddlers" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-              <Route path="/admin" element={<AdminDashboard />} />
-              <Route path="/admin-analytics" element={<AdminDashboard />} />
-              <Route path="/tricky-toddlers/admin" element={<AdminDashboard />} />
               <Route path="/cart" element={<ProtectedRoute><NutriBandCartPage /></ProtectedRoute>} />
               <Route path="/nutriband-cart" element={<ProtectedRoute><NutriBandCartPage /></ProtectedRoute>} />
               <Route path="/tricky-toddlers/cart" element={<ProtectedRoute><NutriBandCartPage /></ProtectedRoute>} />
@@ -439,14 +337,6 @@ const AppContent: React.FC = () => {
             >
               Cookie Policy
             </button>
-            <span className="text-white/20">·</span>
-            <Link
-              to="/admin"
-              onClick={() => playSound('click')}
-              className="hover:text-indigo-300 transition-colors"
-            >
-              Admin
-            </Link>
           </div>
         </div>
       </footer>

@@ -33,7 +33,6 @@ import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
 import { ALL_VACCINES, reconcileVaccinesWithSchedule, getVaccineStorageKey, getScopedVaccinesForChild } from './VaccineTracker';
 import { ChildProfileSelector } from './ChildProfileSelector';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 export interface VaccineRecord {
@@ -570,7 +569,6 @@ export const BabyHealthSettings: React.FC = () => {
   };
 
   const deleteVaccineRecord = (_id: string) => {
-    void trackFeatureAction('Vaccine Tracker', 'Delete Vaccine Record Clicked (Visibility Only)', 'vaccine');
   };
 
   // Save baby profile to Firestore and LocalStorage, then redirect to Home AI Assistant

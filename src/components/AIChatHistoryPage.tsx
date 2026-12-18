@@ -32,7 +32,6 @@ import {
   clearAllAISearchRecords,
   CATEGORY_COLORS
 } from '../lib/aiHistory';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 
 const ALL_CATEGORIES = [
   'All Categories',
@@ -148,7 +147,6 @@ export const AIChatHistoryPage: React.FC = () => {
     if (selectedRecordId === id) {
       setSelectedRecordId(updated.length > 0 ? updated[0].id : null);
     }
-    void trackFeatureAction('AI Assistant', 'Delete History Record', 'ai');
   };
 
   const handleClearAll = () => {
@@ -161,7 +159,6 @@ export const AIChatHistoryPage: React.FC = () => {
     setRecords([]);
     setSelectedRecordId(null);
     setShowClearConfirm(false);
-    void trackFeatureAction('AI Assistant', 'Clear AI History', 'ai');
   };
 
   const handleCopy = (text: string, id: string) => {

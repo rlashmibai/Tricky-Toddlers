@@ -26,7 +26,6 @@ import { playSound } from '../lib/sounds';
 import { useAuth } from '../lib/AuthContext';
 import { collection, query, where, orderBy, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 import { db, handleFirestoreError } from '../lib/firebase';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { 
   PastConsultation, 
   UpcomingConsultation,
@@ -161,7 +160,6 @@ export const ConsultationHistoryPage: React.FC = () => {
     if (selectedClinicalSlip?.id === id) {
       setSelectedClinicalSlip(null);
     }
-    void trackFeatureAction('Pediatric Care', 'Delete Consultation Record', 'pediatric');
   };
 
   // Child profiles extracted from active profiles + records

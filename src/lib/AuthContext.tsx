@@ -284,10 +284,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data();
-        const isAdminEmail =
-          data.email === 'admin@securepass.internal' ||
-          data.email === 'rlashmi086@gmail.com';
-        const isDemo = !isAccountMode && !isAdminEmail && (
+        const isDemo = !isAccountMode && (
           uid === 'guest_instant_user' ||
           data.email === GUEST_DISPLAY_EMAIL ||
           data.contactEmail === GUEST_DISPLAY_EMAIL ||
@@ -799,11 +796,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const isAdminSessionEmail =
-    user?.email === 'rlashmi086@gmail.com' ||
-    user?.email === 'admin@securepass.internal';
   const storedAuthMode = typeof window !== 'undefined' ? localStorage.getItem('tt_auth_mode') : null;
-  const isDemoSession = !isAdminSessionEmail && storedAuthMode !== 'account' && (
+  const isDemoSession = storedAuthMode !== 'account' && (
     storedAuthMode === 'guest' ||
     user?.uid === 'guest_instant_user' ||
     user?.email === GUEST_AUTH_EMAIL ||
@@ -1018,14 +1012,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const isAdminAccount =
-    user?.email === 'admin@securepass.internal' ||
-    user?.email === 'rlashmi086@gmail.com';
-
   const needsProfileSetup = Boolean(
     user &&
     !isDemoSession &&
-    !isAdminAccount &&
     (
       profile?.needsProfileSetup === true ||
       (typeof window !== 'undefined' && localStorage.getItem('needs_profile_setup') === 'true') ||

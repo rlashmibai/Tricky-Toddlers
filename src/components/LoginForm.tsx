@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { resolveAccountEmail, maskEmailAddress } from '../lib/authLookup';
 import { useAuth, clearDemoLocalStorageForAccount } from '../lib/AuthContext';
-import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
 import { motion, AnimatePresence } from 'motion/react';
-import { Lock, LogIn, AlertCircle, Loader2, User, Sparkles, Mail, X, CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
+import { Lock, LogIn, AlertCircle, Loader2, User, Sparkles, Mail, X, CheckCircle2, KeyRound } from 'lucide-react';
 import { triggerToast } from '../lib/ToastContext';
 
 export const LoginForm: React.FC = () => {
@@ -37,13 +36,6 @@ export const LoginForm: React.FC = () => {
       localStorage.setItem('user_contact_email', 'lashmi****@gmail.com');
       await loginAsGuest();
       setSessionActive(true);
-      trackSiteAnalyticsEvent({
-        accountType: 'Guest Account',
-        entryPoint: 'Sign-In Page (Free Guest Access)',
-        personaName: 'Lashmi',
-        childProfile: 'Ashwath (2 Years 6 Months)',
-        activeTab: 'ai',
-      });
       window.dispatchEvent(new CustomEvent('nav-tab-refresh', { detail: { tab: 'ai' } }));
       navigate('/?tab=ai', { replace: true });
       triggerToast('Signed into Guest account.', 'success', 'Guest Mode', 3500);
@@ -60,65 +52,6 @@ export const LoginForm: React.FC = () => {
     setError(null);
     const cleanInput = username.toLowerCase().trim();
     try {
-      // Check if signing into the server-configured Admin username via standard Sign-In form (never intercept real email login)
-      let matchedServerAdmin = false;
-      if (!cleanInput.includes('@')) {
-        let configuredAdminUser = 'admin';
-        try {
-          const statusResp = await fetch('/api/admin/status');
-          if (statusResp.ok) {
-            const statusData = await statusResp.json();
-            if (statusData?.adminUsername) {
-              configuredAdminUser = String(statusData.adminUsername).toLowerCase();
-            }
-          }
-        } catch {}
-        matchedServerAdmin = cleanInput === configuredAdminUser;
-      }
-
-      if (matchedServerAdmin) {
-        const adminResp = await fetch('/api/admin/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: cleanInput, password }),
-        });
-        const adminData = await adminResp.json();
-        if (!adminResp.ok) {
-          setError(adminData.error || 'Invalid username or password.');
-          setLoading(false);
-          return;
-        }
-        const adminEmail = 'admin@securepass.internal';
-        let fbWarning: string | null = null;
-        try {
-          await signInWithEmailAndPassword(auth, adminEmail, password);
-        } catch (fbErr: any) {
-          if (fbErr.code === 'auth/user-not-found' || fbErr.code === 'auth/invalid-credential') {
-            try {
-              await createUserWithEmailAndPassword(auth, adminEmail, password);
-            } catch (createErr: any) {
-              if (createErr.code === 'auth/email-already-in-use') {
-                fbWarning = 'Server admin verified. Complete Google verification inside the dashboard to stream live Firestore records.';
-              } else {
-                throw createErr;
-              }
-            }
-          } else {
-            throw fbErr;
-          }
-        }
-        localStorage.removeItem('user_logged_out');
-        localStorage.setItem('tt_auth_mode', 'account');
-        setSessionActive(true);
-        window.dispatchEvent(new CustomEvent('tt-admin-token', { detail: { token: adminData.token, username: adminData.username } }));
-        triggerToast(
-          fbWarning || 'Signed into Admin Analytics Portal.',
-          fbWarning ? 'info' : 'success',
-          'Admin Verified'
-        );
-        navigate('/admin', { state: { adminToken: adminData.token, adminUsername: adminData.username }, replace: true });
-        return;
-      }
 
       localStorage.removeItem('user_logged_out');
       localStorage.setItem('tt_auth_mode', 'account');
@@ -139,19 +72,8 @@ export const LoginForm: React.FC = () => {
         localStorage.removeItem('user_plan');
       }
       setSessionActive(true);
-      trackSiteAnalyticsEvent({
-        accountType: 'Personal Account',
-        entryPoint: 'Sign-In Page (Personal Account)',
-        personaName: username.trim() || 'Account User',
-        childProfile: localStorage.getItem('baby_name') || 'Child 1',
-        activeTab: 'ai',
-      });
-      if (cred.user.email === 'rlashmi086@gmail.com' || cred.user.email === 'admin@securepass.internal') {
-        navigate('/admin', { replace: true });
-      } else {
-        navigate('/?tab=ai');
-        window.dispatchEvent(new CustomEvent('nav-tab-refresh', { detail: { tab: 'ai' } }));
-      }
+      navigate('/?tab=ai');
+      window.dispatchEvent(new CustomEvent('nav-tab-refresh', { detail: { tab: 'ai' } }));
     } catch (err: any) {
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
         setError("Invalid email/username or password");
@@ -321,15 +243,6 @@ export const LoginForm: React.FC = () => {
               Don't have an account?{' '}
               <Link to="/register" className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
                 Join the community
-              </Link>
-            </div>
-            <div>
-              <Link
-                to="/admin"
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-300/80 hover:text-cyan-200 transition-colors"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Admin Analytics Portal</span>
               </Link>
             </div>
           </footer>

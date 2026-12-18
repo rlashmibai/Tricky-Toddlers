@@ -36,7 +36,6 @@ import {
 import { playSound } from '../lib/sounds';
 import { useLanguage } from '../lib/LanguageContext';
 import { triggerToast } from '../lib/ToastContext';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { useAuth } from '../lib/AuthContext';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
@@ -152,7 +151,6 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
       return [...prev, { product, quantity: quantityToAdd, isGift: false }];
     });
     triggerToast(`${product.name} (${quantityToAdd}x) added to your cart.`, 'cart', 'Added to Cart');
-    void trackFeatureAction('Baby Store', `Added to Cart: ${product.name}`, 'store');
   };
 
   const updateQuantity = (productId: string, delta: number) => {
@@ -226,7 +224,6 @@ export const BabyStore: React.FC<BabyStoreProps> = ({ onGoHome, initialView = 'c
     setIsCheckoutModalOpen(false);
     setCart([]);
     triggerToast(`Order ${newOrderId} placed! Thank you for shopping at Baby Store.`, 'success', 'Order Confirmed');
-    void trackFeatureAction('Baby Store', 'Store Checkout Previewed', 'store');
   };
 
   // Remove all NutriBand-related products from Baby Store page only

@@ -9,7 +9,6 @@ import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
 import { detectEmergencyCondition } from './SearchSection';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { ConversationReferencesAndExplainability } from './ConversationReferencesAndExplainability';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 import {
   APIProvider,
@@ -1039,7 +1038,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       console.error(e);
     }
     setRegisteringSession(null);
-    void trackFeatureAction('Pediatric Care', 'Live Webinar Registered', 'pediatric');
     setRegisterToast(`Registration confirmed! We have registered ${registerEmail.trim() || 'your email'} for "${session.title}".`);
     setTimeout(() => {
       setRegisterToast(null);
@@ -1346,7 +1344,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       setMapAnchorHospital(null);
 
       if (trimmedQuery) {
-        void trackFeatureAction('Pediatric Care', `Hospital Map Searched: ${trimmedQuery}`, 'pediatric');
         if (!options?.preserveGps) {
           setGpsLocation(null);
           if (lookupMode !== 'city') {
@@ -1492,7 +1489,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       setSearchType('gps_nearby');
       setSearchCenter({ lat, lng });
       setShowAllHospitals(false);
-      void trackFeatureAction('Pediatric Care', 'GPS Hospital Lookup', 'pediatric');
 
       try {
         const res = await fetch('/api/hospitals/nearby', {
@@ -2106,7 +2102,6 @@ export const ExpertPediatricianSection: React.FC = () => {
       };
 
       await addDoc(collection(db, 'consultations'), payload);
-      void trackFeatureAction('Pediatric Care', 'Consultation Booked', 'pediatric');
       
       playSound('glass');
       setSuccessMessage(gt('bookingConfirmed'));
@@ -2176,7 +2171,6 @@ export const ExpertPediatricianSection: React.FC = () => {
     setChatInput("");
     setIsChatLoading(true);
     playSound('click');
-    void trackFeatureAction('Pediatric Care', 'Doctor Chat Asked', 'pediatric');
 
     try {
       const response = await fetch('/api/pediatrician-chat-stream', {
@@ -3817,7 +3811,6 @@ export const ExpertPediatricianSection: React.FC = () => {
                                   onClick={() => {
                                     setIsLiveActive(true);
                                     playSound('glass');
-                                    void trackFeatureAction('Pediatric Care', 'Live Webinar Joined', 'pediatric');
                                   }}
                                   className="w-full py-4 bg-rose-600 hover:bg-rose-500 text-white font-black text-sm sm:text-base rounded-2xl transition-all shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer"
                                 >

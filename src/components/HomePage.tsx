@@ -37,7 +37,6 @@ import {
 import { playSound } from '../lib/sounds';
 import { useLanguage, LanguageCode } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
-import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
 
 interface HomePageProps {
   onNavigate: (tab: string, subTab?: string) => void;
@@ -75,13 +74,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     } catch (err) {
       console.warn('Guest access initialized:', err);
     }
-    trackSiteAnalyticsEvent({
-      accountType: 'Guest Account',
-      entryPoint: 'Landing Page Hero (Free Guest Access)',
-      personaName: 'Lashmi',
-      childProfile: 'Ashwath (2 Years 6 Months)',
-      activeTab: 'ai',
-    });
     onNavigate('ai');
   };
 
@@ -138,7 +130,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       borderColor: 'border-purple-500/30',
       iconColor: 'text-purple-400',
       iconBg: 'bg-purple-500/15 border-purple-400/30',
-      howWeApply: 'Your child’s photos, meals, and health logs are strictly private. We will never sell or share your family’s information with advertisers.'
+      howWeApply: 'Your child’s photos, meals, and health logs are strictly private. We do not track visitor analytics, and we will never sell or share your family’s information with advertisers.'
     },
     {
       title: 'Security',

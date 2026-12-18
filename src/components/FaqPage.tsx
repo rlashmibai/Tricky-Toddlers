@@ -385,7 +385,7 @@ export const ALL_FAQ_ITEMS: FaqQuestionItem[] = [
     category: 'plans-settings',
     question: 'Who owns my child’s data, and how can I export or manage privacy settings?',
     answer:
-      'You retain full control of your family’s data. Inside Profile Settings, you can export your records as a JSON file, print/save a Pediatrician Health Summary PDF, and set data retention preferences. Note: This site is currently a Pilot Version (not yet completely deployed to the market), and self-service Delete controls are displayed in UI preview only without erasing account records.'
+      'You retain full control of your family’s data, and we collect zero visitor analytics, behavioral telemetry, or cross-site tracking data. Inside Profile Settings, you can export your records as a JSON file, print/save a Pediatrician Health Summary PDF, and set data retention preferences. Note: This site is currently a Pilot Version (not yet completely deployed to the market), and self-service Delete controls are displayed in UI preview only without erasing account records.'
   },
   {
     id: 'ps-6',

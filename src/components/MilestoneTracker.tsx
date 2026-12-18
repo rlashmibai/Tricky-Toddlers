@@ -34,7 +34,6 @@ import { db, handleFirestoreError } from '../lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { playSound } from '../lib/sounds';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { useLanguage } from '../lib/LanguageContext';
 import { getChildDietaryContext } from '../lib/childDietaryContext';
 import { ChildProfileSelector } from './ChildProfileSelector';
@@ -1498,7 +1497,6 @@ export const MilestoneTracker: React.FC = () => {
             if (pageChildId === 1) {
               await deleteDoc(doc(db, 'milestones', `${user.uid}_${milestone.id}`)).catch(() => {});
             }
-            void trackFeatureAction('Milestone Tracker', 'Milestone Unchecked', 'milestones');
           } catch (err: any) {
             if (err?.code === 'permission-denied') {
               handleFirestoreError(err, 'delete', docPath);
@@ -1556,7 +1554,6 @@ export const MilestoneTracker: React.FC = () => {
         };
         try {
           await setDoc(doc(db, 'milestones', scopedDocId), payload);
-          void trackFeatureAction('Milestone Tracker', 'Milestone Recorded', 'milestones');
         } catch (err: any) {
           if (err?.code === 'permission-denied') {
             handleFirestoreError(err, 'write', docPath);

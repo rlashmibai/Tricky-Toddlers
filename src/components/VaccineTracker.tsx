@@ -30,7 +30,6 @@ import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playSound } from '../lib/sounds';
 import { ChildProfileSelector } from './ChildProfileSelector';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 
 export interface ComprehensiveVaccine {
   id: string;
@@ -864,9 +863,6 @@ export const VaccineTracker: React.FC = () => {
       return v;
     });
     persistVaccines(updated);
-    if (markedCompleted) {
-      void trackFeatureAction('Vaccine Tracker', 'Vaccine Updated', 'vaccine');
-    }
   };
 
   // Update vaccine details (date, clinic, notes)
@@ -883,9 +879,6 @@ export const VaccineTracker: React.FC = () => {
       return v;
     });
     persistVaccines(updated);
-    if (field === 'dateAdministered' && val.trim()) {
-      void trackFeatureAction('Vaccine Tracker', 'Vaccine Updated', 'vaccine');
-    }
   };
 
   // Reset all to upcoming (0% progress)
@@ -920,15 +913,13 @@ export const VaccineTracker: React.FC = () => {
 
     const updated = [newVac, ...vaccines];
     persistVaccines(updated);
-    void trackFeatureAction('Vaccine Tracker', 'Vaccine Updated', 'vaccine');
     setCustomName('');
     setCustomDisease('');
     setShowAddModal(false);
   };
 
-  // Delete custom vaccine (Visibility-only: no deletion, no message displayed — silently tracked)
+  // Delete custom vaccine (Visibility-only: no deletion, no message displayed)
   const handleDeleteVaccine = (_id: string) => {
-    void trackFeatureAction('Vaccine Tracker', 'Delete Vaccine Clicked (Visibility Only)', 'vaccine');
   };
 
   // 1-Tap Calendar Sync (.ics download for Apple Calendar, Google Calendar, Outlook)

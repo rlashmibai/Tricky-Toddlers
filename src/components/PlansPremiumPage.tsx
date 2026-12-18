@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { useAuth } from '../lib/AuthContext';
-import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
 
 export const PlansPremiumPage: React.FC = () => {
   const navigate = useNavigate();
@@ -44,26 +43,10 @@ export const PlansPremiumPage: React.FC = () => {
   const handleChooseFreePlan = () => {
     // "no action when someon choose free plan"
     playSound('click');
-    void trackSiteAnalyticsEvent({
-      accountType: localStorage.getItem('tt_auth_mode') === 'account' ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Membership Plans',
-      completedAction: 'Free Plan Selected',
-      entryPoint: 'Plans Page',
-      activeTab: 'plans',
-    });
   };
 
   const handleChoosePremiumPlan = () => {
     playSound('pop');
-    void trackSiteAnalyticsEvent({
-      accountType: localStorage.getItem('tt_auth_mode') === 'account' ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Membership Plans',
-      completedAction: `Premium Plan Previewed (${billingPeriod})`,
-      entryPoint: 'Plans Page',
-      activeTab: 'plans',
-    });
     navigate(`/checkout?period=${billingPeriod}`);
   };
 

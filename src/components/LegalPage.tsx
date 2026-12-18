@@ -152,39 +152,39 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
 
             {activeTab === 'privacy' && (
               <div className="space-y-5">
-                <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 flex items-start gap-3 text-xs sm:text-sm">
-                  <Lock className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="font-bold text-white block mb-0.5">COPPA & Child Privacy First:</strong>
-                    We respect your family’s privacy. We do not sell child data, sell advertisements, or monetize personal biometric streams.
+                  <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 flex items-start gap-3 text-xs sm:text-sm">
+                    <Lock className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="font-bold text-white block mb-0.5">COPPA & Child Privacy First · Zero Tracking:</strong>
+                      We respect your family’s privacy. We do not track visitor analytics, sell child data, run ads, or monetize personal biometric streams.
+                    </div>
                   </div>
-                </div>
 
                 <section className="space-y-2">
-                  <h3 className="text-base font-black text-white">1. Information We Collect</h3>
+                  <h3 className="text-base font-black text-white">1. Information We Collect &amp; Zero Visitor Tracking</h3>
                   <p className="text-white/70">
-                    When using Tricky Toddlers, we collect parental account details (optional email/guest ID), toddler age/developmental stage, dietary preferences (e.g., vegetarian, dairy-free), routine tracker entries, FoodLens meal scans, and NutriBand biometric streams (skin temperature and sleep trends).
+                    When using Tricky Toddlers, only the family profile details you explicitly enter (optional email/account ID, toddler age/developmental stage, dietary preferences, routine logs, and meal scans) are stored for your personal use. We do not collect visitor analytics, behavioral usage logs, session duration telemetry, or IP/location tracking.
                   </p>
                 </section>
 
                 <section className="space-y-2">
                   <h3 className="text-base font-black text-white">2. How Your Data Is Secured</h3>
                   <p className="text-white/70">
-                    All user records are secured with Firebase Cloud Firestore utilizing granular security rules. Only authenticated family accounts can read or write their personal toddler logs. Biometric trends and doctor consultation exports are stored in encrypted cloud storage with strict zero-knowledge access policies.
+                    All user records are secured with Firebase Cloud Firestore utilizing granular security rules. Only authenticated family accounts can read or write their personal toddler logs.
                   </p>
                 </section>
 
                 <section className="space-y-2">
                   <h3 className="text-base font-black text-white">3. Third-Party Sharing</h3>
                   <p className="text-white/70">
-                    We strictly forbid sharing, leasing, or transferring your child’s health, growth, or meal records to third-party ad networks, data brokers, or external marketers. When you schedule a 1:1 Pediatric Video or Voice Consultation, consultation logs are shared solely with the licensed physician conducting the session.
+                    We strictly forbid sharing, leasing, or transferring your child’s health, growth, or meal records to third-party ad networks, analytics providers, data brokers, or external marketers.
                   </p>
                 </section>
 
                 <section className="space-y-2">
                   <h3 className="text-base font-black text-white">4. Parental Rights & Data Erasure</h3>
                   <p className="text-white/70">
-                    Parents maintain full ownership of their data. You may request a complete export of your child’s milestone and feeding history, or permanently purge all records from our database anytime via account profile settings.
+                    Parents maintain full ownership of their data. You may export your child’s milestone and health records or manage retention anytime via Profile Settings.
                   </p>
                 </section>
               </div>
@@ -195,39 +195,39 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-200 flex items-start gap-3 text-xs sm:text-sm">
                   <Cookie className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="font-bold text-white block mb-0.5">Transparent Cookie Usage:</strong>
-                    We only use essential local storage and privacy-focused cookies necessary to power responsive app performance and store offline parent settings.
+                    <strong className="font-bold text-white block mb-0.5">Essential Storage Only · Zero Tracking:</strong>
+                    We only use essential local storage necessary to power responsive app performance and store offline parent settings — with zero visitor analytics or tracking.
                   </div>
                 </div>
 
                 <section className="space-y-2">
                   <h3 className="text-base font-black text-white">1. What Are Cookies & Local Storage?</h3>
                   <p className="text-white/70">
-                    Cookies and HTML5 LocalStorage are small files saved on your browser to remember your preferences between sessions so you don’t need to repeatedly configure your account every time you visit.
+                    Cookies and HTML5 LocalStorage are small files saved locally on your browser to remember your preferences between sessions so you don’t need to repeatedly configure your account every time you visit.
                   </p>
                 </section>
 
                 <section className="space-y-2">
-                  <h3 className="text-base font-black text-white">2. Essential Cookies We Use</h3>
+                  <h3 className="text-base font-black text-white">2. Essential Storage Keys We Use</h3>
                   <ul className="list-disc pl-5 space-y-1.5 text-white/70">
                     <li><strong>Authentication & Guest Session:</strong> Keeps your session active securely across app views without requiring re-login.</li>
                     <li><strong>Language Selection:</strong> Remembers your chosen vernacular dialect across all 12 supported Indian languages (English, Hindi, Tamil, Telugu, Marathi, Bengali, Kannada, Gujarati, Malayalam, Punjabi, Assamese, Odia).</li>
-                    <li><strong>Sound & Accessibility:</strong> Preserves your interactive audio feedback and dark mode preferences.</li>
+                    <li><strong>Sound & Accessibility:</strong> Preserves your interactive audio feedback and interface preferences locally.</li>
                     <li><strong>Offline State Cache:</strong> Caches recipe collections, developmental milestones, and habit checkboxes for rapid loading.</li>
                   </ul>
                 </section>
 
                 <section className="space-y-2">
-                  <h3 className="text-base font-black text-white">3. Analytics & Performance</h3>
+                  <h3 className="text-base font-black text-white">3. Zero Analytics & Zero Tracking</h3>
                   <p className="text-white/70">
-                    We do not deploy invasive cross-site advertising trackers or tracking pixels. Any performance telemetry collected is strictly anonymous, aggregated, and utilized solely to ensure seamless uptime and low-latency response times during high-traffic hours.
+                    We do not collect any visitor analytics, performance telemetry, IP-based location logs, or usage tracking. There are no analytics dashboards, behavioral trackers, cross-site advertising pixels, or fingerprinting scripts anywhere in the application.
                   </p>
                 </section>
 
                 <section className="space-y-2">
-                  <h3 className="text-base font-black text-white">4. Managing Your Cookies</h3>
+                  <h3 className="text-base font-black text-white">4. Managing Your Browser Storage</h3>
                   <p className="text-white/70">
-                    You can clear or disable cookies directly within your web browser settings. Please note that disabling essential cookies may impact your ability to preserve active guest sessions and language preferences.
+                    You can clear cookies and site storage directly within your web browser settings at any time. Please note that clearing local storage will reset your saved language preference and session state.
                   </p>
                 </section>
               </div>
@@ -348,13 +348,13 @@ export const LegalPage: React.FC<{ initialPolicy?: LegalPolicyType }> = ({ initi
           {activeTab === 'privacy' && (
             <div className="space-y-6">
               <div className="p-5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-200">
-                <strong className="font-bold text-white block text-base mb-1">Child Privacy & Family Data Protection:</strong>
-                We maintain zero-advertiser policies. Your toddler's data is private, encrypted, and never sold.
+                <strong className="font-bold text-white block text-base mb-1">Child Privacy & Family Data Protection · Zero Tracking:</strong>
+                We maintain zero-advertiser and zero-tracking policies. Your toddler's data is private, encrypted, never tracked, and never sold.
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white mb-2">1. Personal Information Collected</h3>
+                <h3 className="text-lg font-bold text-white mb-2">1. Information Stored & Zero Visitor Analytics</h3>
                 <p className="text-white/75">
-                  We store user account credentials (or anonymous guest identifiers), toddler age and gender, dietary restrictions, routine logs, meal photo uploads, and paired NutriBand biometric readings.
+                  We only store the account credentials (or local guest settings), toddler age, dietary preferences, and routine logs you choose to save for personalization. We do not collect visitor analytics, behavioral usage logs, session duration telemetry, or IP/location tracking.
                 </p>
               </div>
               <div>
@@ -364,9 +364,9 @@ export const LegalPage: React.FC<{ initialPolicy?: LegalPolicyType }> = ({ initi
                 </p>
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white mb-2">3. Data Retention & Deletion</h3>
+                <h3 className="text-lg font-bold text-white mb-2">3. Parental Ownership & Retention</h3>
                 <p className="text-white/75">
-                  You have full rights to request complete deletion of your account and all associated child logs. Contact our support or use the profile settings to erase your profile permanently.
+                  You retain full ownership of your family's records and can export JSON or Pediatrician PDF summaries and manage retention preferences anytime in Profile Settings.
                 </p>
               </div>
             </div>
@@ -375,19 +375,19 @@ export const LegalPage: React.FC<{ initialPolicy?: LegalPolicyType }> = ({ initi
           {activeTab === 'cookie' && (
             <div className="space-y-6">
               <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
-                <strong className="font-bold text-white block text-base mb-1">Essential Cookies Only:</strong>
-                We only use necessary storage keys to keep your login session active and remember your language preference.
+                <strong className="font-bold text-white block text-base mb-1">Essential Storage Only · Zero Tracking:</strong>
+                We only use necessary storage keys to keep your login session active and remember your language preference — with zero visitor analytics.
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white mb-2">1. How We Use Cookies</h3>
+                <h3 className="text-lg font-bold text-white mb-2">1. How We Use Local Storage</h3>
                 <p className="text-white/75">
-                  Cookies and local storage are utilized to save your preferred Indian regional language, keep your guest or parent login active, and cache toddler routine data so you can access the app even with spotty internet connectivity.
+                  Browser local storage is utilized strictly to save your preferred Indian regional language, keep your guest or parent session active, and cache toddler routine data so you can access the app smoothly.
                 </p>
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white mb-2">2. No Ad-Tracking Cookies</h3>
+                <h3 className="text-lg font-bold text-white mb-2">2. No Analytics or Tracking Cookies</h3>
                 <p className="text-white/75">
-                  We do not use third-party tracking pixels, marketing cookies, or fingerprinting scripts. Your browsing and child feeding queries are never tracked across other websites.
+                  We do not use visitor analytics, usage telemetry, third-party tracking pixels, marketing cookies, or fingerprinting scripts. Your page visits, browsing, and child feeding queries are never tracked or logged for analytics.
                 </p>
               </div>
               <div>

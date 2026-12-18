@@ -33,7 +33,6 @@ import { playSound } from '../lib/sounds';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { GeneratedRecipe, AIRecipeBatchRecord, getSavedRecipeHistory, deleteRecipeBatch } from '../lib/aiRecipeHistory';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 
 export interface AIRecipeResultsViewProps {
   batch: AIRecipeBatchRecord | null;
@@ -232,7 +231,6 @@ export const AIRecipeResultsView: React.FC<AIRecipeResultsViewProps> = ({
     playSound('pop');
     const updated = deleteRecipeBatch(id, scopeKey);
     setHistoryList(updated);
-    void trackFeatureAction('AI Recipe Maker', 'Delete Recipe History', 'food');
   };
 
   const handleSelectHistoryRecipe = (recipe: GeneratedRecipe) => {

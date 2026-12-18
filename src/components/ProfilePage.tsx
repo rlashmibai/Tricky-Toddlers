@@ -35,7 +35,6 @@ import {
 import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
 import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
-import { trackSiteAnalyticsEvent } from '../lib/analyticsTracker';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
 
 export const INDIAN_STATES_AND_UTS = [
@@ -325,27 +324,11 @@ export const ProfilePage: React.FC = () => {
 
     setSuccess("Child records exported successfully as JSON!");
     setTimeout(() => setSuccess(null), 3500);
-    void trackSiteAnalyticsEvent({
-      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Profile & Settings',
-      completedAction: 'JSON Child Records Exported',
-      entryPoint: 'Profile Page',
-      activeTab: 'profile',
-    });
   };
 
   // 2. Pediatrician Health PDF / Printable Report Export
   const handleExportPediatricianPDF = () => {
     playSound('glass');
-    void trackSiteAnalyticsEvent({
-      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Profile & Settings',
-      completedAction: 'Pediatrician PDF Exported',
-      entryPoint: 'Profile Page',
-      activeTab: 'profile',
-    });
     const childNameDisplay = child1Name || (isAccountUser ? 'Child 1' : 'Ashwath');
     const childAgeDisplay = calculateAge(child1DOB) || '2 Years';
     const childBloodDisplay = child1BloodGroup || 'O+';
@@ -495,29 +478,13 @@ export const ProfilePage: React.FC = () => {
     printWindow.document.close();
   };
 
-  // 3. Delete My Data (Visibility-only: no action, no deletion, no message — silently tracked)
+  // 3. Delete My Data (Visibility-only: no action, no deletion, no message)
   const handleDeleteChildData = async () => {
-    void trackSiteAnalyticsEvent({
-      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Profile & Settings',
-      completedAction: 'Clear Child Data Clicked (Visibility Only)',
-      entryPoint: 'Profile Delete Control (Visibility Only)',
-      activeTab: 'profile',
-    });
     return;
   };
 
-  // 4. Delete Meal Photos (Visibility-only: no action, no deletion, no message — silently tracked)
+  // 4. Delete Meal Photos (Visibility-only: no action, no deletion, no message)
   const handleDeleteMealPhotos = () => {
-    void trackSiteAnalyticsEvent({
-      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Profile & Settings',
-      completedAction: 'Delete Meal Photos Clicked (Visibility Only)',
-      entryPoint: 'Profile Delete Control (Visibility Only)',
-      activeTab: 'profile',
-    });
     return;
   };
 
@@ -541,26 +508,10 @@ export const ProfilePage: React.FC = () => {
     const label = period === 'forever' ? 'Keep Indefinitely' : period === '1year' ? '1 Year' : period === '6months' ? '6 Months' : '90 Days';
     setSuccess(`Data retention policy updated to: ${label}`);
     setTimeout(() => setSuccess(null), 3000);
-    void trackSiteAnalyticsEvent({
-      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Profile & Settings',
-      completedAction: `Data Retention Updated (${label})`,
-      entryPoint: 'Profile Page',
-      activeTab: 'profile',
-    });
   };
 
-  // 6. Complete Account Deletion (Visibility-only: no action, no deletion, no message — silently tracked)
+  // 6. Complete Account Deletion (Visibility-only: no action, no deletion, no message)
   const handleDeleteAccount = async () => {
-    void trackSiteAnalyticsEvent({
-      accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-      eventType: 'feature_action',
-      featureName: 'Profile & Settings',
-      completedAction: 'Delete Account Clicked (Visibility Only)',
-      entryPoint: 'Profile Delete Control (Visibility Only)',
-      activeTab: 'profile',
-    });
     return;
   };
 
@@ -800,14 +751,6 @@ export const ProfilePage: React.FC = () => {
       playSound('pop');
       setSuccess("Profile settings saved successfully! All features and tabs are now personalized to your settings.");
       triggerToast(`Profile settings saved for ${effectiveParentName} & ${activeName}!`, 'success', 'Profile Saved');
-      void trackSiteAnalyticsEvent({
-        accountType: isAccountUser ? 'Personal Account' : 'Guest Account',
-        eventType: 'feature_action',
-        featureName: 'Profile & Settings',
-        completedAction: 'Profile Settings Saved',
-        entryPoint: 'Profile Page',
-        activeTab: 'profile',
-      });
       
       // Auto-navigate to AI Assistant tab so user can immediately use personalized tools
       setTimeout(() => {

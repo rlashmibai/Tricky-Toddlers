@@ -18,7 +18,6 @@ import {
   Baby
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
-import { trackFeatureAction } from '../lib/analyticsTracker';
 import { useAuth } from '../lib/AuthContext';
 
 export interface LoggedDishItem {
@@ -247,7 +246,6 @@ export const DailyDishLogPage: React.FC = () => {
     } catch (err) {
       console.warn('Failed to update logged meals:', err);
     }
-    void trackFeatureAction('FoodLens AI', 'Delete Dish Log', 'foodlens');
   };
 
   const handleAddCustomDish = (e: React.FormEvent) => {
