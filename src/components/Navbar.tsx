@@ -410,7 +410,7 @@ export const Navbar: React.FC = () => {
     localStorage.setItem('baby_name', 'Ashwath');
     localStorage.setItem('child_1_name', 'Ashwath');
     localStorage.setItem('child_2_name', 'Ananya');
-    localStorage.setItem('user_contact_email', 'lashmi****@gmail.com');
+    localStorage.setItem('user_contact_email', 'Hidden (Private Demo Email)');
     setModePromptModal({ open: false });
 
     const destTab = targetTabAfter || 'ai';
@@ -850,7 +850,7 @@ export const Navbar: React.FC = () => {
                       {isSessionActive ? (
                         <>
                           <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-white/10">
-                            {isGuestDemo ? 'Guest: @Lashmi · lashmi****@gmail.com' : 'Personal Account Active'}
+                            {isGuestDemo ? 'Guest: @Lashmi · Private Demo Mail' : 'Personal Account Active'}
                           </div>
 
                           <Link
@@ -1546,7 +1546,7 @@ export const Navbar: React.FC = () => {
                         <p className="text-xs text-slate-400">
                           {isSessionActive
                             ? isGuestDemo
-                              ? 'Guest: @Lashmi · lashmi****@gmail.com'
+                              ? 'Guest: @Lashmi · Private Demo Mail'
                               : 'Personal Account Active'
                             : 'Sign in or explore site pages'}
                         </p>

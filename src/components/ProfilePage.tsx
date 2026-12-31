@@ -30,12 +30,25 @@ import {
   Shield,
   Clock,
   Camera,
-  AlertTriangle
+  AlertTriangle,
+  Eye,
+  Send,
+  Bell,
+  X
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 import { triggerToast } from '../lib/ToastContext';
 import { INDIAN_CITIES_BY_STATE } from '../data/indianCitiesData';
 import { triggerGuestAccountLockModal } from './GuestAccountLockModal';
+import {
+  getDemoNotificationStatus,
+  previewDemoNotification,
+  sendDemoNotification,
+  SAMPLE_VACCINE_NOTIFICATION,
+  SAMPLE_MILESTONE_NOTIFICATION,
+  type DemoNotificationStatus,
+  type DemoNotificationType
+} from '../lib/demoNotifications';
 
 export const INDIAN_STATES_AND_UTS = [
   "Andaman and Nicobar Islands",
@@ -193,6 +206,76 @@ export const ProfilePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [allowDirectMessages, setAllowDirectMessages] = useState<boolean>(profile?.allowDirectMessages ?? true);
+  const [notifyStatus, setNotifyStatus] = useState<DemoNotificationStatus | null>(null);
+  const [sendingDemoType, setSendingDemoType] = useState<DemoNotificationType | null>(null);
+  const [demoMailFeedback, setDemoMailFeedback] = useState<{ kind: 'success' | 'info' | 'error'; text: string } | null>(null);
+  const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
+  const [emailPreviewType, setEmailPreviewType] = useState<DemoNotificationType>('vaccine');
+  const [emailPreviewData, setEmailPreviewData] = useState<{ subject: string; html: string } | null>(null);
+  const [emailPreviewLoading, setEmailPreviewLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getDemoNotificationStatus().then((st) => {
+      if (active) setNotifyStatus(st);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleTriggerDemoEmail = async (type: DemoNotificationType) => {
+    playSound('pop');
+    setSendingDemoType(type);
+    setDemoMailFeedback(null);
+    const payload =
+      type === 'vaccine'
+        ? {
+            ...SAMPLE_VACCINE_NOTIFICATION,
+            childName: child1Name || 'Ashwath',
+            childAge: formatChildAge(child1DOB || GUEST_CHILD1_DOB, '2y 6m'),
+          }
+        : {
+            ...SAMPLE_MILESTONE_NOTIFICATION,
+            childName: child2Name || 'Ananya',
+            childAge: formatChildAge(child2DOB || GUEST_CHILD2_DOB, '3 months'),
+          };
+    const result = await sendDemoNotification(payload);
+    setSendingDemoType(null);
+    if (result.sent) {
+      setDemoMailFeedback({ kind: 'success', text: result.message });
+      triggerToast(result.message, 'success', 'Email Sent', 4500);
+    } else if (result.needsConfig) {
+      setDemoMailFeedback({ kind: 'info', text: result.message });
+      triggerToast(result.message, 'info', 'Email Setup Needed', 5500);
+    } else {
+      setDemoMailFeedback({ kind: 'error', text: result.message });
+      triggerToast(result.message, 'error', 'Email Not Sent', 4500);
+    }
+  };
+
+  const handleOpenEmailPreview = async (type: DemoNotificationType) => {
+    playSound('click');
+    setEmailPreviewType(type);
+    setEmailPreviewOpen(true);
+    setEmailPreviewLoading(true);
+    const payload =
+      type === 'vaccine'
+        ? {
+            ...SAMPLE_VACCINE_NOTIFICATION,
+            childName: child1Name || 'Ashwath',
+            childAge: formatChildAge(child1DOB || GUEST_CHILD1_DOB, '2y 6m'),
+          }
+        : {
+            ...SAMPLE_MILESTONE_NOTIFICATION,
+            childName: child2Name || 'Ananya',
+            childAge: formatChildAge(child2DOB || GUEST_CHILD2_DOB, '3 months'),
+          };
+    const preview = await previewDemoNotification(payload);
+    setEmailPreviewData(preview);
+    setEmailPreviewLoading(false);
+  };
+
   const [parentName, setParentName] = useState<string>(() => {
     if (isAccountUser) {
       return profile?.parentName || profile?.firstName || profile?.name || localStorage.getItem('parent_name') || profile?.username || '';
@@ -907,7 +990,7 @@ export const ProfilePage: React.FC = () => {
                   Guest Account (Read-Only Demo)
                 </span>
                 <span className="text-[11px] font-mono text-indigo-200 bg-white/10 px-2 py-0.5 rounded-md">
-                  @Lashmi · lashmi****@gmail.com
+                  @Lashmi · Private Demo Mail
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -1018,12 +1101,14 @@ export const ProfilePage: React.FC = () => {
                       <Mail className="w-3.5 h-3.5 text-indigo-400" />
                       <span>Email Address / Mail ID</span>
                     </label>
-                    <span className="text-[10px] text-indigo-400 font-semibold">For Reminders &amp; Doctor Consults</span>
+                    <span className="text-[10px] text-indigo-400 font-semibold">
+                      {isGuestAccount ? 'Hidden · Private Demo Alerts' : 'For Reminders & Doctor Consults'}
+                    </span>
                   </div>
                   <input
-                    type="email"
+                    type={isGuestAccount ? 'text' : 'email'}
                     readOnly={isGuestAccount}
-                    value={contactEmail}
+                    value={isGuestAccount ? '••••••••••••••••••' : contactEmail}
                     onClick={handleGuestLockedInteract('Email Address / Mail ID')}
                     onKeyDown={handleGuestLockedKeyDown('Email Address / Mail ID')}
                     onChange={(e) => {
@@ -1031,11 +1116,13 @@ export const ProfilePage: React.FC = () => {
                       setContactEmail(e.target.value);
                       localStorage.setItem('user_contact_email', e.target.value);
                     }}
-                    placeholder={isAccountUser ? "parent@example.com" : GUEST_DISPLAY_EMAIL}
-                    className={`w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 transition-all placeholder:text-white/20 ${isGuestAccount ? 'cursor-pointer opacity-95' : ''}`}
+                    placeholder={isAccountUser ? "parent@example.com" : "Hidden (Private Demo Email)"}
+                    className={`w-full bg-[#16223a] border border-white/15 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 transition-all placeholder:text-white/20 ${isGuestAccount ? 'cursor-pointer opacity-95 tracking-widest select-none' : ''}`}
                   />
                   <p className="text-[11px] text-white/40 ml-1">
-                    Used for live webinar calendar invites, pediatric consultation appointment confirmations, and session updates.
+                    {isGuestAccount
+                      ? 'The guest demo notification email is completely hidden for privacy and receives automated Vaccine Reminder and Milestone Achieved emails when triggered.'
+                      : 'Used for live webinar calendar invites, pediatric consultation appointment confirmations, and session updates.'}
                   </p>
                 </div>
               </form>
@@ -1654,6 +1741,89 @@ export const ProfilePage: React.FC = () => {
                 </div>
               ))}
             </div>
+
+            {/* Automated Email Alerts Demo Preview & Trigger Panel */}
+            <div className="mt-6 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-indigo-950/60 via-[#0b1324] to-emerald-950/40 border border-indigo-400/30 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Bell className="w-4 h-4 text-indigo-300" />
+                    <h3 className="text-base sm:text-lg font-black text-white tracking-tight">
+                      Automated Email Alerts (Demo)
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-indigo-300" /> Recipient Hidden
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Trigger sample Vaccine Reminder and Milestone Achieved emails to the protected guest demo inbox — the address stays completely invisible inside the app.
+                  </p>
+                </div>
+                {notifyStatus && (
+                  <span
+                    className={`px-3 py-1 rounded-md text-[11px] font-bold border self-start sm:self-center whitespace-nowrap ${
+                      notifyStatus.ready
+                        ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                        : 'bg-amber-500/15 border-amber-400/30 text-amber-200'
+                    }`}
+                  >
+                    {notifyStatus.ready ? 'Mail Delivery Connected' : 'Preview Ready · SMTP Setup Needed'}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  disabled={sendingDemoType !== null}
+                  onClick={() => handleTriggerDemoEmail('vaccine')}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+                >
+                  {sendingDemoType === 'vaccine' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  <span>Send Sample Vaccine Reminder</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={sendingDemoType !== null}
+                  onClick={() => handleTriggerDemoEmail('milestone')}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+                >
+                  {sendingDemoType === 'milestone' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  <span>Send Sample Milestone Alert</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenEmailPreview('vaccine')}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <Eye className="w-4 h-4 text-cyan-300" />
+                  <span>Preview Email Design</span>
+                </button>
+              </div>
+
+              {demoMailFeedback && (
+                <div
+                  className={`p-3 rounded-xl text-xs sm:text-sm font-medium border flex items-start gap-2.5 ${
+                    demoMailFeedback.kind === 'success'
+                      ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
+                      : demoMailFeedback.kind === 'info'
+                        ? 'bg-amber-500/15 border-amber-400/30 text-amber-100'
+                        : 'bg-rose-500/15 border-rose-400/30 text-rose-200'
+                  }`}
+                >
+                  {demoMailFeedback.kind === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+                  )}
+                  <span>{demoMailFeedback.text}</span>
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Checking off a milestone in <strong className="text-slate-200">Milestone Tracker</strong> or clicking <strong className="text-slate-200">Email Reminder</strong> on an upcoming vaccine card automatically fires the matching alert to the hidden guest inbox.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -2042,6 +2212,103 @@ export const ProfilePage: React.FC = () => {
             >
               ×
             </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Automated Email Design Preview Modal */}
+      <AnimatePresence>
+        {emailPreviewOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setEmailPreviewOpen(false);
+            }}
+            className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="w-full max-w-2xl max-h-[90vh] bg-[#0b1222] border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+            >
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-black text-white leading-tight">
+                    Email Notification Design Preview
+                  </h3>
+                  <p className="text-xs text-slate-400 truncate">
+                    To: Hidden private guest inbox &middot; {emailPreviewData?.subject || 'Loading preview...'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmailPreviewOpen(false)}
+                  aria-label="Close email preview"
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-white cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="px-5 py-3 border-b border-white/10 flex items-center justify-between gap-2 flex-wrap shrink-0 bg-white/[0.02]">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEmailPreview('vaccine')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                      emailPreviewType === 'vaccine'
+                        ? 'bg-indigo-600 text-white shadow-md'
+                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    Vaccine Reminder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEmailPreview('milestone')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                      emailPreviewType === 'milestone'
+                        ? 'bg-emerald-600 text-white shadow-md'
+                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    Milestone Achieved
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={sendingDemoType !== null}
+                  onClick={() => handleTriggerDemoEmail(emailPreviewType)}
+                  className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {sendingDemoType === emailPreviewType ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>Send This Email</span>
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-[420px] bg-slate-100 overflow-hidden relative">
+                {emailPreviewLoading ? (
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#0b1222]/90 text-slate-200 gap-2 text-sm font-semibold">
+                    <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+                    Rendering email design...
+                  </div>
+                ) : emailPreviewData ? (
+                  <iframe
+                    title="Demo Email Design Preview"
+                    sandbox=""
+                    srcDoc={emailPreviewData.html}
+                    className="w-full h-[65vh] border-0 bg-slate-100"
+                  />
+                ) : (
+                  <div className="p-8 text-center text-sm text-slate-600">
+                    Could not load email preview right now.
+                  </div>
+                )}
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -105,7 +105,7 @@ export const GuestAccountLockModal: React.FC = () => {
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-400 font-semibold">Guest Mail ID:</span>
-              <span className="text-indigo-200 font-mono font-bold">lashmi****@gmail.com</span>
+              <span className="text-indigo-200 font-mono font-bold">Hidden (Protected)</span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-400 font-semibold">Child Profiles:</span>

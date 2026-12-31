@@ -68,7 +68,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     localStorage.setItem('baby_name', 'Ashwath');
     localStorage.setItem('child_1_name', 'Ashwath');
     localStorage.setItem('child_2_name', 'Ananya');
-    localStorage.setItem('user_contact_email', 'lashmi****@gmail.com');
+    localStorage.setItem('user_contact_email', 'Hidden (Private Demo Email)');
     try {
       await loginAsGuest();
     } catch (err) {

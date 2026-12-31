@@ -33,6 +33,8 @@ import Markdown from 'react-markdown';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
+import { triggerToast } from '../lib/ToastContext';
+import { sendDemoNotification } from '../lib/demoNotifications';
 import { playSound } from '../lib/sounds';
 import { useLanguage } from '../lib/LanguageContext';
 import { getChildDietaryContext } from '../lib/childDietaryContext';
@@ -1562,6 +1564,26 @@ export const MilestoneTracker: React.FC = () => {
         }
       } else {
         localStorage.setItem(milestoneLocalStorageKey, JSON.stringify(nextMap));
+      }
+      if (isGuestDemo) {
+        const rangeLabel =
+          milestone.whoRangeEnd <= 12
+            ? `${milestone.whoRangeStart}–${milestone.whoRangeEnd} months`
+            : `${Math.round((milestone.whoRangeStart / 12) * 10) / 10}–${Math.round((milestone.whoRangeEnd / 12) * 10) / 10} years`;
+        sendDemoNotification({
+          type: 'milestone',
+          childName,
+          childAge: childAge || (pageChildId === 2 ? '3 months' : '2y 6m'),
+          itemTitle: milestone.name,
+          achievedDate: todayDate,
+          category: `Expected ${rangeLabel}`,
+          description: milestone.desc,
+          triggerSource: 'milestone-check',
+        }).then((res) => {
+          if (res.sent) {
+            triggerToast(res.message, 'success', 'Milestone Alert Sent', 4000);
+          }
+        }).catch(() => {});
       }
     } catch (err) {
       console.error('Error recording milestone:', err);

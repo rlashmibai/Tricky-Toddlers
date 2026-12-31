@@ -92,7 +92,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const clearDemoLocalStorageForAccount = () => {
   if (typeof window === 'undefined') return;
-  const demoValues = ['lashmi', 'parent', 'ashwath', 'child 1', 'ananya', 'child 2', 'lashm@gmail.com', 'lashmi@gmail.com', 'ash****@gmail.com', 'lashmi****@gmail.com'];
+  const demoValues = ['lashmi', 'parent', 'ashwath', 'child 1', 'ananya', 'child 2', 'lashm@gmail.com', 'lashmi@gmail.com', 'ash****@gmail.com', 'lashmi****@gmail.com', 'hidden (private demo email)'];
   const checkAndClear = (key: string) => {
     const val = (localStorage.getItem(key) || '').trim().toLowerCase();
     if (demoValues.includes(val)) {
@@ -110,9 +110,9 @@ export const clearDemoLocalStorageForAccount = () => {
   localStorage.removeItem('child_2_dietary_config');
 };
 
-export const GUEST_DISPLAY_EMAIL = 'lashmi****@gmail.com';
+export const GUEST_DISPLAY_EMAIL = 'Hidden (Private Demo Email)';
 const GUEST_AUTH_EMAIL = 'guest_demo_session@securepass.internal';
-const LEGACY_GUEST_EMAILS = ['ash****@gmail.com', 'lashm@gmail.com', 'lashmi@gmail.com'];
+const LEGACY_GUEST_EMAILS = ['ash****@gmail.com', 'lashm@gmail.com', 'lashmi@gmail.com', 'lashmi****@gmail.com'];
 
 export const isLegacyGuestEmail = (val?: string | null): boolean => {
   const lower = (val || '').trim().toLowerCase();
@@ -295,7 +295,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           data.username === 'Parent'
         );
 
-        // Enforce locked Guest Demo profile names, email & consistent ages (Lashmi, lashmi****@gmail.com, Ashwath 2y6m, Ananya 3m)
+        // Enforce locked Guest Demo profile names, hidden private email & consistent ages (Lashmi, Ashwath 2y6m, Ananya 3m)
         if (isDemo && !data.needsProfileSetup) {
           const normParent = 'Lashmi';
           const normEmail = GUEST_DISPLAY_EMAIL;

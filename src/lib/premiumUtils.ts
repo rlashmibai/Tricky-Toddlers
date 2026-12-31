@@ -37,6 +37,7 @@ export const isSignedInAccount = (
     uid === 'guest_instant_user' ||
     user?.isAnonymous === true ||
     email === 'lashmi****@gmail.com' ||
+    email === 'hidden (private demo email)' ||
     email === 'ash****@gmail.com' ||
     email === 'guest_demo_session@securepass.internal' ||
     email === 'lashmi@gmail.com' ||

@@ -1,4 +1,5 @@
 import express from "express";
+import nodemailer from "nodemailer";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 
 let aiClient: GoogleGenAI | null = null;
@@ -5855,6 +5856,405 @@ Return strictly JSON:
       category: "SAFE",
       reason: "Verified safe by Tricky Toddlers Responsible AI Moderation.",
     });
+  });
+
+  // ===========================================================================
+  // Automated Guest Demo Email Notifications (Vaccine Reminders & Milestones)
+  // Recipient email is read STRICTLY from server-side env (GUEST_DEMO_NOTIFY_EMAIL)
+  // and is NEVER exposed in any API response or client UI.
+  // ===========================================================================
+  const escapeHtml = (value: unknown): string =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const sanitizeField = (value: unknown, fallback: string, maxLen: number = 240): string => {
+    const cleaned = String(value ?? "").trim().replace(/\s+/g, " ");
+    return cleaned ? cleaned.slice(0, maxLen) : fallback;
+  };
+
+  const getAppBaseUrl = (): string => {
+    const raw = (process.env.APP_URL || "https://trickytoddlers.vercel.app").trim();
+    try {
+      const parsed = new URL(raw);
+      return `${parsed.protocol}//${parsed.host}`;
+    } catch {
+      return "https://trickytoddlers.vercel.app";
+    }
+  };
+
+  const buildDemoNotificationEmail = (body: any): { subject: string; html: string; text: string } => {
+    const type: "vaccine" | "milestone" = body?.type === "milestone" ? "milestone" : "vaccine";
+    const appBaseUrl = getAppBaseUrl();
+    const isVaccine = type === "vaccine";
+
+    const childName = sanitizeField(body?.childName, isVaccine ? "Ashwath" : "Ananya", 80);
+    const childAge = sanitizeField(body?.childAge, isVaccine ? "2y 6m" : "3 months", 60);
+    const itemTitle = sanitizeField(
+      body?.itemTitle,
+      isVaccine ? "MMR-2 & DTaP Booster" : "Social Smile & Head Control During Tummy Time",
+      140
+    );
+    const category = sanitizeField(
+      body?.category,
+      isVaccine ? "Recommended · IAP Schedule" : "Social & Motor Development",
+      100
+    );
+    const dueDate = sanitizeField(
+      body?.dueDate,
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+      80
+    );
+    const achievedDate = sanitizeField(
+      body?.achievedDate,
+      new Date().toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+      80
+    );
+    const recommendedWindow = sanitizeField(
+      body?.recommendedWindow,
+      "15–18 Months / Catch-up Window",
+      100
+    );
+    const diseaseProtected = sanitizeField(
+      body?.diseaseProtected,
+      "Measles, Mumps, Rubella, Diphtheria, Tetanus & Pertussis",
+      180
+    );
+    const description = sanitizeField(
+      body?.description,
+      isVaccine
+        ? "A gentle heads-up ahead of your child’s upcoming immunization visit. Please carry your immunization card and consult your pediatrician if your child has a fever or cold on the scheduled day."
+        : "Every small step is a big celebration! Noting milestones as they happen builds a meaningful keepsake and helps your pediatrician review healthy development.",
+      480
+    );
+
+    const safeChildName = escapeHtml(childName);
+    const safeChildAge = escapeHtml(childAge);
+    const safeItemTitle = escapeHtml(itemTitle);
+    const safeCategory = escapeHtml(category);
+    const safeDate = escapeHtml(isVaccine ? dueDate : achievedDate);
+    const safeWindow = escapeHtml(recommendedWindow);
+    const safeDisease = escapeHtml(diseaseProtected);
+    const safeDescription = escapeHtml(description);
+    const ctaUrl = `${appBaseUrl}/?tab=${isVaccine ? "vaccines" : "milestones"}`;
+    const safeCtaUrl = escapeHtml(ctaUrl);
+
+    const subject = isVaccine
+      ? `Vaccine Reminder for ${childName}: ${itemTitle}`
+      : `Milestone Achieved for ${childName}: ${itemTitle}`;
+
+    const accentColor = isVaccine ? "#4f46e5" : "#059669";
+    const accentDark = isVaccine ? "#312e81" : "#064e3b";
+    const accentSoftBg = isVaccine ? "#eef2ff" : "#ecfdf5";
+    const accentSoftBorder = isVaccine ? "#c7d2fe" : "#a7f3d0";
+    const accentText = isVaccine ? "#3730a3" : "#065f46";
+    const badgeLabel = isVaccine ? "VACCINE REMINDER" : "MILESTONE ACHIEVED";
+    const heroTitle = isVaccine
+      ? `Upcoming immunization for ${safeChildName}`
+      : `${safeChildName} reached a new milestone!`;
+    const heroSubtitle = isVaccine
+      ? "Automated Immunization Schedule Alert · Demo Preview"
+      : "Automated Development Celebration Alert · Demo Preview";
+    const ctaLabel = isVaccine ? "Open Vaccine Tracker" : "View Milestone Tracker";
+
+    const detailsRows = isVaccine
+      ? `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;width:38%;">Recommended Window</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">${safeWindow}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Target Due Date</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#b45309;">${safeDate}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Protects Against</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:600;color:#0f172a;">${safeDisease}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;font-size:13px;color:#64748b;">Schedule Category</td>
+          <td style="padding:10px 0;font-size:13px;font-weight:600;color:#334155;">${safeCategory}</td>
+        </tr>
+      `
+      : `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;width:38%;">Child Profile</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">${safeChildName} · ${safeChildAge}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Date Recorded</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#047857;">${safeDate}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;font-size:13px;color:#64748b;">Development Area</td>
+          <td style="padding:10px 0;font-size:13px;font-weight:600;color:#334155;">${safeCategory}</td>
+        </tr>
+      `;
+
+    const tipBoxHtml = isVaccine
+      ? `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:12px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#92400e;margin-bottom:8px;">Clinic Visit Prep Checklist</div>
+              <div style="font-size:13px;line-height:1.65;color:#78350f;">
+                &bull;&nbsp; Carry your child&rsquo;s immunization card and previous dose dates.<br />
+                &bull;&nbsp; Dress your child in comfortable, loose sleeves for easy access.<br />
+                &bull;&nbsp; Feed normally before the visit and plan extra cuddles afterward.
+              </div>
+            </td>
+          </tr>
+        </table>
+      `
+      : `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#065f46;margin-bottom:8px;">Try This Next Together</div>
+              <div style="font-size:13px;line-height:1.65;color:#064e3b;">
+                Celebrate this moment with warm eye contact, gentle praise, and a few minutes of playful back-and-forth interaction today. Remember: every child blooms on their own timeline.
+              </div>
+            </td>
+          </tr>
+        </table>
+      `;
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 12px 32px rgba(15,23,42,0.08);">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,${accentDark} 0%,${accentColor} 100%);background-color:${accentColor};padding:28px 30px 26px 30px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td>
+                    <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);font-size:10px;font-weight:800;letter-spacing:0.1em;color:#ffffff;text-transform:uppercase;">
+                      ${badgeLabel}
+                    </span>
+                  </td>
+                  <td align="right" style="font-size:13px;font-weight:800;color:#ffffff;letter-spacing:-0.01em;">
+                    Tricky Toddlers
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:18px 0 6px 0;font-size:24px;line-height:1.25;font-weight:800;color:#ffffff;letter-spacing:-0.02em;">
+                ${heroTitle}
+              </h1>
+              <p style="margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,0.88);">
+                ${heroSubtitle}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:28px 30px 24px 30px;">
+              <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#334155;">
+                Hello <strong style="color:#0f172a;">Lashmi</strong>,
+              </p>
+
+              <!-- Featured Highlight Box -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:${accentSoftBg};border:1px solid ${accentSoftBorder};border-radius:14px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <div style="font-size:11px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:${accentText};margin-bottom:5px;">
+                      ${safeChildName} &middot; ${safeChildAge}
+                    </div>
+                    <div style="font-size:19px;line-height:1.3;font-weight:800;color:#0f172a;margin-bottom:8px;">
+                      ${safeItemTitle}
+                    </div>
+                    <div style="font-size:13px;line-height:1.6;color:#334155;">
+                      ${safeDescription}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Structured Details Table -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+                ${detailsRows}
+              </table>
+
+              ${tipBoxHtml}
+
+              <!-- CTA -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:26px;">
+                <tr>
+                  <td align="center">
+                    <a href="${safeCtaUrl}" style="display:inline-block;padding:13px 26px;border-radius:12px;background-color:${accentColor};color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+                      ${ctaLabel} &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 30px 24px 30px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+              <p style="margin:0 0 6px 0;font-size:11px;line-height:1.55;color:#64748b;">
+                Sent automatically from your <strong>Tricky Toddlers Guest Demo</strong> notification settings. Your recipient email address is kept completely private and hidden inside the app.
+              </p>
+              <p style="margin:0;font-size:11px;line-height:1.5;color:#94a3b8;">
+                Informational wellness reminder only &mdash; always consult your qualified pediatrician for personalized medical advice.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    const text = isVaccine
+      ? `Tricky Toddlers — Vaccine Reminder\n\nHello Lashmi,\n\nUpcoming vaccine for ${childName} (${childAge}): ${itemTitle}\nRecommended Window: ${recommendedWindow}\nTarget Due Date: ${dueDate}\nProtects Against: ${diseaseProtected}\n\n${description}\n\nOpen Vaccine Tracker: ${ctaUrl}\n\nNote: Informational reminder only. Please consult your pediatrician.`
+      : `Tricky Toddlers — Milestone Achieved!\n\nHello Lashmi,\n\n${childName} (${childAge}) achieved a new milestone: ${itemTitle}\nDate Recorded: ${achievedDate}\nArea: ${category}\n\n${description}\n\nView Milestone Tracker: ${ctaUrl}\n\nNote: Informational wellness update only.`;
+
+    return { subject, html, text };
+  };
+
+  const demoEmailRateMap = new Map<string, number[]>();
+  const isDemoEmailRateLimited = (ip: string): boolean => {
+    const now = Date.now();
+    const windowMs = 10 * 60 * 1000;
+    const maxPerWindow = 6;
+    const hits = (demoEmailRateMap.get(ip) || []).filter((ts) => now - ts < windowMs);
+    if (hits.length >= maxPerWindow) {
+      demoEmailRateMap.set(ip, hits);
+      return true;
+    }
+    hits.push(now);
+    demoEmailRateMap.set(ip, hits);
+    return false;
+  };
+
+  const cleanEnvVal = (raw?: string): string =>
+    String(raw || "")
+      .trim()
+      .replace(/^["']+|["']+$/g, "")
+      .trim();
+
+  const getSmtpConfig = () => {
+    const host = cleanEnvVal(process.env.SMTP_HOST) || "smtp.gmail.com";
+    const port = Number(cleanEnvVal(process.env.SMTP_PORT) || "465") || 465;
+    const secure =
+      process.env.SMTP_SECURE !== undefined
+        ? cleanEnvVal(process.env.SMTP_SECURE).toLowerCase() !== "false"
+        : port === 465;
+    const user = cleanEnvVal(process.env.SMTP_USER);
+    const pass = cleanEnvVal(process.env.SMTP_PASS).replace(/\s+/g, "");
+    const from =
+      cleanEnvVal(process.env.SMTP_FROM) ||
+      (user ? `Tricky Toddlers Alerts <${user}>` : "Tricky Toddlers Alerts <no-reply@trickytoddlers.com>");
+    const guestRecipient = cleanEnvVal(process.env.GUEST_DEMO_NOTIFY_EMAIL);
+    const validRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestRecipient);
+    return {
+      host,
+      port,
+      secure,
+      user,
+      pass,
+      from,
+      guestRecipient,
+      emailConfigured: Boolean(host && user && pass),
+      guestRecipientConfigured: validRecipient,
+    };
+  };
+
+  router.get("/demo-notifications/status", (_req, res) => {
+    const cfg = getSmtpConfig();
+    return res.json({
+      emailConfigured: cfg.emailConfigured,
+      guestRecipientConfigured: cfg.guestRecipientConfigured,
+      ready: cfg.emailConfigured && cfg.guestRecipientConfigured,
+    });
+  });
+
+  router.post("/demo-notifications/preview", (req, res) => {
+    const { subject, html } = buildDemoNotificationEmail(req.body || {});
+    return res.json({ subject, html });
+  });
+
+  router.post("/demo-notifications/send", async (req, res) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "local")
+      .split(",")[0]
+      .trim();
+
+    if (isDemoEmailRateLimited(ip)) {
+      return res.status(429).json({
+        sent: false,
+        rateLimited: true,
+        message: "Too many demo notification emails sent in the last few minutes. Please try again shortly.",
+      });
+    }
+
+    const cfg = getSmtpConfig();
+    if (!cfg.emailConfigured || !cfg.guestRecipientConfigured) {
+      return res.status(503).json({
+        sent: false,
+        needsConfig: true,
+        message:
+          "Email sending is not connected yet. Add SMTP_USER, SMTP_PASS, and GUEST_DEMO_NOTIFY_EMAIL in Secrets to deliver real emails to the hidden guest inbox.",
+      });
+    }
+
+    const { subject, html, text } = buildDemoNotificationEmail(req.body || {});
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        auth: {
+          user: cfg.user,
+          pass: cfg.pass,
+        },
+      });
+
+      await transporter.sendMail({
+        from: cfg.from,
+        to: cfg.guestRecipient,
+        subject,
+        text,
+        html,
+      });
+
+      return res.json({
+        sent: true,
+        message:
+          req.body?.type === "milestone"
+            ? "Milestone Achieved email sent to the hidden guest inbox."
+            : "Vaccine Reminder email sent to the hidden guest inbox.",
+      });
+    } catch (err: any) {
+      console.error("Failed to dispatch demo notification email:", err?.code || err?.message || "unknown error");
+      return res.status(500).json({
+        sent: false,
+        message: "Could not deliver email right now. Please double-check your SMTP credentials in Secrets.",
+      });
+    }
   });
 
   return router;

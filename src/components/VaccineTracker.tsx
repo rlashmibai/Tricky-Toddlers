@@ -23,12 +23,16 @@ import {
   CheckCircle2,
   ExternalLink,
   ArrowRight,
-  Bell
+  Bell,
+  Mail,
+  Loader2
 } from 'lucide-react';
 import { useAuth, parseLocalBirthDate } from '../lib/AuthContext';
 import { db, handleFirestoreError } from '../lib/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playSound } from '../lib/sounds';
+import { triggerToast } from '../lib/ToastContext';
+import { sendDemoNotification } from '../lib/demoNotifications';
 import { ChildProfileSelector } from './ChildProfileSelector';
 
 export interface ComprehensiveVaccine {
@@ -780,6 +784,33 @@ export const VaccineTracker: React.FC = () => {
   const [vaccines, setVaccines] = useState<ComprehensiveVaccine[]>(() =>
     getScopedVaccinesForChild(pageChildId, scopeKey, isAccountUser, profile)
   );
+  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
+
+  const handleSendVaccineEmailReminder = async (v: ComprehensiveVaccine, dueDateText: string) => {
+    if (sendingReminderId) return;
+    playSound('pop');
+    setSendingReminderId(v.id);
+    const result = await sendDemoNotification({
+      type: 'vaccine',
+      childName,
+      childAge: currentChild?.age || (pageChildId === 2 ? '3 months' : '2y 6m'),
+      itemTitle: v.vaccineName,
+      recommendedWindow: v.recommendedWindow,
+      dueDate: dueDateText,
+      diseaseProtected: v.diseaseProtected,
+      category: v.category,
+      description: v.description,
+      triggerSource: 'vaccine-card',
+    });
+    setSendingReminderId(null);
+    if (result.sent) {
+      triggerToast(result.message, 'success', 'Reminder Sent', 4000);
+    } else if (result.needsConfig) {
+      triggerToast(result.message, 'info', 'Email Setup Needed', 5000);
+    } else {
+      triggerToast(result.message, 'error', 'Reminder Not Sent', 4000);
+    }
+  };
 
   // Reload whenever active child, account scope, or Firestore profile changes
   useEffect(() => {
@@ -1459,9 +1490,27 @@ export const VaccineTracker: React.FC = () => {
                         />
                       </div>
                     ) : (
-                      <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>{v.recommendedWindow}</span>
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span>{v.recommendedWindow}</span>
+                        </div>
+                        {!isAccountUser && (
+                          <button
+                            type="button"
+                            disabled={sendingReminderId === v.id}
+                            onClick={() => handleSendVaccineEmailReminder(v, dueDateText)}
+                            className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 hover:text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-60"
+                            title="Send a sample Vaccine Reminder email to the hidden guest demo inbox"
+                          >
+                            {sendingReminderId === v.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Mail className="w-3.5 h-3.5" />
+                            )}
+                            <span>Email Reminder</span>
+                          </button>
+                        )}
                       </div>
                     )}
 
