@@ -10,3 +10,5 @@ coverage/
 *.pyc
 __pycache__/
 .cache/
+bun.lock
+bun.lockb

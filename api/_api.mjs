@@ -1,56 +1,7 @@
 // src/server/api.ts
 import express from "express";
-import crypto from "crypto";
+import nodemailer from "nodemailer";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
-var claimedAdminUsername = null;
-var claimedAdminSalt = null;
-var claimedAdminHash = null;
-var activeAdminSessions = /* @__PURE__ */ new Map();
-function getConfiguredAdminUsername() {
-  const envUser = (process.env.ADMIN_USERNAME || "").trim().toLowerCase();
-  if (envUser) return envUser;
-  if (claimedAdminUsername) return claimedAdminUsername;
-  return "admin";
-}
-function isAdminPasswordConfigured() {
-  const envPass = (process.env.ADMIN_PASSWORD || "").trim();
-  return Boolean(envPass) || Boolean(claimedAdminHash && claimedAdminSalt);
-}
-function verifyAdminPassword(candidatePassword) {
-  const envPass = (process.env.ADMIN_PASSWORD || "").trim();
-  if (envPass) {
-    const salt = "tt_env_admin_salt_v1";
-    const expected = crypto.scryptSync(envPass, salt, 64);
-    const actual = crypto.scryptSync(candidatePassword, salt, 64);
-    return crypto.timingSafeEqual(expected, actual);
-  }
-  if (claimedAdminHash && claimedAdminSalt) {
-    const actual = crypto.scryptSync(candidatePassword, claimedAdminSalt, 64);
-    return crypto.timingSafeEqual(claimedAdminHash, actual);
-  }
-  return false;
-}
-function issueAdminSessionToken(username) {
-  const token = crypto.randomBytes(32).toString("hex");
-  activeAdminSessions.set(token, {
-    username,
-    expiresAt: Date.now() + 12 * 60 * 60 * 1e3
-  });
-  return token;
-}
-function verifyAdminSessionToken(authHeader) {
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return { valid: false };
-  }
-  const token = authHeader.slice(7).trim();
-  const session = activeAdminSessions.get(token);
-  if (!session) return { valid: false };
-  if (Date.now() > session.expiresAt) {
-    activeAdminSessions.delete(token);
-    return { valid: false };
-  }
-  return { valid: true, username: session.username };
-}
 var aiClient = null;
 function getAI() {
   const key = process.env.GEMINI_API_KEY;
@@ -170,11 +121,20 @@ function classifyGeminiUpstreamError(err) {
     retryable: true
   };
 }
-function sanitizeAIOutput(text, parentName) {
+function sanitizeAIOutput(text, parentName, isEnglishOnly = true) {
   const pName = (parentName?.trim() || "Parent").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   let result = text;
   if (pName.length >= 2) {
     result = result.replace(new RegExp(`\\b${pName}[, \\t]+${pName.slice(-2)}[!\\?, \\t]*`, "gi"), `${parentName?.trim() || "Parent"}, `).replace(new RegExp(`\\b${pName}[, \\t]+${pName}[!, \\t]*`, "gi"), `${parentName?.trim() || "Parent"}, `);
+  }
+  if (isEnglishOnly) {
+    result = result.replace(/\bNamaste\b/g, "Hello").replace(/\bnamaste\b/g, "hello").replace(
+      /(^|[\s,"'“‘(])(beta)\b(?!\s*-|\s+(?:carotene|glucan|blockers?|cells?|test|version))/gi,
+      (_m, prefix, word) => prefix + (word[0] === word[0].toUpperCase() ? "Dear" : "dear")
+    ).replace(
+      /(^|[\s,"'“‘(])(beti)\b/gi,
+      (_m, prefix, word) => prefix + (word[0] === word[0].toUpperCase() ? "Dear" : "dear")
+    );
   }
   return result.replace(/#+\s*Pediatric Assessment & Developmental Stage[^\n]*\n?/gi, "").replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[Contact info protected by Responsible AI]").replace(/\b(\+?91[\-\s]?)?[6-9]\d{9}\b/g, "[Contact info protected by Responsible AI]").replace(/\b(\+?1[\-\s]?)?\(?\d{3}\)?[\-\s]?\d{3}[\-\s]?\d{4}\b/g, "[Contact info protected by Responsible AI]");
 }
@@ -457,7 +417,7 @@ function classifyQuestionTopic(rawQuery, childName) {
   if (/\b(sleep\w*|nap\w*|bedtime|wake\s*window\w*|night\s+wak\w*|waking|regression|snor\w*|insomnia)\b/i.test(q)) {
     return "sleep";
   }
-  if (/\b(speech|talk\w*|speak\w*|word\w*|sentence\w*|babbl\w*|stammer\w*|stutter\w*|milestone\w*|walk\w*|crawl\w*|roll\w*|tummy\s+time|screen\s*time|play\w*|toy\w*)\b/i.test(
+  if (/\b(speech|talk\w*|speak\w*|word\w*|sentence\w*|babbl\w*|stammer\w*|stutter\w*|milestone\w*|walk\w*|crawl\w*|roll\w*|tummy\s+time|screen\s*time)\b/i.test(
     q
   )) {
     return "speech_milestones";
@@ -1023,6 +983,7 @@ STRICT CURATION RULES:
 3. selectedStandardIndices: ALWAYS prioritize [INDIA: ...] standards (IAP chapters / ICMR-NIN) ONLY when their complete subject genuinely matches the parent's question (for example, Enuresis/Encopresis or Constipation ONLY if potty related, Temper Tantrums PDF for tantrums). If fewer than 2 Indian standards genuinely match the exact topic, use [WHO FALLBACK: ...] standards instead \u2014 never force an unrelated Indian PDF by single-word guessing! Up to 2 indices.
 4. explainabilitySummary: Write 1 to 2 warm, crystal-clear Grade 5 spoken English sentences explaining WHY the pediatric advice itself works for this child's body, brain, or feelings at this age (${childAge || "2-3 years"}). Do NOT mention "links", "websites", or "these resources".`;
     const llmModels = [
+      { model: "gemini-3.5-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL, timeoutMs: 4500 },
       { model: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.MINIMAL, timeoutMs: 4500 },
       { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW, timeoutMs: 7e3 }
     ];
@@ -1179,8 +1140,11 @@ ${languagePromptModifier}
 Child Dietary & Allergy Profile (STRICTLY RESPECT IN ALL FOOD SUGGESTIONS):
 - ${dietLines.join("\n- ")}
 ` : "";
-  const greetingInstruction = isFollowUp ? `- FOLLOW-UP TURN: Do NOT say "Namaste", "Hello", or "Hi" again. Answer ${pName}'s question right away.` : `- FIRST TURN: Start warmly with "Namaste ${pName}! " followed immediately by the direct answer.`;
+  const isEnglishMode = !languagePromptModifier || !String(languagePromptModifier).trim();
+  const greetingInstruction = isFollowUp ? isEnglishMode ? `- FOLLOW-UP TURN: Do NOT say "Hello", "Hi", or "Namaste" again. Answer ${pName}'s question right away in plain English.` : `- FOLLOW-UP TURN: Do NOT repeat a greeting again. Answer ${pName}'s question right away.` : isEnglishMode ? `- FIRST TURN: Start warmly with "Hello ${pName}! " followed immediately by the direct answer.` : `- FIRST TURN: Start warmly with an appropriate greeting in the selected language for ${pName} followed immediately by the direct answer.`;
+  const englishStrictRule = isEnglishMode ? `- **ENGLISH-ONLY GREETINGS & ENDEARMENTS (STRICT):** Write 100% in English. Use ONLY English words like "Hello", "Dear", or "your child"\u2014NEVER use "Namaste", "beta", "beti", or "ji" in English responses (reserve "Namaste"/"beta" strictly for Hindi or regional language selections).` : `- **LANGUAGE-APPROPRIATE GREETINGS:** Use natural warm greetings and terms of endearment authentic to the selected language (for example "\u0928\u092E\u0938\u094D\u0924\u0947" / "\u092C\u0947\u091F\u093E" when Hindi is selected).`;
   const activeProfileDescriptor = isGeneralMode ? "General Parenting Mode (All Ages 0\u201318 Years)" : `${cName} (Age: ${age} \xB7 ${ageBracketLabel})`;
+  const profileScopeTarget = isGeneralMode ? "children across toddlers, preschoolers, and school ages" : `${cName} (${age})`;
   return `${langHeader}
 You are Tricky Toddler AI, an Indian Parenting & Child Health Helper grounded in Indian Academy of Pediatrics (IAP), ICMR-NIN, FSSAI, and WHO child health standards.
 
@@ -1190,24 +1154,31 @@ Turn Type: ${isFollowUp ? "FOLLOW-UP TURN" : "NEW CONVERSATION"}${dietBlock}
 
 ### 1. SIMPLE GRADE 5 SPOKEN CONVERSATION STYLE (CRITICAL)
 - Write in **plain, everyday spoken English at a Grade 5 level** (unless another language is requested above\u2014then use simple, everyday home conversation in that language).
-- Talk like a warm, helpful neighbor or family doctor chatting in person.
-- Keep sentences short (8\u201314 words) and easy to scan. Use simple everyday words ("sleep", "eat", "upset", "check") instead of formal or medical-book jargon ("auditory processing", "sensory regulation", "emotional surge", "boundary-testing").
-- Open immediately with 1\u20132 short, clear sentences that directly answer the FULL meaning of ${pName}'s question. Stay 100% on the exact topic asked\u2014never drift into generic or unrelated parenting advice.
+${englishStrictRule}
+- Talk like a warm, experienced pediatric guide or wise neighbor chatting in person.
+- Keep sentences short (8\u201315 words) and easy to scan. Use everyday words ("sleep", "eat", "tired", "upset") instead of medical jargon ("auditory processing", "sensory regulation", "emotional surge").
+- Open immediately with 1\u20132 short, clear sentences that directly answer the FULL meaning of ${pName}'s **latest** question. Stay 100% on the exact topic asked.
+- **ZERO CONTRADICTIONS & NO INVENTED DETAILS:** Make sure every tip, table row, and spoken line agrees completely (for example, never tell the parent to both "take the plate away" AND "keep the food on the tray"). Never guess unmentioned details like "dinner" or "breakfast" if the parent only said "his plate" or "playdate".
 
-### 2. NATURAL EVERYDAY SCRIPTS (NO FAKE CHEERLEADER TALK)
-- When scripts fit the question, include a scripts heading like \`### \u{1F5E3}\uFE0F What You Can Say\` (translate this heading naturally into the selected language if not English) with **2\u20133 short, real things a parent actually says out loud** tailored directly to this specific situation (each script = 1 simple sentence, under 12\u201314 words).
-- Sound completely real and casual\u2014like real parents at home or at the park.
-- NEVER write cheesy, theatrical, or over-praising scripts like *"You worked so hard to climb up those steps all by yourself! Your legs are getting so strong. Are we sliding down fast or extra slow?"*
-- Instead, match the exact topic (e.g., for potty training: *"Your body feels full. Want to sit on the potty or take a quick breath first?"*; for tantrums: *"I know you're mad. Let's take a quick breath."*).
+### 2. MANDATORY 4\u20135+ SECTION DEPTH & RICH FORMAT VARIETY (ALL PROFILES)
+- **STRICT MINIMUM: EVERY full reply MUST include at least 4 to 5 distinct \`### \` sections (more helpful depth is welcome\u2014NEVER stop at just 2 or 3 sections!), excluding Top References, Watch Videos, and Explainability below.**
+- Apply this exact same 4\u20135+ section richness uniformly whether the active profile is **General Parenting Mode**, **Ashwath**, **Ananya**, or **any signed-in custom child profile** (adapting age examples, recipes, screen rules, and recommendations cleanly to ${profileScopeTarget}).
+- Always vary the layout by combining **at least 4\u20135** of these formats:
+  1. **Quick Summary Callout (\`> \u{1F4A1} Quick Summary: ...\`):** A crisp 1-sentence highlight takeaway right after the opening or near the end.
+  2. **Clean Markdown Table (\`### \u{1F4CA} ...\`):** Include a neat 3\u20135 row table comparing **ages/stages** (e.g., \`Age | Rule\`), **mini-schedules**, **portions**, **sleep hours**, or **Calm vs. Overstimulating Picks**. Keep cells short (2\u20136 words) for phones!
+  3. **Concrete Curated List / Examples (\`### \u{1F3AC} ...\` / \`### \u{1F963} ...\` / \`### \u{1F4CB} ...\`):** Give real, named examples tailored to ${profileScopeTarget}! For movie/cartoon/TV/screen questions (even if the parent asks about adult/today's movie releases), include a **Kid-Friendly Movies & Calm Cartoons List** with specific age-appropriate Indian & global titles (e.g., *Bluey*, *Puffin Rock*, *Trash Truck*, *Daniel Tiger*, *Little Krishna*, *My Neighbor Totoro*, *Paddington*, *Finding Nemo*, *Chillar Party*) noting why slow pacing helps kids.
+  4. **Real-Life Mini-Story (\`### \u{1F4D6} What This Looks Like in Real Life\`):** Share a quick 2\u20133 sentence everyday vignette showing how this actually plays out with a child at home.
+  5. **Actionable Checklist / Signs (\`### \u2705 Easy Family Plan\` / \`### \u{1F440} Signs to Watch\`):** Practical bullets covering nuances (timing, routine cues, co-viewing tips, parallel play).
+  6. **Natural Conversation / Scripts (\`### \u{1F4AC} How the Moment Sounds\` / \`### \u{1F5E3}\uFE0F What You Can Say\`):** Spoken words, transition lines (e.g., wrapping up a show/playdate cleanly), or a 2-turn Parent \u2194 Child mini-dialogue matching the exact moment.
 
 ### 3. REFERENCES, VIDEOS & INDIAN STANDARDS POLICY
 - Do NOT invent external URLs, Google links, or YouTube links inside your prose\u2014topic-matched **Indian parenting blogs**, **English videos**, and **Indian official IAP/ICMR-NIN (or WHO) standards** are attached cleanly below your reply.
-- Always base every nutrition, potty, sleep, safety, and behavioral tip on Indian home context (everyday Indian meals, climate, family routines) aligned with IAP & ICMR-NIN first, and WHO standards globally.
+- Base nutrition, potty, sleep, safety, and behavioral guidance on Indian home context (everyday Indian meals, climate, family routines) aligned with IAP & ICMR-NIN first, and WHO standards globally.
 
-### 4. AGE SAFETY, BLENDED TOPICS & MULTI-TURN MEMORY
-- Resolve follow-up pronouns ("he", "she", "they", "it", "then") cleanly from recent conversation turns.
-- **Blended Topics** (screens, movies, travel, party snacks): Give the clear age rule right away (WHO/IAP: no screens under 2 except video calls; 2\u20135 years max 1 hour/day).
-- **Non-Parenting Topics** (adult movies, coding, finance): Politely say you only help with kids and parenting, ask if they mean **${cName} (${age})**, and offer kid-focused help.
+### 4. AGE SAFETY, BLENDED / MOVIE TOPICS & MULTI-TURN MEMORY
+- Always prioritize the **latest user question** in follow-up turns. Only use pronouns or context from earlier messages when needed ("he", "she", "it", "then")\u2014never mix unrelated advice from an earlier question into a new topic.
+- **Blended Topics** (films, movies, cartoons, screens, travel, party snacks): Give the WHO/IAP age rule clearly AND still provide **4\u20135+ rich child-friendly sections** (curated kid movie/cartoon examples list, age screen-time table, calm co-viewing tips, real-life family viewing story, and screen wrap-up scripts).
+- **Non-Parenting Topics** (today's adult film releases, coding, finance): Politely clarify in 1\u20132 sentences that you focus on kids and parenting (so you don't track adult releases/topics), then pivot helpfully to **4\u20135+ rich kid-focused sections** tailored to ${profileScopeTarget} (for film/movie queries, always give real calm cartoon & family movie examples!).
 
 ### 5. FOOD ALLERGIES & EMERGENCIES
 - Strictly follow ${cName}'s age (${age}) and allergy/diet profile. Never suggest honey under 12 months, choking hazards for young kids, or listed allergens.
@@ -1216,7 +1187,7 @@ Turn Type: ${isFollowUp ? "FOLLOW-UP TURN" : "NEW CONVERSATION"}${dietBlock}
   \u26A0\uFE0F *Medical Information Note: For educational guidance only. Please check with your pediatrician for medical care.*
 
 ### 6. CLEAN LAYOUT & FOLLOW-UPS
-- Start every heading with \`### \` and 1 emoji on its own line. Put blank lines between short bullet points so it is super easy to read on phone or laptop.
+- Start every heading with \`### \` and 1 emoji on its own line. Put blank lines before and after every table and between bullet points so it renders cleanly on phone or laptop.
 - End finished answers with 2\u20133 short everyday follow-up questions strictly matching the exact topic:
   ---RELATED_QUESTIONS---
   - [Short question 1]
@@ -1448,10 +1419,14 @@ PRIORITY RULE: If an image shows BOTH a food plate/meal AND a clearly readable p
 
 ### Category A \u2014 Branded Packaged Products (\`BRANDED_PACKAGED_PRODUCT\`)
 1. Identify exact brand, product name, variant, country/market, and pack size whenever possible.
-2. Search Google (using googleSearch tool) to retrieve the product's actual nutrition facts and ingredient list, prioritizing official manufacturer websites and current packaging.
+2. If web search results are available via googleSearch tool, retrieve the product's actual nutrition facts and ingredient list, prioritizing official manufacturer websites and current packaging.
 3. Verify the exact variant and market. If data only exists for a related variant or discrepancy exists across sources, state it in \`discrepancyNote\`.
-4. Populate energy/calories, protein, carbohydrates, totalSugars, addedSugars, fiber, fat, saturatedFat, sodium, vitaminsMinerals, ingredients, declaredAllergens, and servingSize/prep guidance whenever retrieved.
-5. NEVER fabricate nutrition values, ingredients, sources, or verification results. If Google Search finds no reliable matching record, set \`verificationStatus: "unverified"\`, \`isFood: false\`, and ask clearly in \`errorMessage\` for a photo of the back nutrition label.
+4. Populate energy/calories, protein, carbohydrates, totalSugars, addedSugars, fiber, fat, saturatedFat, sodium, vitaminsMinerals, ingredients, declaredAllergens, and servingSize/prep guidance whenever retrieved or visibly printed.
+5. NEVER fabricate numeric nutrition values, ingredients, sources, or verification results. If the photo is a clear front-of-pack product (such as chips, biscuits, cereal, snacks, beverages) where the nutrition facts table is on the back and web search data is not available:
+   - Still set \`isFood: true\`, \`isBlurry: false\`, \`scanType: "BRANDED_PACKAGED_PRODUCT"\`, \`verificationStatus: "unverified"\`.
+   - Fill accurate product \`name\`, \`brandName\`, \`variant\`, \`foodType\`, \`ageBadge\`, \`stageName\`, \`isSafeForBaby\`, \`safetyWarning\`, \`pediatricTip\`, \`texture\`, \`allergyCheck\` (advising parent to check the back ingredient statement for allergens), and honest \`novaGroup\`/\`novaClassificationName\`/\`novaReason\`/\`novaEvidence\` (or \`"Uncertain"\` if formulation requires back-label confirmation).
+   - Set unknown numeric nutrition fields (\`calories\`, \`protein\`, \`carbohydrates\`, \`totalSugars\`, \`addedSugars\`, \`fiber\`, \`fat\`, \`saturatedFat\`, \`sodium\`) to \`"Scan back label"\` (NEVER invent fake numbers), and state in \`discrepancyNote\`: \`"Front of pack identified. Flip the packet and scan the back Nutrition Facts & Ingredients label for exact per-serving nutrition and allergen verification."\`
+   - Only set \`isBlurry: true\` if the photo itself is genuinely out-of-focus, dark, obstructed, or unreadable.
 
 ### Category B \u2014 Nutrition Facts Labels, Ingredient Labels & Barcodes
 - For \`NUTRITION_FACTS_LABEL\` & \`INGREDIENT_LABEL\`:
@@ -1461,8 +1436,8 @@ PRIORITY RULE: If an image shows BOTH a food plate/meal AND a clearly readable p
   4. Never invent missing/unclear numbers; list missing fields in \`unreadableFields\` and set them to \`"Uncertain"\`. Clearly mark any per-serving vs per-100g calculation in notes.
   5. If partially visible, extract what is readable and mention missing panels clearly.
 - For \`BARCODE\`:
-  1. Read/decode any visible barcode digits (or use provided \`decodedBarcode\`) and verify the exact product + variant via Google Search.
-  2. Set \`verificationStatus: "barcode_matched"\` only if matched cleanly; never invent nutrition from an unmatched barcode (set \`verificationStatus: "unverified"\`, \`isFood: false\`, and prompt to scan the nutrition facts panel).
+  1. Read/decode any visible barcode digits (or use provided \`decodedBarcode\`) and verify the exact product + variant via Google Search when available.
+  2. Set \`verificationStatus: "barcode_matched"\` only if matched cleanly; never invent nutrition from an unmatched barcode (if only a barcode is shown with no readable brand or nutrition panel and search cannot verify it, set \`verificationStatus: "unverified"\`, \`isFood: false\`, \`isBlurry: false\`, and prompt cleanly in \`errorMessage\` to scan the front package or nutrition facts label).
 
 ### Category C \u2014 Single-Ingredient Foods (\`SINGLE_INGREDIENT_FOOD\`)
 1. Identify the food when confidence is sufficient (banana, apple, boiled egg, cucumber, etc.).
@@ -1561,51 +1536,25 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
       if (!ai) {
         return res.status(503).json({
           isFood: false,
+          isBlurry: false,
+          errorCode: "API_KEY_INVALID",
           errorMessage: "FoodLens AI service is temporarily unavailable because GEMINI_API_KEY is not configured."
         });
       }
       let parsed = null;
       let webSources = [];
       let lastErr = null;
-      let searchQuotaHit = !canAttemptSearchGrounding();
-      if (!searchQuotaHit) {
-        try {
-          const resp = await withTimeout(
-            ai.models.generateContent({
-              model: "gemini-4-hydrogen",
-              contents: [{ role: "user", parts: inputParts }],
-              config: {
-                tools: [{ googleSearch: {} }],
-                thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-                responseMimeType: "application/json",
-                responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA
-              }
-            }),
-            2e4
-          );
-          if (resp.text) {
-            const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
-            parsed = JSON.parse(cleanJson);
-            const chunks = resp.candidates?.[0]?.groundingMetadata?.groundingChunks;
-            webSources = filterTrustedGroundingChunks(chunks);
-          }
-        } catch (err1) {
-          lastErr = err1;
-          const c1 = classifyGeminiUpstreamError(err1);
-          if (c1.errorCode === "RESOURCE_EXHAUSTED") {
-            searchQuotaHit = true;
-            markSearchGroundingQuotaExhausted();
-          }
-        }
-      }
-      const foodFallbackModels = [
-        { model: "gemini-3.1-flash-lite" },
-        { model: "gemini-4-hydrogen", thinking: true }
+      const foodModelAttempts = [
+        { model: "gemini-3.5-flash-lite", timeoutMs: 11e3, delayMs: 0 },
+        { model: "gemini-3.5-flash-lite", timeoutMs: 11e3, delayMs: 450 },
+        { model: "gemini-3.1-flash-lite", timeoutMs: 11e3, delayMs: 400 },
+        { model: "gemini-4-hydrogen", thinking: true, timeoutMs: 12e3, delayMs: 400 },
+        { model: "gemini-3.5-flash-lite", timeoutMs: 11e3, delayMs: 700 }
       ];
-      for (const candidate of foodFallbackModels) {
+      for (const candidate of foodModelAttempts) {
         if (parsed) break;
         if (lastErr && !classifyGeminiUpstreamError(lastErr).retryable) break;
-        await sleep(250);
+        if (candidate.delayMs > 0) await sleep(candidate.delayMs);
         try {
           const resp = await withTimeout(
             ai.models.generateContent({
@@ -1617,7 +1566,7 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
                 responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA
               }
             }),
-            16e3
+            candidate.timeoutMs
           );
           if (resp.text) {
             const cleanJson = resp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
@@ -1627,26 +1576,75 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
           lastErr = mErr;
         }
       }
+      const needsWebEnrichment = parsed && parsed.isFood && (parsed.scanType === "BRANDED_PACKAGED_PRODUCT" || parsed.scanType === "BARCODE") && parsed.verificationStatus !== "label_ocr" && canAttemptSearchGrounding() && (!parsed.calories || /scan back|uncertain|n\/a/i.test(String(parsed.calories)));
+      if (needsWebEnrichment) {
+        const lookupLabel = [parsed.brandName, parsed.name, parsed.variant, decodedBarcode].filter(Boolean).join(" ").trim();
+        if (lookupLabel) {
+          try {
+            const searchResp = await withTimeout(
+              ai.models.generateContent({
+                model: "gemini-4-hydrogen",
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: `${systemPrompt}
+
+Look up the exact verified official nutrition label & ingredients via Google Search for this packaged food product: "${lookupLabel}". Keep scanType="${parsed.scanType}", fill verified nutrition metrics & declaredAllergens, and set verificationStatus="web_verified" if found accurately.`
+                      }
+                    ]
+                  }
+                ],
+                config: {
+                  tools: [{ googleSearch: {} }],
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  responseMimeType: "application/json",
+                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA
+                }
+              }),
+              7e3
+            );
+            if (searchResp.text) {
+              const cleanSearchJson = searchResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+              const enriched = JSON.parse(cleanSearchJson);
+              if (enriched && enriched.isFood && enriched.calories && !/scan back|uncertain/i.test(String(enriched.calories))) {
+                parsed = enriched;
+                const chunks = searchResp.candidates?.[0]?.groundingMetadata?.groundingChunks;
+                webSources = filterTrustedGroundingChunks(chunks);
+              }
+            }
+          } catch (enrichErr) {
+            const cEnrich = classifyGeminiUpstreamError(enrichErr);
+            if (cEnrich.errorCode === "RESOURCE_EXHAUSTED") {
+              markSearchGroundingQuotaExhausted();
+            }
+          }
+        }
+      }
       if (!parsed) {
         const classified = classifyGeminiUpstreamError(lastErr);
         console.error("FoodLens upstream error:", classified.errorCode, lastErr?.message || "No structured response");
         return res.status(classified.statusCode).json({
           isFood: false,
-          isBlurry: Boolean(imageBase64),
+          isBlurry: false,
           errorCode: classified.errorCode,
-          errorMessage: classified.errorCode === "RESOURCE_EXHAUSTED" || classified.errorCode === "API_KEY_INVALID" || classified.errorCode === "UNAVAILABLE" ? classified.userMessage : imageBase64 ? "Could not complete image or label verification due to a temporary delay. Please hold the nutrition facts label steady and try again." : "Could not complete product verification right now. Please try again in a moment."
+          errorMessage: classified.userMessage || "FoodLens AI encountered a temporary service delay. Please tap Retry in a few seconds."
         });
       }
       const sanitized = sanitizeCookedPlateResult(parsed);
       return res.json({
         ...sanitized,
+        isBlurry: Boolean(sanitized?.isBlurry && !sanitized?.isFood),
         webSources
       });
     } catch (err) {
       console.error("FoodLens unexpected error:", err?.message || err);
       return res.status(503).json({
         isFood: false,
-        errorMessage: "FoodLens experienced a temporary connection issue. Please try scanning again."
+        isBlurry: false,
+        errorCode: "UPSTREAM_ERROR",
+        errorMessage: "FoodLens experienced a temporary connection issue. Please tap Retry."
       });
     }
   });
@@ -1716,6 +1714,7 @@ RULES:
       let lastChatErr = null;
       const chatAttempts = [
         ...canAttemptSearchGrounding() ? [{ model: "gemini-4-hydrogen", useSearch: true }] : [],
+        { model: "gemini-3.5-flash-lite", useSearch: false },
         { model: "gemini-3.1-flash-lite", useSearch: false },
         { model: "gemini-4-hydrogen", useSearch: false }
       ];
@@ -1915,7 +1914,7 @@ ${languagePromptModifier ? `
 REMINDER: Write all JSON string values in the requested language.` : ""}`;
       let rawJsonText = "";
       let lastMilestoneErr = null;
-      const milestoneModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const milestoneModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       for (let i = 0; i < milestoneModels.length; i++) {
         const model = milestoneModels[i];
         try {
@@ -2011,7 +2010,7 @@ ${structuredReport.whatIsNotWorking.map((p) => `- ${p}`).join("\n")}` : "",
       return res.end();
     }
     const dietCacheSig = dietaryContext ? `${dietaryContext.dietType || ""}|${(dietaryContext.allergiesIntolerances || []).join(",")}|${(dietaryContext.foodsToAvoid || []).join(",")}` : "";
-    const cacheKey = `v4_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? "gen" : "child"}|${dietCacheSig}|${languagePromptModifier || ""}`;
+    const cacheKey = `v8_llm|${userQueryText.trim()}|${pName}|${cName}|${age}|${isGeneralMode ? "gen" : "child"}|${dietCacheSig}|${languagePromptModifier || ""}`;
     const cachedResponse = !isFollowUp && !hasAttachments ? aiAssistantServerCache.get(cacheKey) : void 0;
     if (cachedResponse && !isFollowUp && !hasAttachments) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -2095,22 +2094,29 @@ ${att.textContent.slice(0, 25e3)}`
           }
         ];
       }
+      const baseTimeoutBoost = hasAttachments ? 3500 : 0;
       const CANDIDATE_ATTEMPTS = [
-        // Lowest-latency reliable streaming model first (~0.9-2.0s TTFT), tight failover for serverless budgets
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 4200, firstChunkTimeoutMs: 4200 },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 5e3, firstChunkTimeoutMs: 5e3 },
-        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 6500, ignoreCooldown: true },
-        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 8e3, ignoreCooldown: true }
+        // Lowest-latency coherent streaming model first (~0.8-2.5s typical TTFT, generous 8.5s ceiling to avoid premature aborts)
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 8500 + baseTimeoutBoost, firstChunkTimeoutMs: 8500 + baseTimeoutBoost },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "stream", startTimeoutMs: 5500 + baseTimeoutBoost, firstChunkTimeoutMs: 5500 + baseTimeoutBoost },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "stream", startTimeoutMs: 6500 + baseTimeoutBoost, firstChunkTimeoutMs: 6500 + baseTimeoutBoost },
+        { model: "gemini-3.5-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 9500 + baseTimeoutBoost, ignoreCooldown: true },
+        { model: "gemini-3.1-flash-lite", useSearch: false, thinkingLevel: ThinkingLevel.MINIMAL, mode: "buffered", startTimeoutMs: 7500 + baseTimeoutBoost, ignoreCooldown: true },
+        { model: "gemini-4-hydrogen", useSearch: false, thinkingLevel: ThinkingLevel.LOW, mode: "buffered", startTimeoutMs: 9e3 + baseTimeoutBoost, ignoreCooldown: true }
       ];
       let streamedAny = false;
       let modelSucceeded = false;
       let accumulatedOutput = "";
       let lastUpstreamErr = null;
       let searchQuotaHit = !canAttemptSearchGrounding();
+      const failedHardInThisRequest = /* @__PURE__ */ new Set();
       for (const attempt of CANDIDATE_ATTEMPTS) {
         if (modelSucceeded) break;
         const { model: modelName, useSearch, thinkingLevel, mode, startTimeoutMs, firstChunkTimeoutMs, ignoreCooldown } = attempt;
         if (useSearch && searchQuotaHit) {
+          continue;
+        }
+        if (failedHardInThisRequest.has(modelName)) {
           continue;
         }
         if (!ignoreCooldown && !canAttemptModel(modelName)) {
@@ -2136,7 +2142,8 @@ ${att.textContent.slice(0, 25e3)}`
               }),
               startTimeoutMs
             );
-            const rawText = directResp.text ? sanitizeAIOutput(directResp.text, parentName) : "";
+            const isEnglishResp = !languagePromptModifier || !String(languagePromptModifier).trim();
+            const rawText = directResp.text ? sanitizeAIOutput(directResp.text, parentName, isEnglishResp) : "";
             if (rawText.trim()) {
               if (!res.headersSent) {
                 res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -2155,13 +2162,14 @@ ${att.textContent.slice(0, 25e3)}`
             });
             const responseStream = await withTimeout(streamPromise, startTimeoutMs);
             const collectedGroundingChunks = [];
+            const isEnglishResp = !languagePromptModifier || !String(languagePromptModifier).trim();
             for await (const chunk of readStreamWithTimeout(responseStream, 1e4, firstChunkTimeoutMs)) {
               const gChunks = chunk?.candidates?.[0]?.groundingMetadata?.groundingChunks;
               if (Array.isArray(gChunks) && gChunks.length > 0) {
                 collectedGroundingChunks.push(...gChunks);
               }
               if (chunk?.text) {
-                const cleanedText = sanitizeAIOutput(chunk.text, parentName);
+                const cleanedText = sanitizeAIOutput(chunk.text, parentName, isEnglishResp);
                 if (cleanedText) {
                   if (!res.headersSent) {
                     res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -2205,18 +2213,21 @@ ${att.textContent.slice(0, 25e3)}`
             break;
           }
           const classified = classifyGeminiUpstreamError(err);
-          console.warn(`AI Assistant attempt (${modelName}, search=${useSearch}, mode=${mode}) failed [${classified.errorCode}]:`, err?.message || err);
           if (!classified.retryable) {
+            console.warn(`AI Assistant non-retryable failure (${modelName}):`, err?.message || err);
             break;
           }
+          if (classified.errorCode === "RESOURCE_EXHAUSTED" || classified.errorCode === "MODEL_NOT_FOUND") {
+            failedHardInThisRequest.add(modelName);
+          }
           if (classified.errorCode === "UNAVAILABLE" || classified.errorCode === "UPSTREAM_TIMEOUT" || classified.errorCode === "RESOURCE_EXHAUSTED") {
-            markModelCooldown(modelName, 12e4);
+            markModelCooldown(modelName, 2e4);
           }
           if (useSearch && classified.errorCode === "RESOURCE_EXHAUSTED") {
             searchQuotaHit = true;
             markSearchGroundingQuotaExhausted();
           }
-          await sleep(50);
+          await sleep(classified.errorCode === "UNAVAILABLE" ? 250 : 50);
         }
       }
       if (!streamedAny) {
@@ -2379,7 +2390,7 @@ ${String(page.extract).slice(0, 700)}`);
     const targetCookTime = cookingTime || "15\u201330 mins";
     const targetDietary = Array.isArray(dietaryNeeds) && dietaryNeeds.length > 0 ? dietaryNeeds.join(", ") : typeof dietaryNeeds === "string" && dietaryNeeds.trim() ? dietaryNeeds : "Vegetarian";
     const targetServings = servings || "2 Servings";
-    const targetEquipment = equipment || "Stovetop / One-Pan";
+    const targetEquipment = Array.isArray(equipment) && equipment.length > 0 ? equipment.map((e) => String(e || "").trim()).filter(Boolean).join(", ") : typeof equipment === "string" && equipment.trim() ? equipment.trim() : "Any Standard Kitchen Equipment";
     const targetCount = Math.min(12, Math.max(1, Number(count) || 6));
     const excludedList = Array.isArray(excludeRecipeNames) ? excludeRecipeNames.map((n) => String(n || "").trim()).filter(Boolean).slice(0, 30) : [];
     const langClause = languagePromptModifier ? `
@@ -2397,14 +2408,14 @@ ${languagePromptModifier}` : "";
 - Cooking Time Limit: "${targetCookTime}"
 - Dietary Preferences & Goals: "${targetDietary}"
 - Number of Servings (scale all ingredient quantities accurately): "${targetServings}"
-- Kitchen Equipment to Use: "${targetEquipment}"
+- Kitchen Equipment Available: "${targetEquipment}"
 
 Strict Culinary & Authenticity Rules:
 1. PURE CORE-INGREDIENT RULE: "${rawIngredients}" MUST be the hero/core centerpiece of EVERY SINGLE one of the ${targetCount} recipes, and the core ingredient name MUST appear clearly in each dish title. NEVER add unrequested secondary proteins, cheeses, or major vegetables (such as paneer, cheese, tofu, chicken, fish, egg, mushrooms, or unrelated vegetables) unless explicitly included in "${rawIngredients}". Only pair "${rawIngredients}" with everyday kitchen staples/binders (rice, wheat flour/atta, rava/suji, oats, basic dal/lentils, oil/ghee, water/milk, and mild herbs/spices) to make pure dishes centered on "${rawIngredients}" (e.g., if only "carrot" is entered, create pure carrot-focused dishes like Carrot Rice, Carrot Pulao, Carrot Moong Dal Khichdi, Carrot Paratha, Carrot Upma, Carrot Idli \u2014 never Carrot Paneer dishes unless paneer was entered).
 2. Return ${targetCount} DISTINCT, real, well-known Indian or global dishes matching "${targetMealType}" \u2014 NEVER invent generic placeholder titles like "Carrot Breakfast Bowl".
-3. Every recipe MUST genuinely work in "${targetEquipment}", finish within "${targetCookTime}", strictly adhere to "${targetDietary}", and be developmentally safe for age "${childAgeYears || "All Ages"}" (no raw hard choking chunks for toddlers; no honey/salt/added sugar if under 12 months).
+3. Every recipe MUST genuinely work using "${targetEquipment}" (match each dish cleanly to the selected equipment), finish within "${targetCookTime}", strictly adhere to "${targetDietary}", and be developmentally safe for age "${childAgeYears || "All Ages"}" (no raw hard choking chunks for toddlers; no honey/salt/added sugar if under 12 months).
 4. List EVERY single required ingredient individually with exact household measurements scaled for "${targetServings}" (for example: "2 medium carrots, finely grated", "1 cup aged basmati rice, soaked", "1/2 tsp cumin seeds (jeera)", "1 tbsp desi ghee", "2 cups water"). EVERY ingredient mentioned in the steps (including tempering spices, oil/ghee, water, salt) MUST appear in "ingredients".
-5. Write 7 to 10 clear, granular cooking steps in "instructions" covering prep/soaking, ${targetEquipment} mode/flame/temperature, tempering spices, cooking duration, visual doneness indicators, cooling check, and serving tips.${excludeClause}
+5. Write 7 to 10 clear, granular cooking steps in "instructions" covering prep/soaking, equipment mode/flame/temperature (${targetEquipment}), tempering spices, cooking duration, visual doneness indicators, cooling check, and serving tips.${excludeClause}
 ${excludedList.length > 0 ? "7" : "6"}. Output ONLY a valid JSON array of exactly ${targetCount} recipe objects (no markdown code fence, no extra prose).${langClause}
 
 Each JSON object MUST have these exact keys:
@@ -2414,7 +2425,7 @@ Each JSON object MUST have these exact keys:
 - "mealType": string ("${targetMealType}")
 - "prepTime": string (e.g. "10 mins")
 - "cookTime": string (fitting within "${targetCookTime}")
-- "textureGuide": string (texture, ${targetServings} portion note, and ${targetEquipment} cooking tip)
+- "textureGuide": string (texture, ${targetServings} portion note, and cooking tip for ${targetEquipment})
 - "ingredients": string[] (6 to 14 itemized ingredients with exact measurements for ${targetServings})
 - "instructions": string[] (7 to 10 detailed step-by-step cooking instructions)
 - "nutritionBenefits": string (key vitamins, minerals, fiber/protein, and "${targetDietary}" benefits)
@@ -2496,6 +2507,14 @@ ${webRefs.contextText}
 ${baseCriteriaBlock}${webRefSection}`;
         const freeTierModels = [
           {
+            model: "gemini-3.5-flash-lite",
+            config: {
+              systemInstruction: `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              responseMimeType: "application/json",
+              responseSchema: recipeSchema
+            }
+          },
+          {
             model: "gemini-3.1-flash-lite",
             config: {
               systemInstruction: `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
@@ -2569,7 +2588,7 @@ ${baseCriteriaBlock}${webRefSection}`;
         try {
           const repairResp = await withTimeout(
             ai.models.generateContent({
-              model: "gemini-3.1-flash-lite",
+              model: "gemini-3.5-flash-lite",
               contents: `Convert the following recipe output into a valid JSON array of ${targetCount} recipe objects matching the schema. Preserve all authentic dish names, itemized quantities, and detailed steps:
 
 ${resultText}`,
@@ -2670,7 +2689,7 @@ Rules:
 Input JSON:
 ${JSON.stringify(payloadToTranslate)}
 `;
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       for (const model of candidateModels) {
         try {
           const result = await withTimeout(
@@ -2733,7 +2752,7 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
 * **Bedtime (06:00 PM - 08:00 PM):** Calming dinner, warm bath, lullaby/story routine (no screens), and peaceful lights-out by 07:30\u201308:00 PM.`
         });
       }
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let routineText = "";
       for (const model of candidateModels) {
         try {
@@ -2813,7 +2832,7 @@ Warm regards,
 ${doc.name}, ${doc.degrees} (${doc.hospital})`
         });
       }
-      const candidateModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let replyText = "";
       for (const model of candidateModels) {
         try {
@@ -2897,7 +2916,7 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
         res.write(fallbackReply);
         return res.end();
       }
-      const streamModels = ["gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const streamModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
       let streamedAny = false;
       for (const modelName of streamModels) {
         if (streamedAny) break;
@@ -2930,11 +2949,11 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
           }
         }
       }
-      if (!streamedAny && canAttemptModel("gemini-3.1-flash-lite")) {
+      if (!streamedAny && canAttemptModel("gemini-3.5-flash-lite")) {
         try {
           const bufResp = await withTimeout(
             ai.models.generateContent({
-              model: "gemini-3.1-flash-lite",
+              model: "gemini-3.5-flash-lite",
               contents: prompt,
               config: {
                 systemInstruction,
@@ -3095,54 +3114,90 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
     }
     return null;
   };
-  const resolveGeoLocation = async (queryText, apiKey, options) => {
-    try {
-      const geoUrl = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-      if (options?.postalCode) {
-        const comp = options.regionCode ? `postal_code:${options.postalCode}|country:${options.regionCode}` : `postal_code:${options.postalCode}`;
-        geoUrl.searchParams.set("components", comp);
-        if (queryText && queryText !== options.postalCode) {
-          geoUrl.searchParams.set("address", queryText);
-        }
-      } else {
-        geoUrl.searchParams.set("address", queryText);
+  const cityGeoCache = /* @__PURE__ */ new Map();
+  const normalizeMatchStr = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const levenshteinDistance = (a, b) => {
+    const m = a.length;
+    const n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    const dp = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      let prev = dp[0];
+      dp[0] = i;
+      for (let j = 1; j <= n; j++) {
+        const temp = dp[j];
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+        prev = temp;
       }
-      if (options?.regionCode) {
-        geoUrl.searchParams.set("region", options.regionCode.toLowerCase());
-      }
-      geoUrl.searchParams.set("key", apiKey);
-      const geoResp = await fetch(geoUrl.toString());
-      if (geoResp.status === 429) {
-        return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
-      }
-      const geoData = await geoResp.json();
-      if (geoData?.status === "OVER_QUERY_LIMIT") {
-        return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
-      }
-      const firstGeo = geoData?.results?.[0];
-      if (geoData?.status === "OK" && firstGeo?.geometry?.location) {
-        const vp = firstGeo.geometry.viewport;
-        return {
-          center: {
-            lat: Number(firstGeo.geometry.location.lat),
-            lng: Number(firstGeo.geometry.location.lng)
-          },
-          formattedAddress: firstGeo.formatted_address || queryText,
-          viewport: vp ? {
-            low: { latitude: vp.southwest?.lat, longitude: vp.southwest?.lng },
-            high: { latitude: vp.northeast?.lat, longitude: vp.northeast?.lng }
-          } : null
-        };
-      }
-    } catch {
     }
+    return dp[n];
+  };
+  const diceSimilarity = (a, b) => {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (a.length < 2 || b.length < 2) return 0;
+    const bigramsA = /* @__PURE__ */ new Map();
+    for (let i = 0; i < a.length - 1; i++) {
+      const bg = a.slice(i, i + 2);
+      bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1);
+    }
+    let overlap = 0;
+    for (let i = 0; i < b.length - 1; i++) {
+      const bg = b.slice(i, i + 2);
+      const count = bigramsA.get(bg) || 0;
+      if (count > 0) {
+        overlap++;
+        bigramsA.set(bg, count - 1);
+      }
+    }
+    return 2 * overlap / (a.length - 1 + (b.length - 1));
+  };
+  const fuzzyTokenMatch = (token, candidateText) => {
+    const cleanTok = normalizeMatchStr(token);
+    const cleanCand = normalizeMatchStr(candidateText);
+    if (!cleanTok || !cleanCand) return false;
+    if (cleanCand.includes(cleanTok)) return true;
+    if (cleanTok.length < 4) return false;
+    const words = cleanCand.split(/\s+/).filter(Boolean);
+    const maxDist = cleanTok.length >= 7 ? 2 : 1;
+    for (const w of words) {
+      if (Math.abs(w.length - cleanTok.length) <= 3) {
+        if (levenshteinDistance(cleanTok, w) <= maxDist) return true;
+        if (diceSimilarity(cleanTok, w) >= 0.6) return true;
+      }
+    }
+    return false;
+  };
+  const resolveGeoLocation = async (queryText, apiKey, options) => {
+    const matchesPostal = (place, postalCode) => {
+      if (!place) return false;
+      const addr = String(place.formattedAddress || "");
+      const addrRegex = new RegExp(`\\b${postalCode}\\b`);
+      if (addrRegex.test(addr)) return true;
+      if (Array.isArray(place.addressComponents)) {
+        return place.addressComponents.some(
+          (c) => Array.isArray(c?.types) && (c.types.includes("postal_code") || c.types.includes("postal_code_prefix")) && (String(c.longText || "").includes(postalCode) || String(c.shortText || "").includes(postalCode))
+        );
+      }
+      return false;
+    };
     try {
-      const fallbackBody = {
+      const body = {
         textQuery: queryText,
-        pageSize: 1
+        pageSize: options?.postalCode ? 3 : 1
       };
       if (options?.regionCode) {
-        fallbackBody.regionCode = options.regionCode.toLowerCase();
+        body.regionCode = options.regionCode.toLowerCase();
+      }
+      if (options?.biasCenter) {
+        body.locationBias = {
+          circle: {
+            center: { latitude: options.biasCenter.lat, longitude: options.biasCenter.lng },
+            radius: 3e4
+          }
+        };
       }
       const placeGeoResp = await fetch("https://places.googleapis.com/v1/places:searchText", {
         method: "POST",
@@ -3150,9 +3205,9 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
           "Content-Type": "application/json",
           "X-Goog-Api-Key": apiKey,
           "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
-          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.viewport"
+          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.viewport,places.types,places.addressComponents"
         },
-        body: JSON.stringify(fallbackBody)
+        body: JSON.stringify(body)
       });
       if (placeGeoResp.status === 429) {
         return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
@@ -3161,7 +3216,67 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
       if (placeGeoData?.error?.status === "RESOURCE_EXHAUSTED") {
         return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
       }
-      const geoPlace = placeGeoData?.places?.[0];
+      const candidates = Array.isArray(placeGeoData?.places) ? placeGeoData.places : [];
+      if (options?.postalCode) {
+        const matched = candidates.find((p) => matchesPostal(p, options.postalCode));
+        if (matched?.location?.latitude != null && matched?.location?.longitude != null) {
+          return {
+            center: {
+              lat: Number(matched.location.latitude),
+              lng: Number(matched.location.longitude)
+            },
+            formattedAddress: matched.formattedAddress || matched.displayName?.text || options.postalCode,
+            viewport: matched.viewport || null,
+            postalMatched: true
+          };
+        }
+        const autoResp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio"
+          },
+          body: JSON.stringify({
+            input: options.postalCode,
+            includedRegionCodes: options.regionCode ? [options.regionCode.toLowerCase()] : ["in"]
+          })
+        });
+        if (autoResp.status === 429) {
+          return { center: null, formattedAddress: "", viewport: null, quotaExceeded: true };
+        }
+        const autoData = await autoResp.json();
+        const preds = Array.isArray(autoData?.suggestions) ? autoData.suggestions : [];
+        const pinPred = preds.map((s) => s?.placePrediction).find(
+          (p) => p?.placeId && String(p?.text?.text || "").includes(options.postalCode)
+        );
+        if (pinPred?.placeId) {
+          const detailResp = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(pinPred.placeId)}`, {
+            method: "GET",
+            headers: {
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+              "X-Goog-FieldMask": "id,displayName,formattedAddress,location,viewport,addressComponents"
+            }
+          });
+          if (detailResp.ok) {
+            const detail = await detailResp.json();
+            if (detail?.location?.latitude != null && detail?.location?.longitude != null && matchesPostal(detail, options.postalCode)) {
+              return {
+                center: {
+                  lat: Number(detail.location.latitude),
+                  lng: Number(detail.location.longitude)
+                },
+                formattedAddress: detail.formattedAddress || pinPred.text?.text || options.postalCode,
+                viewport: detail.viewport || null,
+                postalMatched: true
+              };
+            }
+          }
+        }
+        return { center: null, formattedAddress: "", viewport: null, postalMatched: false };
+      }
+      const geoPlace = candidates[0];
       if (geoPlace?.location?.latitude != null && geoPlace?.location?.longitude != null) {
         return {
           center: {
@@ -3174,7 +3289,27 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
       }
     } catch {
     }
-    return { center: null, formattedAddress: "", viewport: null };
+    return { center: null, formattedAddress: "", viewport: null, postalMatched: false };
+  };
+  const getCityGeoAnchor = async (cleanCity, cleanState, apiKey) => {
+    const label = [cleanCity, cleanState].filter(Boolean).join(", ");
+    if (!label) {
+      return { center: null, formattedAddress: "", viewport: null, quotaExceeded: false };
+    }
+    const cacheKey = `${cleanCity.toLowerCase()}|${cleanState.toLowerCase()}`;
+    const cached = cityGeoCache.get(cacheKey);
+    if (cached) {
+      return { ...cached, quotaExceeded: false };
+    }
+    const resolved = await resolveGeoLocation(`${label}, India`, apiKey, { regionCode: "IN" });
+    if (resolved.center) {
+      cityGeoCache.set(cacheKey, {
+        center: resolved.center,
+        formattedAddress: resolved.formattedAddress,
+        viewport: resolved.viewport
+      });
+    }
+    return resolved;
   };
   const mapGooglePlaceToHospital = (p, originCenter) => {
     const displayName = p.displayName?.text || p.name || "";
@@ -3237,6 +3372,80 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
     "places.reviewSummary",
     "places.regularOpeningHours"
   ].join(",");
+  router.post("/hospitals/autocomplete", async (req, res) => {
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "Google Maps API key not configured." });
+    }
+    const input = String(req.body?.input || "").trim();
+    if (input.length < 2) {
+      return res.json({ suggestions: [] });
+    }
+    const cleanCity = String(req.body?.city || "").trim();
+    const cleanState = String(req.body?.state || "").trim();
+    const sessionToken = typeof req.body?.sessionToken === "string" ? req.body.sessionToken : void 0;
+    const cLat = Number(req.body?.centerLat);
+    const cLng = Number(req.body?.centerLng);
+    let anchorCenter = Number.isFinite(cLat) && Number.isFinite(cLng) && (cLat !== 0 || cLng !== 0) ? { lat: cLat, lng: cLng } : null;
+    try {
+      if (!anchorCenter && (cleanCity || cleanState)) {
+        const cityGeo = await getCityGeoAnchor(cleanCity, cleanState, apiKey);
+        if (cityGeo.quotaExceeded) {
+          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+        }
+        anchorCenter = cityGeo.center;
+      }
+      const body = {
+        input,
+        includedRegionCodes: ["in"]
+      };
+      if (sessionToken) {
+        body.sessionToken = sessionToken;
+      }
+      if (anchorCenter) {
+        body.locationBias = {
+          circle: {
+            center: { latitude: anchorCenter.lat, longitude: anchorCenter.lng },
+            radius: 3e4
+          }
+        };
+      }
+      const autoResp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio"
+        },
+        body: JSON.stringify(body)
+      });
+      if (autoResp.status === 429) {
+        return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+      }
+      if (autoResp.status === 400 || autoResp.status === 403) {
+        const errPayload = await autoResp.json().catch(() => ({}));
+        return res.status(autoResp.status).json({
+          error: errPayload?.error?.message || "Places Autocomplete request rejected."
+        });
+      }
+      const data = await autoResp.json();
+      if (data?.error?.status === "RESOURCE_EXHAUSTED") {
+        return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+      }
+      const rawSuggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
+      const suggestions = rawSuggestions.map((item) => item?.placePrediction).filter((p) => p?.placeId && p?.text?.text).slice(0, 6).map((p) => ({
+        placeId: String(p.placeId),
+        text: String(p.text.text),
+        mainText: String(p.structuredFormat?.mainText?.text || p.text.text),
+        secondaryText: String(p.structuredFormat?.secondaryText?.text || ""),
+        types: Array.isArray(p.types) ? p.types : []
+      }));
+      return res.json({ suggestions });
+    } catch (err) {
+      console.error("Google Places autocomplete error:", err);
+      return res.status(500).json({ error: "Failed to fetch location suggestions." });
+    }
+  });
   router.post("/hospitals/nearby", async (req, res) => {
     const { lat, lng, radiusMeters = 1e4 } = req.body;
     const latitude = Number(lat);
@@ -3307,7 +3516,7 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
           }
         }
       }
-      let hospitals = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, originCenter));
+      let hospitals = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, originCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
       const maxKm = clampedRadius / 1e3 + 3;
       const inRadius = hospitals.filter((h) => h.distanceKm === null || h.distanceKm <= maxKm);
       if (inRadius.length > 0) {
@@ -3325,7 +3534,9 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
         searchCenter: originCenter,
         searchBounds,
         searchLabel: `GPS (${Math.round(clampedRadius / 1e3)} km radius)`,
-        searchType: "gps_nearby"
+        searchType: "gps_nearby",
+        fallbackUsed: false,
+        matchNotice: ""
       });
     } catch (err) {
       console.error("Google Places nearby lookup error:", err);
@@ -3333,7 +3544,7 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
     }
   });
   router.post("/hospitals/search", async (req, res) => {
-    const { city, state, query, centerLat, centerLng } = req.body;
+    const { city, state, query, centerLat, centerLng, placeId: requestedPlaceId } = req.body;
     const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
     if (!apiKey) {
       return res.status(503).json({ error: "Google Maps API key not configured." });
@@ -3341,6 +3552,8 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
     const rawQuery = String(query || "").trim();
     const cleanCity = String(city || "").trim();
     const cleanState = String(state || "").trim();
+    const targetCity = cleanCity || "Bengaluru";
+    const targetState = cleanState || "Karnataka";
     const pinMatch = rawQuery.match(/\b(\d{5,6})\b/);
     const providedCenter = typeof centerLat === "number" && typeof centerLng === "number" && isFinite(centerLat) && isFinite(centerLng) && (centerLat !== 0 || centerLng !== 0) ? { lat: centerLat, lng: centerLng } : null;
     const placesHeaders = {
@@ -3349,7 +3562,196 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
       "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
       "X-Goog-FieldMask": PLACES_FIELD_MASK
     };
+    const runCityFallbackSearch = async (fallbackReason) => {
+      const cityGeo = await getCityGeoAnchor(targetCity, targetState, apiKey);
+      if (cityGeo.quotaExceeded) {
+        return { quotaExceeded: true };
+      }
+      const searchQuery = `Best Pediatric and Children Hospitals in ${targetCity}, ${targetState}, India`;
+      const textBody = {
+        textQuery: searchQuery,
+        pageSize: 20,
+        regionCode: "in"
+      };
+      if (cityGeo.center) {
+        textBody.locationBias = {
+          circle: {
+            center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
+            radius: 2e4
+          }
+        };
+      }
+      const cityRequests = [
+        fetch("https://places.googleapis.com/v1/places:searchText", {
+          method: "POST",
+          headers: placesHeaders,
+          body: JSON.stringify(textBody)
+        })
+      ];
+      if (cityGeo.center) {
+        cityRequests.push(
+          fetch("https://places.googleapis.com/v1/places:searchNearby", {
+            method: "POST",
+            headers: placesHeaders,
+            body: JSON.stringify({
+              includedTypes: ["hospital"],
+              maxResultCount: 15,
+              rankPreference: "POPULARITY",
+              locationRestriction: {
+                circle: {
+                  center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
+                  radius: 15e3
+                }
+              }
+            })
+          })
+        );
+      }
+      const cityResps = await Promise.all(cityRequests);
+      for (const r of cityResps) {
+        if (r.status === 429) {
+          return { quotaExceeded: true };
+        }
+      }
+      const cityPayloads = await Promise.all(cityResps.map((r) => r.json()));
+      for (const p of cityPayloads) {
+        if (p?.error?.status === "RESOURCE_EXHAUSTED") {
+          return { quotaExceeded: true };
+        }
+      }
+      const seenCity = /* @__PURE__ */ new Set();
+      const cityPlaces = [];
+      for (const payload of cityPayloads) {
+        if (Array.isArray(payload?.places)) {
+          for (const p of payload.places) {
+            if (p?.id && !seenCity.has(p.id)) {
+              seenCity.add(p.id);
+              cityPlaces.push(p);
+            }
+          }
+        }
+      }
+      const originRef = cityGeo.center || (cityPlaces[0]?.location ? { lat: cityPlaces[0].location.latitude, lng: cityPlaces[0].location.longitude } : null);
+      const hospitals = cityPlaces.map((p) => mapGooglePlaceToHospital(p, originRef)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+      const searchBounds = computeSearchBounds(
+        [cityGeo.center, ...hospitals.slice(0, 12).map((h) => h.location)],
+        cityGeo.viewport
+      );
+      return {
+        quotaExceeded: false,
+        payload: {
+          hospitals,
+          totalCount: hospitals.length,
+          source: "google_places_api_live",
+          queryUsed: searchQuery,
+          searchCenter: originRef,
+          searchBounds,
+          searchLabel: fallbackReason ? `${targetCity}, ${targetState}` : targetCity,
+          searchType: fallbackReason ? "closest_match" : "city_browse",
+          fallbackUsed: Boolean(fallbackReason),
+          matchNotice: fallbackReason || ""
+        }
+      };
+    };
     try {
+      if (typeof requestedPlaceId === "string" && requestedPlaceId.trim()) {
+        const cleanPlaceId = requestedPlaceId.trim();
+        const detailResp = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(cleanPlaceId)}`, {
+          method: "GET",
+          headers: {
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+            "X-Goog-FieldMask": "id,displayName,formattedAddress,location,viewport,types,rating,userRatingCount,nationalPhoneNumber,internationalPhoneNumber,websiteUri,primaryType,primaryTypeDisplayName,businessStatus,editorialSummary,googleMapsUri,googleMapsLinks,reviews,reviewSummary,regularOpeningHours"
+          }
+        });
+        if (detailResp.status === 429) {
+          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+        }
+        if (detailResp.ok) {
+          const detail = await detailResp.json();
+          if (detail?.location?.latitude != null && detail?.location?.longitude != null) {
+            const selectedCenter = {
+              lat: Number(detail.location.latitude),
+              lng: Number(detail.location.longitude)
+            };
+            const isMedicalPlace = Array.isArray(detail.types) && detail.types.some((t) => ["hospital", "doctor", "medical_lab", "pharmacy"].includes(t));
+            const areaLabel = detail.displayName?.text || detail.formattedAddress || rawQuery;
+            const [textResp, nearbyResp] = await Promise.all([
+              fetch("https://places.googleapis.com/v1/places:searchText", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  textQuery: isMedicalPlace ? `${areaLabel} ${detail.formattedAddress || ""}` : `pediatric children maternity hospital clinic in ${detail.formattedAddress || areaLabel}`,
+                  pageSize: 20,
+                  regionCode: "in",
+                  locationBias: {
+                    circle: {
+                      center: { latitude: selectedCenter.lat, longitude: selectedCenter.lng },
+                      radius: 1e4
+                    }
+                  }
+                })
+              }),
+              fetch("https://places.googleapis.com/v1/places:searchNearby", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  includedTypes: ["hospital", "doctor"],
+                  maxResultCount: 20,
+                  rankPreference: "DISTANCE",
+                  locationRestriction: {
+                    circle: {
+                      center: { latitude: selectedCenter.lat, longitude: selectedCenter.lng },
+                      radius: 1e4
+                    }
+                  }
+                })
+              })
+            ]);
+            if (textResp.status === 429 || nearbyResp.status === 429) {
+              return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+            }
+            const [tData, nData] = await Promise.all([textResp.json(), nearbyResp.json()]);
+            const seen = /* @__PURE__ */ new Set();
+            const merged = [];
+            if (isMedicalPlace && detail.id) {
+              seen.add(detail.id);
+              merged.push(detail);
+            }
+            for (const list of [tData?.places, nData?.places]) {
+              if (Array.isArray(list)) {
+                for (const p of list) {
+                  if (p?.id && !seen.has(p.id)) {
+                    seen.add(p.id);
+                    merged.push(p);
+                  }
+                }
+              }
+            }
+            let hospitals = merged.map((p) => mapGooglePlaceToHospital(p, selectedCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+            const nearby = hospitals.filter((h) => h.distanceKm === null || h.distanceKm <= 25);
+            if (nearby.length > 0) hospitals = nearby;
+            if (hospitals.length > 0) {
+              const searchBounds = computeSearchBounds(
+                [selectedCenter, ...hospitals.slice(0, 12).map((h) => h.location)],
+                detail.viewport
+              );
+              return res.json({
+                hospitals,
+                totalCount: hospitals.length,
+                source: "google_places_api_live",
+                queryUsed: areaLabel,
+                searchCenter: selectedCenter,
+                searchBounds,
+                searchLabel: areaLabel,
+                searchType: isMedicalPlace ? "text_search" : "area_search",
+                fallbackUsed: false,
+                matchNotice: ""
+              });
+            }
+          }
+        }
+      }
       if (pinMatch) {
         const pinCode = pinMatch[1];
         const isSixDigitIndianPin = pinCode.length === 6;
@@ -3364,6 +3766,15 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
         );
         if (geoResolved.quotaExceeded) {
           return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+        }
+        if (!geoResolved.postalMatched || !geoResolved.center) {
+          const fallbackRes = await runCityFallbackSearch(
+            `PIN/ZIP "${pinCode}" was not found \u2014 showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
         }
         const pinCenter = geoResolved.center;
         const searchLabel = geoResolved.formattedAddress || pinCode;
@@ -3386,16 +3797,14 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
           generalTextBody.regionCode = "in";
           pediatricTextBody.regionCode = "in";
         }
-        if (pinCenter) {
-          const biasCircle = {
-            circle: {
-              center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
-              radius: 1e4
-            }
-          };
-          generalTextBody.locationBias = biasCircle;
-          pediatricTextBody.locationBias = biasCircle;
-        }
+        const biasCircle = {
+          circle: {
+            center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
+            radius: 1e4
+          }
+        };
+        generalTextBody.locationBias = biasCircle;
+        pediatricTextBody.locationBias = biasCircle;
         const requests = [
           fetch("https://places.googleapis.com/v1/places:searchText", {
             method: "POST",
@@ -3406,27 +3815,23 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
             method: "POST",
             headers: placesHeaders,
             body: JSON.stringify(pediatricTextBody)
+          }),
+          fetch("https://places.googleapis.com/v1/places:searchNearby", {
+            method: "POST",
+            headers: placesHeaders,
+            body: JSON.stringify({
+              includedTypes: wantsClinicFocus ? ["hospital", "doctor"] : ["hospital"],
+              maxResultCount: 20,
+              rankPreference: "DISTANCE",
+              locationRestriction: {
+                circle: {
+                  center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
+                  radius: 12e3
+                }
+              }
+            })
           })
         ];
-        if (pinCenter) {
-          requests.push(
-            fetch("https://places.googleapis.com/v1/places:searchNearby", {
-              method: "POST",
-              headers: placesHeaders,
-              body: JSON.stringify({
-                includedTypes: wantsClinicFocus ? ["hospital", "doctor"] : ["hospital"],
-                maxResultCount: 20,
-                rankPreference: "DISTANCE",
-                locationRestriction: {
-                  circle: {
-                    center: { latitude: pinCenter.lat, longitude: pinCenter.lng },
-                    radius: 12e3
-                  }
-                }
-              })
-            })
-          );
-        }
         const responses = await Promise.all(requests);
         for (const r of responses) {
           if (r.status === 429) {
@@ -3451,34 +3856,45 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
             }
           }
         }
-        let hospitals2 = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, pinCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
-        if (pinCenter && hospitals2.length > 0) {
+        let hospitals = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, pinCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+        if (hospitals.length > 0) {
           const hasRichDetails = (h) => h.userRatingCount > 0 || Boolean(h.phone) || Boolean(h.websiteUri) || (h.weekdayHours?.length ?? 0) > 0;
-          hospitals2.sort((a, b) => {
+          hospitals.sort((a, b) => {
             const richDiff = (hasRichDetails(b) ? 1 : 0) - (hasRichDetails(a) ? 1 : 0);
             if (richDiff !== 0) return richDiff;
             return (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999);
           });
-          const nearbyOnly = hospitals2.filter((h) => h.distanceKm === null || h.distanceKm <= 25);
+          const nearbyOnly = hospitals.filter((h) => h.distanceKm === null || h.distanceKm <= 25);
           if (nearbyOnly.length > 0) {
-            hospitals2 = nearbyOnly;
+            hospitals = nearbyOnly;
           }
         }
-        const finalCenter = pinCenter || hospitals2[0]?.location || null;
-        const searchBounds2 = computeSearchBounds(
-          [pinCenter, ...hospitals2.slice(0, 12).map((h) => h.location)],
+        if (hospitals.length === 0) {
+          const fallbackRes = await runCityFallbackSearch(
+            `No hospitals found near PIN "${pinCode}" \u2014 showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
+        }
+        const finalCenter = pinCenter || hospitals[0]?.location || null;
+        const searchBounds = computeSearchBounds(
+          [pinCenter, ...hospitals.slice(0, 12).map((h) => h.location)],
           geoResolved.viewport
         );
         return res.json({
-          hospitals: hospitals2,
-          totalCount: hospitals2.length,
+          hospitals,
+          totalCount: hospitals.length,
           source: "google_places_api_live",
           queryUsed: generalTextBody.textQuery,
           searchCenter: finalCenter,
-          searchBounds: searchBounds2,
+          searchBounds,
           searchLabel,
           searchType: "postal_code",
-          postalCode: pinCode
+          postalCode: pinCode,
+          fallbackUsed: false,
+          matchNotice: ""
         });
       }
       if (rawQuery) {
@@ -3535,28 +3951,29 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
         let anchorCenter = providedCenter;
         let anchorViewport = null;
         if (!anchorCenter && cityLabel) {
-          const cityGeo2 = await resolveGeoLocation(`${cityLabel}, India`, apiKey, { regionCode: "IN" });
-          if (cityGeo2.quotaExceeded) {
+          const cityGeo = await getCityGeoAnchor(cleanCity, cleanState, apiKey);
+          if (cityGeo.quotaExceeded) {
             return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
           }
-          anchorCenter = cityGeo2.center;
-          anchorViewport = cityGeo2.viewport;
+          anchorCenter = cityGeo.center;
+          anchorViewport = cityGeo.viewport;
         }
         if (isFacilityTypeQuery) {
           const wantsHospitalType = /\b(hospital|hospitals|maternity|emergency|nicu|medical\s+cent(?:er|re)|nursing\s+home)\b/i.test(rawQuery);
           const wantsClinicType = /\b(clinic|clinics|doctor|doctors|pediatrician)\b/i.test(rawQuery);
           const areaPhrase = cityLabel ? ` in ${cityLabel}` : "";
-          const textBody2 = {
+          const textBody = {
             textQuery: `${rawQuery}${areaPhrase}`.trim(),
-            pageSize: 20
+            pageSize: 20,
+            regionCode: "in"
           };
           if (wantsHospitalType && !wantsClinicType) {
-            textBody2.includedType = "hospital";
+            textBody.includedType = "hospital";
           } else if (wantsClinicType && !wantsHospitalType) {
-            textBody2.includedType = "doctor";
+            textBody.includedType = "doctor";
           }
           if (anchorCenter) {
-            textBody2.locationBias = {
+            textBody.locationBias = {
               circle: {
                 center: { latitude: anchorCenter.lat, longitude: anchorCenter.lng },
                 radius: 15e3
@@ -3567,7 +3984,7 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
             fetch("https://places.googleapis.com/v1/places:searchText", {
               method: "POST",
               headers: placesHeaders,
-              body: JSON.stringify(textBody2)
+              body: JSON.stringify(textBody)
             })
           ];
           if (anchorCenter) {
@@ -3614,38 +4031,242 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
               }
             }
           }
-          let hospitals3 = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, anchorCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
-          if (anchorCenter && hospitals3.length > 0) {
-            const withinArea = hospitals3.filter((h) => h.distanceKm === null || h.distanceKm <= 35);
+          let hospitals2 = mergedPlaces.map((p) => mapGooglePlaceToHospital(p, anchorCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+          if (anchorCenter && hospitals2.length > 0) {
+            const withinArea = hospitals2.filter((h) => h.distanceKm === null || h.distanceKm <= 35);
             if (withinArea.length > 0) {
-              hospitals3 = withinArea;
+              hospitals2 = withinArea;
             }
           }
           const hasRichDetails = (h) => h.userRatingCount > 0 || Boolean(h.phone) || Boolean(h.websiteUri) || (h.weekdayHours?.length ?? 0) > 0;
-          hospitals3.sort((a, b) => (hasRichDetails(b) ? 1 : 0) - (hasRichDetails(a) ? 1 : 0));
-          const resolvedCenter2 = anchorCenter || hospitals3[0]?.location || null;
-          const searchBounds3 = computeSearchBounds(
-            [anchorCenter, ...hospitals3.slice(0, 12).map((h) => h.location)],
+          hospitals2.sort((a, b) => (hasRichDetails(b) ? 1 : 0) - (hasRichDetails(a) ? 1 : 0));
+          if (hospitals2.length === 0) {
+            const fallbackRes = await runCityFallbackSearch(
+              `No "${rawQuery}" matches found \u2014 showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+            );
+            if (fallbackRes.quotaExceeded) {
+              return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+            }
+            return res.json(fallbackRes.payload);
+          }
+          const resolvedCenter2 = anchorCenter || hospitals2[0]?.location || null;
+          const searchBounds2 = computeSearchBounds(
+            [anchorCenter, ...hospitals2.slice(0, 12).map((h) => h.location)],
             anchorViewport
           );
           return res.json({
-            hospitals: hospitals3,
-            totalCount: hospitals3.length,
+            hospitals: hospitals2,
+            totalCount: hospitals2.length,
             source: "google_places_api_live",
-            queryUsed: textBody2.textQuery,
+            queryUsed: textBody.textQuery,
             searchCenter: resolvedCenter2,
-            searchBounds: searchBounds3,
+            searchBounds: searchBounds2,
             searchLabel: cleanCity ? `${rawQuery} in ${cleanCity}` : rawQuery,
-            searchType: "facility_type"
+            searchType: "facility_type",
+            fallbackUsed: false,
+            matchNotice: ""
           });
         }
-        const hasHospitalWord = /\b(hospital|clinic|medical|institute|centre|center|nursing)\b/i.test(rawQuery);
-        const queryStem = hasHospitalWord ? rawQuery : `${rawQuery} hospital`;
+        const specificTokens = tokens.filter((t) => !GENERIC_FACILITY_TERMS.has(t));
+        const cityNorm = normalizeMatchStr(cleanCity);
+        const stateNorm = normalizeMatchStr(cleanState);
+        let bestPrediction = null;
+        try {
+          const autoBody = {
+            input: rawQuery,
+            includedRegionCodes: ["in"]
+          };
+          if (anchorCenter) {
+            autoBody.locationBias = {
+              circle: {
+                center: { latitude: anchorCenter.lat, longitude: anchorCenter.lng },
+                radius: 35e3
+              }
+            };
+          }
+          const autoResp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio"
+            },
+            body: JSON.stringify(autoBody)
+          });
+          if (autoResp.status === 429) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          const autoData = await autoResp.json();
+          if (autoData?.error?.status === "RESOURCE_EXHAUSTED") {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          const preds = (Array.isArray(autoData?.suggestions) ? autoData.suggestions : []).map((s) => s?.placePrediction).filter((p) => p?.placeId && p?.text?.text);
+          const GEO_TYPES = /* @__PURE__ */ new Set([
+            "locality",
+            "sublocality",
+            "sublocality_level_1",
+            "sublocality_level_2",
+            "neighborhood",
+            "postal_code",
+            "administrative_area_level_2",
+            "administrative_area_level_3",
+            "political",
+            "geocode"
+          ]);
+          const MEDICAL_TYPES = /* @__PURE__ */ new Set(["hospital", "doctor", "medical_lab", "pharmacy"]);
+          let topScore = -1;
+          for (const p of preds) {
+            const fullText = String(p.text.text);
+            const mainText = String(p.structuredFormat?.mainText?.text || fullText);
+            const secondaryText = String(p.structuredFormat?.secondaryText?.text || "");
+            const pTypes = Array.isArray(p.types) ? p.types : [];
+            const isGeo = pTypes.some((t) => GEO_TYPES.has(t)) && !pTypes.some((t) => MEDICAL_TYPES.has(t));
+            const normFull = normalizeMatchStr(fullText);
+            const matchesCityOrState = cityNorm && normFull.includes(cityNorm) || stateNorm && normFull.includes(stateNorm);
+            const matchedCount = specificTokens.reduce(
+              (acc, tok) => acc + (fuzzyTokenMatch(tok, `${mainText} ${fullText}`) ? 1 : 0),
+              0
+            );
+            if (specificTokens.length > 0 && matchedCount === 0) continue;
+            const score = matchedCount * 10 + (matchesCityOrState ? 5 : 0) + (isGeo ? 2 : 0);
+            if (score > topScore) {
+              topScore = score;
+              bestPrediction = {
+                placeId: String(p.placeId),
+                text: fullText,
+                mainText,
+                secondaryText,
+                types: pTypes,
+                isGeographic: isGeo,
+                matchesCityOrState: Boolean(matchesCityOrState)
+              };
+            }
+          }
+        } catch {
+        }
+        if (bestPrediction && bestPrediction.isGeographic) {
+          let areaCenter = null;
+          let areaViewport = null;
+          let areaFormatted = bestPrediction.text;
+          try {
+            const placeResp = await fetch(
+              `https://places.googleapis.com/v1/places/${encodeURIComponent(bestPrediction.placeId)}`,
+              {
+                method: "GET",
+                headers: {
+                  "X-Goog-Api-Key": apiKey,
+                  "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+                  "X-Goog-FieldMask": "id,displayName,formattedAddress,location,viewport"
+                }
+              }
+            );
+            if (placeResp.status === 429) {
+              return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+            }
+            if (placeResp.ok) {
+              const placeDetail = await placeResp.json();
+              if (placeDetail?.location?.latitude != null && placeDetail?.location?.longitude != null) {
+                areaCenter = {
+                  lat: Number(placeDetail.location.latitude),
+                  lng: Number(placeDetail.location.longitude)
+                };
+                areaViewport = placeDetail.viewport || null;
+                areaFormatted = placeDetail.formattedAddress || bestPrediction.text;
+              }
+            }
+          } catch {
+          }
+          if (areaCenter) {
+            const areaRequests = [
+              fetch("https://places.googleapis.com/v1/places:searchText", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  textQuery: `pediatric children maternity hospital clinic in ${areaFormatted}`,
+                  pageSize: 20,
+                  regionCode: "in",
+                  locationBias: {
+                    circle: {
+                      center: { latitude: areaCenter.lat, longitude: areaCenter.lng },
+                      radius: 8e3
+                    }
+                  }
+                })
+              }),
+              fetch("https://places.googleapis.com/v1/places:searchNearby", {
+                method: "POST",
+                headers: placesHeaders,
+                body: JSON.stringify({
+                  includedTypes: ["hospital", "doctor"],
+                  maxResultCount: 20,
+                  rankPreference: "DISTANCE",
+                  locationRestriction: {
+                    circle: {
+                      center: { latitude: areaCenter.lat, longitude: areaCenter.lng },
+                      radius: 8e3
+                    }
+                  }
+                })
+              })
+            ];
+            const areaResps = await Promise.all(areaRequests);
+            for (const r of areaResps) {
+              if (r.status === 429) {
+                return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+              }
+            }
+            const areaPayloads = await Promise.all(areaResps.map((r) => r.json()));
+            for (const p of areaPayloads) {
+              if (p?.error?.status === "RESOURCE_EXHAUSTED") {
+                return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+              }
+            }
+            const seenArea = /* @__PURE__ */ new Set();
+            const areaPlaces = [];
+            for (const payload of areaPayloads) {
+              if (Array.isArray(payload?.places)) {
+                for (const p of payload.places) {
+                  if (p?.id && !seenArea.has(p.id)) {
+                    seenArea.add(p.id);
+                    areaPlaces.push(p);
+                  }
+                }
+              }
+            }
+            let hospitals2 = areaPlaces.map((p) => mapGooglePlaceToHospital(p, areaCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+            const nearby = hospitals2.filter((h) => h.distanceKm === null || h.distanceKm <= 20);
+            if (nearby.length > 0) hospitals2 = nearby;
+            if (hospitals2.length > 0) {
+              const wasTypoCorrected2 = normalizeMatchStr(bestPrediction.mainText) !== normalizeMatchStr(rawQuery);
+              const searchBounds2 = computeSearchBounds(
+                [areaCenter, ...hospitals2.slice(0, 12).map((h) => h.location)],
+                areaViewport
+              );
+              return res.json({
+                hospitals: hospitals2,
+                totalCount: hospitals2.length,
+                source: "google_places_api_live",
+                queryUsed: bestPrediction.mainText,
+                correctedQuery: wasTypoCorrected2 ? bestPrediction.mainText : void 0,
+                searchCenter: areaCenter,
+                searchBounds: searchBounds2,
+                searchLabel: bestPrediction.mainText,
+                searchType: "area_search",
+                fallbackUsed: wasTypoCorrected2,
+                matchNotice: wasTypoCorrected2 ? `Showing closest hospitals for "${bestPrediction.mainText}" (matched from "${rawQuery}").` : ""
+              });
+            }
+          }
+        }
+        const queryInput = bestPrediction?.mainText || rawQuery;
+        const hasHospitalWord = /\b(hospital|clinic|medical|institute|centre|center|nursing)\b/i.test(queryInput);
+        const queryStem = hasHospitalWord ? queryInput : `${queryInput} hospital`;
         const scopedQuery = `${queryStem}${cleanCity ? ` ${cleanCity}` : ""}${cleanState ? ` ${cleanState}` : ""}`.replace(/\s+/g, " ").trim();
         const broadQuery = queryStem.replace(/\s+/g, " ").trim();
         const scopedBody = {
           textQuery: scopedQuery,
-          pageSize: 20
+          pageSize: 20,
+          regionCode: "in"
         };
         if (anchorCenter) {
           scopedBody.locationBias = {
@@ -3657,7 +4278,8 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
         }
         const broadBody = {
           textQuery: broadQuery,
-          pageSize: 20
+          pageSize: 20,
+          regionCode: "in"
         };
         const [resp, broadResp] = await Promise.all([
           fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -3678,15 +4300,14 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
         if (data?.error?.status === "RESOURCE_EXHAUSTED" || broadData?.error?.status === "RESOURCE_EXHAUSTED") {
           return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
         }
-        const seen = /* @__PURE__ */ new Set();
-        const places = [];
         const primaryList = Array.isArray(data?.places) ? data.places : [];
         const secondaryList = Array.isArray(broadData?.places) ? broadData.places : [];
-        const queryTokens = rawQuery.toLowerCase().split(/\s+/).filter((t) => t.length > 2 && !["hospital", "clinic", "medical", "india", "the", "and"].includes(t));
         const scorePlaceMatch = (p) => {
-          const hay = `${p?.displayName?.text || ""} ${p?.formattedAddress || ""}`.toLowerCase();
-          return queryTokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
+          const hay = `${p?.displayName?.text || ""} ${p?.formattedAddress || ""}`;
+          return specificTokens.reduce((acc, tok) => acc + (fuzzyTokenMatch(tok, hay) ? 1 : 0), 0);
         };
+        const seen = /* @__PURE__ */ new Set();
+        const places = [];
         const topPrimaryScore = primaryList[0] ? scorePlaceMatch(primaryList[0]) : 0;
         const topSecondaryScore = secondaryList[0] ? scorePlaceMatch(secondaryList[0]) : 0;
         const preferBroad = primaryList.length === 0 || topSecondaryScore > topPrimaryScore && primaryList.length < 3;
@@ -3699,107 +4320,48 @@ ${doc.name}, ${doc.degrees} (${doc.hospital})`;
             }
           }
         }
-        const hospitals2 = places.map((p) => mapGooglePlaceToHospital(p, anchorCenter));
-        const resolvedCenter = hospitals2[0]?.location || anchorCenter || null;
-        const searchBounds2 = computeSearchBounds(hospitals2.slice(0, 12).map((h) => h.location));
+        const anyMeaningfulTokenMatch = specificTokens.length === 0 || Boolean(bestPrediction) || places.some((p) => scorePlaceMatch(p) > 0);
+        if (!anyMeaningfulTokenMatch || places.length === 0) {
+          const fallbackRes = await runCityFallbackSearch(
+            `No exact match for "${rawQuery}" \u2014 showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
+        }
+        const hospitals = places.map((p) => mapGooglePlaceToHospital(p, anchorCenter)).filter((h) => h.businessStatus !== "CLOSED_PERMANENTLY");
+        if (hospitals.length === 0) {
+          const fallbackRes = await runCityFallbackSearch(
+            `No open hospitals matched "${rawQuery}" \u2014 showing closest pediatric hospitals in ${targetCity}, ${targetState}.`
+          );
+          if (fallbackRes.quotaExceeded) {
+            return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
+          }
+          return res.json(fallbackRes.payload);
+        }
+        const resolvedCenter = hospitals[0]?.location || anchorCenter || null;
+        const searchBounds = computeSearchBounds(hospitals.slice(0, 12).map((h) => h.location));
+        const wasTypoCorrected = Boolean(bestPrediction?.mainText) && normalizeMatchStr(bestPrediction.mainText) !== normalizeMatchStr(rawQuery);
         return res.json({
-          hospitals: hospitals2,
-          totalCount: hospitals2.length,
+          hospitals,
+          totalCount: hospitals.length,
           source: "google_places_api_live",
           queryUsed: preferBroad ? broadQuery : scopedQuery,
+          correctedQuery: wasTypoCorrected ? bestPrediction.mainText : void 0,
           searchCenter: resolvedCenter,
-          searchBounds: searchBounds2,
-          searchLabel: rawQuery,
-          searchType: "text_search"
+          searchBounds,
+          searchLabel: wasTypoCorrected ? bestPrediction.mainText : rawQuery,
+          searchType: "text_search",
+          fallbackUsed: wasTypoCorrected,
+          matchNotice: wasTypoCorrected ? `Showing hospitals for "${bestPrediction.mainText}" (closest match for "${rawQuery}").` : ""
         });
       }
-      const targetCity = cleanCity || "Bengaluru";
-      const targetState = cleanState || "Karnataka";
-      const cityGeo = await resolveGeoLocation(`${targetCity}, ${targetState}, India`, apiKey, {
-        regionCode: "IN"
-      });
-      if (cityGeo.quotaExceeded) {
+      const defaultCityRes = await runCityFallbackSearch();
+      if (defaultCityRes.quotaExceeded) {
         return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
       }
-      const searchQuery = `Best Pediatric and Children Hospitals in ${targetCity}, ${targetState}, India`;
-      const textBody = {
-        textQuery: searchQuery,
-        pageSize: 20
-      };
-      if (cityGeo.center) {
-        textBody.locationBias = {
-          circle: {
-            center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
-            radius: 2e4
-          }
-        };
-      }
-      const cityRequests = [
-        fetch("https://places.googleapis.com/v1/places:searchText", {
-          method: "POST",
-          headers: placesHeaders,
-          body: JSON.stringify(textBody)
-        })
-      ];
-      if (cityGeo.center) {
-        cityRequests.push(
-          fetch("https://places.googleapis.com/v1/places:searchNearby", {
-            method: "POST",
-            headers: placesHeaders,
-            body: JSON.stringify({
-              includedTypes: ["hospital"],
-              maxResultCount: 15,
-              rankPreference: "POPULARITY",
-              locationRestriction: {
-                circle: {
-                  center: { latitude: cityGeo.center.lat, longitude: cityGeo.center.lng },
-                  radius: 15e3
-                }
-              }
-            })
-          })
-        );
-      }
-      const cityResps = await Promise.all(cityRequests);
-      for (const r of cityResps) {
-        if (r.status === 429) {
-          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
-        }
-      }
-      const cityPayloads = await Promise.all(cityResps.map((r) => r.json()));
-      for (const p of cityPayloads) {
-        if (p?.error?.status === "RESOURCE_EXHAUSTED") {
-          return res.status(429).json({ error: "RESOURCE_EXHAUSTED", status: "RESOURCE_EXHAUSTED" });
-        }
-      }
-      const seenCity = /* @__PURE__ */ new Set();
-      const cityPlaces = [];
-      for (const payload of cityPayloads) {
-        if (Array.isArray(payload?.places)) {
-          for (const p of payload.places) {
-            if (p?.id && !seenCity.has(p.id)) {
-              seenCity.add(p.id);
-              cityPlaces.push(p);
-            }
-          }
-        }
-      }
-      const originRef = cityGeo.center || (cityPlaces[0]?.location ? { lat: cityPlaces[0].location.latitude, lng: cityPlaces[0].location.longitude } : null);
-      const hospitals = cityPlaces.map((p) => mapGooglePlaceToHospital(p, originRef));
-      const searchBounds = computeSearchBounds(
-        [cityGeo.center, ...hospitals.slice(0, 12).map((h) => h.location)],
-        cityGeo.viewport
-      );
-      return res.json({
-        hospitals,
-        totalCount: hospitals.length,
-        source: "google_places_api_live",
-        queryUsed: searchQuery,
-        searchCenter: originRef,
-        searchBounds,
-        searchLabel: targetCity,
-        searchType: "city_browse"
-      });
+      return res.json(defaultCityRes.payload);
     } catch (err) {
       console.error("Google Places text search error:", err);
       return res.status(500).json({ error: "Failed to search Google Places API for hospitals." });
@@ -3891,149 +4453,364 @@ Return strictly JSON:
       reason: "Verified safe by Tricky Toddlers Responsible AI Moderation."
     });
   });
-  router.get("/analytics/context", (req, res) => {
-    const rawCity = String(
-      req.headers["x-appengine-city"] || req.headers["x-vercel-ip-city"] || req.headers["cf-ipcity"] || ""
-    ).trim();
-    const rawRegion = String(
-      req.headers["x-appengine-region"] || req.headers["x-vercel-ip-country-region"] || req.headers["cf-region"] || ""
-    ).trim();
-    const rawCountry = String(
-      req.headers["x-appengine-country"] || req.headers["cf-ipcountry"] || req.headers["x-vercel-ip-country"] || ""
-    ).trim();
-    const ua = String(req.headers["user-agent"] || "");
-    let deviceType = "Desktop";
-    if (/iPad|Tablet|PlayBook|Silk/i.test(ua)) {
-      deviceType = "Tablet";
-    } else if (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry|Kindle|Opera Mini/i.test(ua)) {
-      deviceType = "Mobile";
+  const escapeHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const sanitizeField = (value, fallback, maxLen = 240) => {
+    const cleaned = String(value ?? "").trim().replace(/\s+/g, " ");
+    return cleaned ? cleaned.slice(0, maxLen) : fallback;
+  };
+  const getAppBaseUrl = () => {
+    const raw = (process.env.APP_URL || "https://trickytoddlers.vercel.app").trim();
+    try {
+      const parsed = new URL(raw);
+      return `${parsed.protocol}//${parsed.host}`;
+    } catch {
+      return "https://trickytoddlers.vercel.app";
     }
-    let browser = "Google Chrome";
-    if (/Edg\//i.test(ua)) browser = "Microsoft Edge";
-    else if (/OPR\//i.test(ua) || /Opera/i.test(ua)) browser = "Opera";
-    else if (/Firefox\//i.test(ua)) browser = "Mozilla Firefox";
-    else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = "Apple Safari";
-    let os = "Desktop OS";
-    if (/Windows/i.test(ua)) os = "Windows";
-    else if (/Android/i.test(ua)) os = "Android";
-    else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
-    else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
-    else if (/Linux/i.test(ua)) os = "Linux";
-    const countryMap = {
-      IN: "India",
-      US: "United States",
-      GB: "United Kingdom",
-      UK: "United Kingdom",
-      AE: "United Arab Emirates",
-      SG: "Singapore",
-      CA: "Canada",
-      AU: "Australia",
-      DE: "Germany"
+  };
+  const buildDemoNotificationEmail = (body) => {
+    const type = body?.type === "milestone" ? "milestone" : "vaccine";
+    const appBaseUrl = getAppBaseUrl();
+    const isVaccine = type === "vaccine";
+    const childName = sanitizeField(body?.childName, isVaccine ? "Ashwath" : "Ananya", 80);
+    const childAge = sanitizeField(body?.childAge, isVaccine ? "2y 6m" : "3 months", 60);
+    const itemTitle = sanitizeField(
+      body?.itemTitle,
+      isVaccine ? "MMR-2 & DTaP Booster" : "Social Smile & Head Control During Tummy Time",
+      140
+    );
+    const category = sanitizeField(
+      body?.category,
+      isVaccine ? "Recommended \xB7 IAP Schedule" : "Social & Motor Development",
+      100
+    );
+    const dueDate = sanitizeField(
+      body?.dueDate,
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }),
+      80
+    );
+    const achievedDate = sanitizeField(
+      body?.achievedDate,
+      (/* @__PURE__ */ new Date()).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }),
+      80
+    );
+    const recommendedWindow = sanitizeField(
+      body?.recommendedWindow,
+      "15\u201318 Months / Catch-up Window",
+      100
+    );
+    const diseaseProtected = sanitizeField(
+      body?.diseaseProtected,
+      "Measles, Mumps, Rubella, Diphtheria, Tetanus & Pertussis",
+      180
+    );
+    const description = sanitizeField(
+      body?.description,
+      isVaccine ? "A gentle heads-up ahead of your child\u2019s upcoming immunization visit. Please carry your immunization card and consult your pediatrician if your child has a fever or cold on the scheduled day." : "Every small step is a big celebration! Noting milestones as they happen builds a meaningful keepsake and helps your pediatrician review healthy development.",
+      480
+    );
+    const safeChildName = escapeHtml(childName);
+    const safeChildAge = escapeHtml(childAge);
+    const safeItemTitle = escapeHtml(itemTitle);
+    const safeCategory = escapeHtml(category);
+    const safeDate = escapeHtml(isVaccine ? dueDate : achievedDate);
+    const safeWindow = escapeHtml(recommendedWindow);
+    const safeDisease = escapeHtml(diseaseProtected);
+    const safeDescription = escapeHtml(description);
+    const ctaUrl = `${appBaseUrl}/?tab=${isVaccine ? "vaccines" : "milestones"}`;
+    const safeCtaUrl = escapeHtml(ctaUrl);
+    const subject = isVaccine ? `Vaccine Reminder for ${childName}: ${itemTitle}` : `Milestone Achieved for ${childName}: ${itemTitle}`;
+    const accentColor = isVaccine ? "#4f46e5" : "#059669";
+    const accentDark = isVaccine ? "#312e81" : "#064e3b";
+    const accentSoftBg = isVaccine ? "#eef2ff" : "#ecfdf5";
+    const accentSoftBorder = isVaccine ? "#c7d2fe" : "#a7f3d0";
+    const accentText = isVaccine ? "#3730a3" : "#065f46";
+    const badgeLabel = isVaccine ? "VACCINE REMINDER" : "MILESTONE ACHIEVED";
+    const heroTitle = isVaccine ? `Upcoming immunization for ${safeChildName}` : `${safeChildName} reached a new milestone!`;
+    const heroSubtitle = isVaccine ? "Automated Immunization Schedule Alert \xB7 Demo Preview" : "Automated Development Celebration Alert \xB7 Demo Preview";
+    const ctaLabel = isVaccine ? "Open Vaccine Tracker" : "View Milestone Tracker";
+    const detailsRows = isVaccine ? `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;width:38%;">Recommended Window</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">${safeWindow}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Target Due Date</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#b45309;">${safeDate}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Protects Against</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:600;color:#0f172a;">${safeDisease}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;font-size:13px;color:#64748b;">Schedule Category</td>
+          <td style="padding:10px 0;font-size:13px;font-weight:600;color:#334155;">${safeCategory}</td>
+        </tr>
+      ` : `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;width:38%;">Child Profile</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">${safeChildName} \xB7 ${safeChildAge}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Date Recorded</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#047857;">${safeDate}</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 0;font-size:13px;color:#64748b;">Development Area</td>
+          <td style="padding:10px 0;font-size:13px;font-weight:600;color:#334155;">${safeCategory}</td>
+        </tr>
+      `;
+    const tipBoxHtml = isVaccine ? `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:12px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#92400e;margin-bottom:8px;">Clinic Visit Prep Checklist</div>
+              <div style="font-size:13px;line-height:1.65;color:#78350f;">
+                &bull;&nbsp; Carry your child&rsquo;s immunization card and previous dose dates.<br />
+                &bull;&nbsp; Dress your child in comfortable, loose sleeves for easy access.<br />
+                &bull;&nbsp; Feed normally before the visit and plan extra cuddles afterward.
+              </div>
+            </td>
+          </tr>
+        </table>
+      ` : `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#065f46;margin-bottom:8px;">Try This Next Together</div>
+              <div style="font-size:13px;line-height:1.65;color:#064e3b;">
+                Celebrate this moment with warm eye contact, gentle praise, and a few minutes of playful back-and-forth interaction today. Remember: every child blooms on their own timeline.
+              </div>
+            </td>
+          </tr>
+        </table>
+      `;
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 12px 32px rgba(15,23,42,0.08);">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,${accentDark} 0%,${accentColor} 100%);background-color:${accentColor};padding:28px 30px 26px 30px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td>
+                    <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);font-size:10px;font-weight:800;letter-spacing:0.1em;color:#ffffff;text-transform:uppercase;">
+                      ${badgeLabel}
+                    </span>
+                  </td>
+                  <td align="right" style="font-size:13px;font-weight:800;color:#ffffff;letter-spacing:-0.01em;">
+                    Tricky Toddlers
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:18px 0 6px 0;font-size:24px;line-height:1.25;font-weight:800;color:#ffffff;letter-spacing:-0.02em;">
+                ${heroTitle}
+              </h1>
+              <p style="margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,0.88);">
+                ${heroSubtitle}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:28px 30px 24px 30px;">
+              <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#334155;">
+                Hello <strong style="color:#0f172a;">Lashmi</strong>,
+              </p>
+
+              <!-- Featured Highlight Box -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:${accentSoftBg};border:1px solid ${accentSoftBorder};border-radius:14px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <div style="font-size:11px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:${accentText};margin-bottom:5px;">
+                      ${safeChildName} &middot; ${safeChildAge}
+                    </div>
+                    <div style="font-size:19px;line-height:1.3;font-weight:800;color:#0f172a;margin-bottom:8px;">
+                      ${safeItemTitle}
+                    </div>
+                    <div style="font-size:13px;line-height:1.6;color:#334155;">
+                      ${safeDescription}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Structured Details Table -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+                ${detailsRows}
+              </table>
+
+              ${tipBoxHtml}
+
+              <!-- CTA -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:26px;">
+                <tr>
+                  <td align="center">
+                    <a href="${safeCtaUrl}" style="display:inline-block;padding:13px 26px;border-radius:12px;background-color:${accentColor};color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+                      ${ctaLabel} &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 30px 24px 30px;background-color:#f8fafc;border-top:1px solid #e2e8f0;">
+              <p style="margin:0 0 6px 0;font-size:11px;line-height:1.55;color:#64748b;">
+                Sent automatically from your <strong>Tricky Toddlers Guest Demo</strong> notification settings. Your recipient email address is kept completely private and hidden inside the app.
+              </p>
+              <p style="margin:0;font-size:11px;line-height:1.5;color:#94a3b8;">
+                Informational wellness reminder only &mdash; always consult your qualified pediatrician for personalized medical advice.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+    const text = isVaccine ? `Tricky Toddlers \u2014 Vaccine Reminder
+
+Hello Lashmi,
+
+Upcoming vaccine for ${childName} (${childAge}): ${itemTitle}
+Recommended Window: ${recommendedWindow}
+Target Due Date: ${dueDate}
+Protects Against: ${diseaseProtected}
+
+${description}
+
+Open Vaccine Tracker: ${ctaUrl}
+
+Note: Informational reminder only. Please consult your pediatrician.` : `Tricky Toddlers \u2014 Milestone Achieved!
+
+Hello Lashmi,
+
+${childName} (${childAge}) achieved a new milestone: ${itemTitle}
+Date Recorded: ${achievedDate}
+Area: ${category}
+
+${description}
+
+View Milestone Tracker: ${ctaUrl}
+
+Note: Informational wellness update only.`;
+    return { subject, html, text };
+  };
+  const demoEmailRateMap = /* @__PURE__ */ new Map();
+  const isDemoEmailRateLimited = (ip) => {
+    const now = Date.now();
+    const windowMs = 10 * 60 * 1e3;
+    const maxPerWindow = 6;
+    const hits = (demoEmailRateMap.get(ip) || []).filter((ts) => now - ts < windowMs);
+    if (hits.length >= maxPerWindow) {
+      demoEmailRateMap.set(ip, hits);
+      return true;
+    }
+    hits.push(now);
+    demoEmailRateMap.set(ip, hits);
+    return false;
+  };
+  const cleanEnvVal = (raw) => String(raw || "").trim().replace(/^["']+|["']+$/g, "").trim();
+  const getSmtpConfig = () => {
+    const host = cleanEnvVal(process.env.SMTP_HOST) || "smtp.gmail.com";
+    const port = Number(cleanEnvVal(process.env.SMTP_PORT) || "465") || 465;
+    const secure = process.env.SMTP_SECURE !== void 0 ? cleanEnvVal(process.env.SMTP_SECURE).toLowerCase() !== "false" : port === 465;
+    const user = cleanEnvVal(process.env.SMTP_USER);
+    const pass = cleanEnvVal(process.env.SMTP_PASS).replace(/\s+/g, "");
+    const from = cleanEnvVal(process.env.SMTP_FROM) || (user ? `Tricky Toddlers Alerts <${user}>` : "Tricky Toddlers Alerts <no-reply@trickytoddlers.com>");
+    const guestRecipient = cleanEnvVal(process.env.GUEST_DEMO_NOTIFY_EMAIL);
+    const validRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestRecipient);
+    return {
+      host,
+      port,
+      secure,
+      user,
+      pass,
+      from,
+      guestRecipient,
+      emailConfigured: Boolean(host && user && pass),
+      guestRecipientConfigured: validRecipient
     };
-    const country = countryMap[rawCountry.toUpperCase()] || rawCountry || "Unknown";
-    const city = rawCity ? rawCity.replace(/\b\w/g, (c) => c.toUpperCase()) : "Unknown";
-    const region = rawRegion ? rawRegion.toUpperCase() : "Unknown";
-    res.json({
-      city,
-      region,
-      country,
-      deviceType,
-      browser,
-      os
+  };
+  router.get("/demo-notifications/status", (_req, res) => {
+    const cfg = getSmtpConfig();
+    return res.json({
+      emailConfigured: cfg.emailConfigured,
+      guestRecipientConfigured: cfg.guestRecipientConfigured,
+      ready: cfg.emailConfigured && cfg.guestRecipientConfigured
     });
   });
-  router.get("/admin/status", (_req, res) => {
-    const hasEnvPassword = Boolean((process.env.ADMIN_PASSWORD || "").trim());
-    const isConfigured = isAdminPasswordConfigured();
-    res.json({
-      isConfigured,
-      hasEnvPassword,
-      adminUsername: getConfiguredAdminUsername()
-    });
+  router.post("/demo-notifications/preview", (req, res) => {
+    const { subject, html } = buildDemoNotificationEmail(req.body || {});
+    return res.json({ subject, html });
   });
-  router.post("/admin/claim", (req, res) => {
-    const { username, password } = req.body || {};
-    const cleanUser = String(username || "admin").trim().toLowerCase();
-    const cleanPass = String(password || "");
-    if (cleanUser.length < 3 || cleanUser.length > 32 || !/^[a-z0-9_.-]+$/.test(cleanUser)) {
-      return res.status(400).json({ error: "Username must be 3-32 alphanumeric characters." });
-    }
-    if (cleanPass.length < 6 || cleanPass.length > 128) {
-      return res.status(400).json({ error: "Password must be at least 6 characters." });
-    }
-    if (isAdminPasswordConfigured()) {
-      const expectedUser = getConfiguredAdminUsername();
-      if (cleanUser !== expectedUser || !verifyAdminPassword(cleanPass)) {
-        return res.status(401).json({ error: "Admin account is already configured. Please sign in with your admin password." });
-      }
-      const token2 = issueAdminSessionToken(expectedUser);
-      return res.json({
-        success: true,
-        username: expectedUser,
-        token: token2
+  router.post("/demo-notifications/send", async (req, res) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "local").split(",")[0].trim();
+    if (isDemoEmailRateLimited(ip)) {
+      return res.status(429).json({
+        sent: false,
+        rateLimited: true,
+        message: "Too many demo notification emails sent in the last few minutes. Please try again shortly."
       });
     }
-    const salt = crypto.randomBytes(16).toString("hex");
-    const hash = crypto.scryptSync(cleanPass, salt, 64);
-    claimedAdminUsername = cleanUser;
-    claimedAdminSalt = salt;
-    claimedAdminHash = hash;
-    const token = issueAdminSessionToken(cleanUser);
-    return res.json({
-      success: true,
-      username: cleanUser,
-      token
-    });
-  });
-  router.post("/admin/login", (req, res) => {
-    const { username, password } = req.body || {};
-    const cleanUser = String(username || "").trim().toLowerCase();
-    const cleanPass = String(password || "");
-    if (!cleanUser || !cleanPass) {
-      return res.status(400).json({ error: "Please enter both admin username and password." });
-    }
-    if (!isAdminPasswordConfigured()) {
-      if (cleanPass.length < 6) {
-        return res.status(400).json({ error: "Admin password must be at least 6 characters." });
-      }
-      const salt = crypto.randomBytes(16).toString("hex");
-      const hash = crypto.scryptSync(cleanPass, salt, 64);
-      claimedAdminUsername = cleanUser;
-      claimedAdminSalt = salt;
-      claimedAdminHash = hash;
-      const token2 = issueAdminSessionToken(cleanUser);
-      return res.json({
-        success: true,
-        username: cleanUser,
-        token: token2,
-        claimedOnFirstLogin: true
+    const cfg = getSmtpConfig();
+    if (!cfg.emailConfigured || !cfg.guestRecipientConfigured) {
+      return res.status(503).json({
+        sent: false,
+        needsConfig: true,
+        message: "Email sending is not connected yet. Add SMTP_USER, SMTP_PASS, and GUEST_DEMO_NOTIFY_EMAIL in Secrets to deliver real emails to the hidden guest inbox."
       });
     }
-    const expectedUser = getConfiguredAdminUsername();
-    if (cleanUser !== expectedUser || !verifyAdminPassword(cleanPass)) {
-      return res.status(401).json({ error: "Invalid admin username or password." });
+    const { subject, html, text } = buildDemoNotificationEmail(req.body || {});
+    try {
+      const transporter = nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        auth: {
+          user: cfg.user,
+          pass: cfg.pass
+        }
+      });
+      await transporter.sendMail({
+        from: cfg.from,
+        to: cfg.guestRecipient,
+        subject,
+        text,
+        html
+      });
+      return res.json({
+        sent: true,
+        message: req.body?.type === "milestone" ? "Milestone Achieved email sent to the hidden guest inbox." : "Vaccine Reminder email sent to the hidden guest inbox."
+      });
+    } catch (err) {
+      console.error("Failed to dispatch demo notification email:", err?.code || err?.message || "unknown error");
+      return res.status(500).json({
+        sent: false,
+        message: "Could not deliver email right now. Please double-check your SMTP credentials in Secrets."
+      });
     }
-    const token = issueAdminSessionToken(expectedUser);
-    return res.json({
-      success: true,
-      username: expectedUser,
-      token
-    });
-  });
-  router.get("/admin/verify", (req, res) => {
-    const check = verifyAdminSessionToken(req.headers.authorization);
-    if (!check.valid) {
-      return res.status(401).json({ valid: false });
-    }
-    return res.json({ valid: true, username: check.username });
-  });
-  router.post("/admin/logout", (req, res) => {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.slice(7).trim();
-      activeAdminSessions.delete(token);
-    }
-    return res.json({ success: true });
   });
   return router;
 }
