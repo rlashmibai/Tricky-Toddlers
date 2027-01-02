@@ -2106,7 +2106,7 @@ export const ProfilePage: React.FC = () => {
       {/* Delete Child Data Confirmation Modal */}
       {showDeleteDataModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
           onClick={() => setShowDeleteDataModal(false)}
         >
           <div
@@ -2143,7 +2143,7 @@ export const ProfilePage: React.FC = () => {
       {/* Account Deletion Confirmation Modal */}
       {showDeleteAccountModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
           onClick={() => setShowDeleteAccountModal(false)}
         >
           <div

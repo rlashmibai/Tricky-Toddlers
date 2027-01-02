@@ -4600,7 +4600,7 @@ export const ExpertPediatricianSection: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-neutral-950/80 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center"
+            className="fixed inset-0 bg-neutral-950/80 backdrop-blur-md z-[120] flex flex-col items-center justify-center p-6 text-center"
           >
             <div className="max-w-md w-full bg-neutral-900 border border-white/10 p-8 rounded-3xl space-y-6 shadow-2xl">
               <div className="relative w-16 h-16 mx-auto">
@@ -4635,7 +4635,7 @@ export const ExpertPediatricianSection: React.FC = () => {
               playSound('click');
             }
           }}
-          className="fixed inset-0 bg-neutral-950/90 backdrop-blur-lg z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
+          className="fixed inset-0 bg-neutral-950/90 backdrop-blur-lg z-[120] overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -4764,7 +4764,7 @@ export const ExpertPediatricianSection: React.FC = () => {
               playSound('click');
             }
           }}
-          className="fixed inset-0 bg-neutral-950/90 backdrop-blur-md z-50 overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
+          className="fixed inset-0 bg-neutral-950/90 backdrop-blur-md z-[120] overflow-y-auto p-4 md:p-8 flex items-center justify-center font-sans"
         >
           <div
             onClick={(e) => e.stopPropagation()}

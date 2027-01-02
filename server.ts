@@ -1,5 +1,25 @@
 import express from "express";
 import path from "path";
+import { WebSocketServer, WebSocket } from "ws";
+import { GoogleGenAI, LiveServerMessage, Modality } from "@google/genai";
+
+let liveAiClient: GoogleGenAI | null = null;
+function getLiveAI(): GoogleGenAI | null {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return null;
+  if (!liveAiClient) {
+    liveAiClient = new GoogleGenAI({
+      apiKey: key,
+      apiVersion: "v1beta",
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+  }
+  return liveAiClient;
+}
 
 function getPort(): number {
   if (process.env.DEFAULT_APP_PORT) {
@@ -17,13 +37,166 @@ async function startServer() {
   const PORT = getPort();
 
   // Start listening immediately so platform health/port probes succeed without waiting on Vite/API module graph
-  app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 
   // Block public access to the accidentally shared preview URL (ais-pre-...)
   // while leaving ais-dev-... (AI Studio workspace), trickytoddlers.vercel.app, and localhost 100% active
   const DISABLED_SHARED_HOST = "ais-pre-l45mxxgh4lq2v2k6cbni3q-26432502266.asia-southeast1.run.app";
+
+  const wss = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (req, socket, head) => {
+    try {
+      const forwardedHost = String(req.headers["x-forwarded-host"] || "").toLowerCase();
+      const directHost = String(req.headers.host || "").toLowerCase();
+      if (forwardedHost.includes(DISABLED_SHARED_HOST) || directHost.includes(DISABLED_SHARED_HOST)) {
+        socket.destroy();
+        return;
+      }
+      const reqUrl = new URL(req.url || "/", "http://localhost");
+      if (reqUrl.pathname === "/ws/live-transcribe") {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit("connection", ws, req);
+        });
+      } else {
+        socket.destroy();
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
+
+  wss.on("connection", async (clientWs: WebSocket) => {
+    const liveAi = getLiveAI();
+    if (!liveAi) {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify({ type: "error", message: "Live transcription service unavailable (missing API key)." }));
+        clientWs.close();
+      }
+      return;
+    }
+
+    let session: any = null;
+    let closed = false;
+    let stopTimer: ReturnType<typeof setTimeout> | null = null;
+    const pendingAudioFrames: string[] = [];
+
+    const safeSend = (payload: Record<string, unknown>) => {
+      if (!closed && clientWs.readyState === WebSocket.OPEN) {
+        try {
+          clientWs.send(JSON.stringify(payload));
+        } catch {}
+      }
+    };
+
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      if (stopTimer) {
+        clearTimeout(stopTimer);
+        stopTimer = null;
+      }
+      if (session) {
+        try {
+          session.close();
+        } catch {}
+        session = null;
+      }
+    };
+
+    clientWs.on("close", cleanup);
+    clientWs.on("error", cleanup);
+
+    clientWs.on("message", (raw) => {
+      if (closed) return;
+      try {
+        const msg = JSON.parse(raw.toString());
+        if (msg?.type === "audio" && typeof msg.audio === "string" && msg.audio.length > 0) {
+          if (session) {
+            session.sendRealtimeInput({
+              audio: { data: msg.audio, mimeType: "audio/pcm;rate=16000" },
+            });
+          } else if (pendingAudioFrames.length < 40) {
+            pendingAudioFrames.push(msg.audio);
+          }
+        } else if (msg?.type === "stop") {
+          // Send ~500ms of silence so Gemini VAD finalizes the trailing spoken phrase cleanly
+          if (session) {
+            try {
+              const silenceB64 = Buffer.alloc(16000).toString("base64");
+              session.sendRealtimeInput({
+                audio: { data: silenceB64, mimeType: "audio/pcm;rate=16000" },
+              });
+            } catch {}
+          }
+          stopTimer = setTimeout(() => {
+            safeSend({ type: "done" });
+            cleanup();
+            try {
+              clientWs.close();
+            } catch {}
+          }, 900);
+        }
+      } catch {}
+    });
+
+    try {
+      session = await liveAi.live.connect({
+        model: "gemini-3.5-transcribe-live",
+        config: {
+          responseModalities: [Modality.TEXT],
+          inputAudioTranscription: {
+            languageCodes: [],
+          },
+        },
+        callbacks: {
+          onopen: () => {
+            safeSend({ type: "ready" });
+          },
+          onmessage: (message: LiveServerMessage) => {
+            const content = message.serverContent;
+            if (content?.interimInputTranscription?.text) {
+              safeSend({ type: "interim", text: content.interimInputTranscription.text });
+            }
+            if (content?.inputTranscription?.text) {
+              safeSend({ type: "final", text: content.inputTranscription.text });
+            }
+          },
+          onerror: (err: any) => {
+            console.warn("Gemini Live Transcribe error:", err?.message || err);
+            safeSend({ type: "error", message: "Live transcription stream interrupted." });
+          },
+          onclose: () => {
+            if (!closed) {
+              safeSend({ type: "done" });
+              cleanup();
+              try {
+                if (clientWs.readyState === WebSocket.OPEN) clientWs.close();
+              } catch {}
+            }
+          },
+        },
+      });
+
+      while (pendingAudioFrames.length > 0 && !closed) {
+        const frame = pendingAudioFrames.shift();
+        if (frame) {
+          session.sendRealtimeInput({
+            audio: { data: frame, mimeType: "audio/pcm;rate=16000" },
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error("Failed to connect Gemini Live Transcribe:", err?.message || err);
+      safeSend({ type: "error", message: err?.message || "Unable to connect live transcription stream." });
+      cleanup();
+      try {
+        if (clientWs.readyState === WebSocket.OPEN) clientWs.close();
+      } catch {}
+    }
+  });
+
   app.use((req, res, next) => {
     if (req.method === "HEAD" || req.path === "/api/health") {
       return next();

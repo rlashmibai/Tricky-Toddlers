@@ -1,26 +1,182 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Heart, 
   Sparkles, 
-  MessageSquareHeart 
+  MessageSquareHeart,
+  BookOpen,
+  Compass,
+  Star
 } from 'lucide-react';
 import { playSound } from '../lib/sounds';
 
+type AboutTab = 'story' | 'mission' | 'reviews';
+
+const ABOUT_REVIEWS = [
+  {
+    name: 'Meera Nair',
+    role: 'Mother of 2-year-old · Bengaluru',
+    quote: 'Having FoodLens, milestone timelines, and IAP-aligned recipes inside one child profile saved us from juggling five different apps every evening.'
+  },
+  {
+    name: 'Rohan & Ananya Deshmukh',
+    role: 'Parents of 18-month-old · Pune',
+    quote: 'The regional Indian language toggle and calm bedtime routine generator made meal planning and night wind-down much easier for grandparents too.'
+  },
+  {
+    name: 'Dr. Kavitha Subramanian',
+    role: 'Early Childhood Educator · Chennai',
+    quote: 'Clear pediatric guidance without fear-mongering—especially the way sugar, sodium, and texture safety are explained separately for toddlers.'
+  }
+];
+
 export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const resolveTab = (val: string | null): AboutTab => {
+    if (val === 'mission' || val === 'reviews' || val === 'story') return val;
+    return 'story';
+  };
+  const [activeTab, setActiveTab] = useState<AboutTab>(() => resolveTab(searchParams.get('tab')));
+
+  useEffect(() => {
+    setActiveTab(resolveTab(searchParams.get('tab')));
+  }, [searchParams]);
+
+  const handleSelectTab = (tab: AboutTab) => {
+    playSound('click');
+    setActiveTab(tab);
+    if (!embedded) {
+      setSearchParams({ tab });
+    }
+  };
+
   return (
     <div className={`w-full ${embedded ? 'py-4' : 'flex-1 py-8 sm:py-12'} px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto`}>
       
       {/* Top Heading Banner */}
-      <div className="text-center max-w-none lg:max-w-3xl mx-auto mb-8 sm:mb-10">
+      <div className="text-center max-w-none lg:max-w-3xl mx-auto mb-6 sm:mb-8">
         <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 via-indigo-500/20 to-pink-500/20 border border-amber-400/30 text-amber-300 text-[10px] sm:text-xs lg:text-sm font-bold tracking-wide shadow-lg shadow-amber-500/10">
           <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 animate-pulse shrink-0" />
           <span>One Child Profile · One Integrated Ecosystem - Personalised Guidance</span>
         </div>
       </div>
 
+      {/* Section Tabs synced with ?tab=story|mission|reviews */}
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-8" role="tablist" aria-label="About sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'story'}
+          onClick={() => handleSelectTab('story')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer border ${
+            activeTab === 'story'
+              ? 'bg-indigo-500/20 text-white border-indigo-400/50 shadow-lg shadow-indigo-500/15'
+              : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08] hover:text-white'
+          }`}
+        >
+          <BookOpen className="w-4 h-4 text-indigo-300" />
+          <span>Founder Story</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'mission'}
+          onClick={() => handleSelectTab('mission')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer border ${
+            activeTab === 'mission'
+              ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 shadow-lg shadow-amber-500/15'
+              : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08] hover:text-white'
+          }`}
+        >
+          <Compass className="w-4 h-4 text-amber-300" />
+          <span>Vision &amp; Mission</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'reviews'}
+          onClick={() => handleSelectTab('reviews')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer border ${
+            activeTab === 'reviews'
+              ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-lg shadow-emerald-500/15'
+              : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08] hover:text-white'
+          }`}
+        >
+          <Star className="w-4 h-4 text-emerald-300" />
+          <span>Parent Reviews</span>
+        </button>
+      </div>
+
+      {activeTab === 'mission' ? (
+        <motion.div
+          key="about-mission"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="glass-card p-6 sm:p-10 lg:p-12 border-amber-500/25 bg-gradient-to-b from-[#0e172a]/90 via-[#0a0f1d]/90 to-[#070a14]/95 space-y-8 text-left"
+        >
+          <div className="space-y-3">
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Vision &amp; Mission — <span className="text-amber-300">One Connected Parenting Ecosystem</span>
+            </h1>
+            <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
+              Our mission is to replace scattered screenshots, conflicting advice, and separate tracking apps with one calm child profile backed by IAP, ICMR-NIN, FSSAI, and WHO pediatric nutrition standards.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25">
+              <div className="text-xs font-bold text-indigo-300 uppercase tracking-wider mb-1">Main Innovation</div>
+              <h4 className="text-base sm:text-lg font-black text-white">“Integration is my main innovation.”</h4>
+            </div>
+            <div className="p-5 rounded-2xl bg-purple-500/10 border border-purple-500/25">
+              <div className="text-xs font-bold text-purple-300 uppercase tracking-wider mb-1">Architecture</div>
+              <h4 className="text-base sm:text-lg font-black text-white">“One child profile”</h4>
+            </div>
+            <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
+              <div className="text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1">Care System</div>
+              <h4 className="text-base sm:text-lg font-black text-white">“Personalised Guidance”</h4>
+            </div>
+            <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+              <div className="text-xs font-bold text-amber-300 uppercase tracking-wider mb-1">Parent Promise</div>
+              <h4 className="text-base sm:text-lg font-black text-white">“Less juggling apps, more caring.”</h4>
+            </div>
+          </div>
+        </motion.div>
+      ) : activeTab === 'reviews' ? (
+        <motion.div
+          key="about-reviews"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="glass-card p-6 sm:p-10 lg:p-12 border-emerald-500/25 bg-gradient-to-b from-[#0e172a]/90 via-[#0a0f1d]/90 to-[#070a14]/95 space-y-6 text-left"
+        >
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Parent &amp; Educator Reviews
+            </h1>
+            <p className="text-slate-300 text-sm sm:text-base">
+              Real feedback from families using Tricky Toddlers across daily nutrition, routines, and milestones.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {ABOUT_REVIEWS.map((review) => (
+              <div key={review.name} className="p-5 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col justify-between gap-4">
+                <p className="text-sm text-slate-200 leading-relaxed">“{review.quote}”</p>
+                <div className="pt-3 border-t border-white/10">
+                  <div className="text-sm font-bold text-white">{review.name}</div>
+                  <div className="text-xs text-emerald-300">{review.role}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      ) : (
+        <div className="hidden" aria-hidden="true" />
+      )}
+
       {/* Main Story Letter Card */}
+      {activeTab === 'story' && (
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
@@ -228,6 +384,7 @@ export const AboutPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
           </div>
         </div>
       </motion.div>
+      )}
 
       {/* Bottom Navigation to other parts */}
       <div className="mt-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">

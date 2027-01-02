@@ -1026,7 +1026,7 @@ export const ToddlerEmotionsSection: React.FC = () => {
       {/* Selected Emotion Detail Spotlight Modal */}
       {selectedEmotion && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
           onClick={() => setSelectedEmotion(null)}
         >
           <div

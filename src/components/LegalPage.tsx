@@ -30,7 +30,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/85 backdrop-blur-md"
     >
       <div
         onClick={(e) => e.stopPropagation()}

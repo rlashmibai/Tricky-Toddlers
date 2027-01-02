@@ -605,7 +605,7 @@ export const DailyDishLogPage: React.FC = () => {
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowAddModal(false);
             }}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}

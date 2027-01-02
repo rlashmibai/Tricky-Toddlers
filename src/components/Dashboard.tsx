@@ -579,6 +579,17 @@ export const Dashboard: React.FC = () => {
                 />
               )}
             </motion.div>
+          ) : activeTab === 'nutriband-cart' ? (
+            <motion.div
+              key="nutriband-cart-tab"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.2 }}
+              className="py-4"
+            >
+              <NutriBandCartPage />
+            </motion.div>
           ) : activeTab === 'about' ? (
             <motion.div
               key="about-tab"

@@ -21,6 +21,26 @@ function getAI(): GoogleGenAI | null {
   return aiClient;
 }
 
+let audioAiClient: GoogleGenAI | null = null;
+function getAudioAI(): GoogleGenAI | null {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
+    return null;
+  }
+  if (!audioAiClient) {
+    audioAiClient = new GoogleGenAI({
+      apiKey: key,
+      apiVersion: "v1beta",
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
+  }
+  return audioAiClient;
+}
+
 async function withTimeout<T>(promise: Promise<T>, ms: number = 7000): Promise<T> {
   let timer: any;
   const timeoutPromise = new Promise<never>((_, reject) => {
@@ -71,8 +91,8 @@ let searchGroundingCooldownUntil = 0;
 function canAttemptSearchGrounding(): boolean {
   return Date.now() >= searchGroundingCooldownUntil;
 }
-function markSearchGroundingQuotaExhausted(): void {
-  searchGroundingCooldownUntil = Date.now() + 60_000;
+function markSearchGroundingQuotaExhausted(cooldownMs: number = 15 * 60_000): void {
+  searchGroundingCooldownUntil = Date.now() + cooldownMs;
 }
 
 const modelCooldownMap = new Map<string, number>();
@@ -2361,9 +2381,13 @@ PRIORITY RULE: If an image shows BOTH a food plate/meal AND a clearly readable p
   2. Set \`verificationStatus: "barcode_matched"\` only if matched cleanly; never invent nutrition from an unmatched barcode (if only a barcode is shown with no readable brand or nutrition panel and search cannot verify it, set \`verificationStatus: "unverified"\`, \`isFood: false\`, \`isBlurry: false\`, and prompt cleanly in \`errorMessage\` to scan the front package or nutrition facts label).
 
 ### Category C — Single-Ingredient Foods (\`SINGLE_INGREDIENT_FOOD\`)
-1. Identify the food when confidence is sufficient (banana, apple, boiled egg, cucumber, etc.).
-2. Provide reputable reference composition per 100 g (\`valuesBasis: "estimate_per_100g"\`, \`verificationStatus: "database_estimate"\`).
-3. Disclose in \`discrepancyNote\` that database values are estimates depending on size, variety, ripeness, and preparation.
+1. Identify the plain food when confidence is sufficient (papaya, banana, apple, orange, mango, watermelon, avocado, boiled egg, cucumber, carrot, sweet potato, plain milk, plain curd, etc.).
+2. Because whole fresh produce and plain whole foods have NO printed Nutrition Facts panel, you MUST NEVER leave nutrition fields empty or set them to \`"Uncertain"\`, \`"Not listed"\`, \`"Not specified"\`, or \`"Scan back label"\`.
+3. ALWAYS populate reputable ICMR-NIN / USDA reference composition per 100 g:
+   - Set \`valuesBasis: "estimate_per_100g"\`, \`verificationStatus: "database_estimate"\`, and \`servingSize: "100 g (reference portion)"\`.
+   - Fill numeric \`calories\` (e.g. \`"43 kcal"\`), \`protein\` (e.g. \`"0.5 g"\`), \`carbohydrates\` (e.g. \`"10.8 g"\`), \`totalSugars\` (e.g. \`"7.8 g"\`), \`addedSugars\` (\`"0 g (Natural sugar only)"\`), \`fiber\` (e.g. \`"1.7 g"\`), \`fat\` (e.g. \`"0.3 g"\`), \`saturatedFat\` (e.g. \`"0.08 g"\`), \`sodium\` (e.g. \`"8 mg"\`), and \`vitaminsMinerals\` (key micronutrients).
+   - Set \`ingredients\` to the whole food itself (e.g. \`["Fresh Ripe Papaya (100% Whole Fruit)"]\`), \`declaredAllergens\` to \`[]\` (unless naturally allergenic like egg, milk, peanut, tree nut, soy, wheat, sesame, or fish), and keep \`unreadableFields\` empty (\`[]\`).
+   - State briefly in \`discrepancyNote\` that reference values are ICMR-NIN / USDA per-100g estimates that vary slightly by fruit variety and ripeness.
 
 ### D — Cooked Meals, Mixed Dishes, and Food Plates (\`COOKED_OR_MIXED_PLATE\`) — STRICT POLICY
 When the image or query depicts a cooked meal, mixed dish, or food plate with multiple ingredients (such as dal curry, vegetable subji, biryani, mixed rice, soup, restaurant plate) and NO clearly readable packaged nutrition label:
@@ -2387,6 +2411,282 @@ Classify processing purpose using Monteiro (2009) NOVA groups independently from
 NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
 1. NOVA Group is a processing indicator ONLY—never automatically assign a low \`scoreNumber\` solely because a food is Group 4, and never equate Group 4 with poison or automatic unsuitability.
 2. Evaluate added sugars, sodium, saturated fat, protein, fibre, choking risk, child age (${childAge || 'general'}), and child allergies/dietary rules SEPARATELY in nutrition fields, \`scoreNumber\` (0–10), \`isSafeForBaby\`, and \`safetyWarning\`.`;
+  }
+
+  const isMissingFoodMetric = (val: unknown): boolean => {
+    if (val === null || val === undefined) return true;
+    const s = String(val).trim().toLowerCase();
+    if (!s || s === "-" || s === "n/a") return true;
+    return (
+      s.includes("uncertain") ||
+      s.includes("not listed") ||
+      s.includes("not specified") ||
+      s.includes("unknown") ||
+      s.includes("unreadable") ||
+      s.includes("scan back") ||
+      s.includes("check back") ||
+      s.includes("check label")
+    );
+  };
+
+  interface WholeFoodRefEntry {
+    keywords: string[];
+    calories: string;
+    protein: string;
+    carbohydrates: string;
+    totalSugars: string;
+    addedSugars: string;
+    fiber: string;
+    fat: string;
+    saturatedFat: string;
+    sodium: string;
+    vitaminsMinerals: string;
+    novaLevel: string;
+  }
+
+  const WHOLE_FOOD_ICMR_REFS: WholeFoodRefEntry[] = [
+    {
+      keywords: ["papaya", "papita"],
+      calories: "43 kcal",
+      protein: "0.5 g",
+      carbohydrates: "10.8 g",
+      totalSugars: "7.8 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "1.7 g",
+      fat: "0.3 g",
+      saturatedFat: "0.08 g",
+      sodium: "8 mg",
+      vitaminsMinerals: "Vitamin C (60.9 mg), Vitamin A / Beta-Carotene, Folate, Potassium",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["banana", "kela"],
+      calories: "89 kcal",
+      protein: "1.1 g",
+      carbohydrates: "22.8 g",
+      totalSugars: "12.2 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "2.6 g",
+      fat: "0.3 g",
+      saturatedFat: "0.11 g",
+      sodium: "1 mg",
+      vitaminsMinerals: "Potassium (358 mg), Vitamin B6, Vitamin C, Magnesium",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["apple", "seb"],
+      calories: "52 kcal",
+      protein: "0.3 g",
+      carbohydrates: "13.8 g",
+      totalSugars: "10.4 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "2.4 g",
+      fat: "0.2 g",
+      saturatedFat: "0.03 g",
+      sodium: "1 mg",
+      vitaminsMinerals: "Vitamin C, Potassium, Polyphenols, Pectin Fiber",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["mango", "aam"],
+      calories: "60 kcal",
+      protein: "0.8 g",
+      carbohydrates: "15.0 g",
+      totalSugars: "13.7 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "1.6 g",
+      fat: "0.4 g",
+      saturatedFat: "0.09 g",
+      sodium: "1 mg",
+      vitaminsMinerals: "Vitamin C (36.4 mg), Vitamin A / Beta-Carotene, Folate",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["avocado"],
+      calories: "160 kcal",
+      protein: "2.0 g",
+      carbohydrates: "8.5 g",
+      totalSugars: "0.7 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "6.7 g",
+      fat: "14.7 g",
+      saturatedFat: "2.1 g",
+      sodium: "7 mg",
+      vitaminsMinerals: "Folate, Potassium, Vitamin E, Vitamin K, Healthy Monounsaturated Fats",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["orange", "santra"],
+      calories: "47 kcal",
+      protein: "0.9 g",
+      carbohydrates: "11.8 g",
+      totalSugars: "9.4 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "2.4 g",
+      fat: "0.1 g",
+      saturatedFat: "0.02 g",
+      sodium: "0 mg",
+      vitaminsMinerals: "Vitamin C (53.2 mg), Folate, Calcium, Potassium",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["watermelon", "tarbooz"],
+      calories: "30 kcal",
+      protein: "0.6 g",
+      carbohydrates: "7.6 g",
+      totalSugars: "6.2 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "0.4 g",
+      fat: "0.2 g",
+      saturatedFat: "0.02 g",
+      sodium: "1 mg",
+      vitaminsMinerals: "Vitamin C, Vitamin A, Lycopene, Hydration Electrolytes",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["guava", "amrood"],
+      calories: "68 kcal",
+      protein: "2.6 g",
+      carbohydrates: "14.3 g",
+      totalSugars: "8.9 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "5.4 g",
+      fat: "1.0 g",
+      saturatedFat: "0.27 g",
+      sodium: "2 mg",
+      vitaminsMinerals: "Vitamin C (228 mg), Potassium, Folate, Dietary Fiber",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["pomegranate", "anar"],
+      calories: "83 kcal",
+      protein: "1.7 g",
+      carbohydrates: "18.7 g",
+      totalSugars: "13.7 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "4.0 g",
+      fat: "1.2 g",
+      saturatedFat: "0.12 g",
+      sodium: "3 mg",
+      vitaminsMinerals: "Vitamin C, Vitamin K, Folate, Potassium, Antioxidants",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["pear", "nashpati"],
+      calories: "57 kcal",
+      protein: "0.4 g",
+      carbohydrates: "15.2 g",
+      totalSugars: "9.8 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "3.1 g",
+      fat: "0.1 g",
+      saturatedFat: "0.02 g",
+      sodium: "1 mg",
+      vitaminsMinerals: "Vitamin C, Vitamin K, Potassium, Gentle Soluble Fiber",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["grape", "angoor"],
+      calories: "69 kcal",
+      protein: "0.7 g",
+      carbohydrates: "18.1 g",
+      totalSugars: "15.5 g (Natural fruit sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "0.9 g",
+      fat: "0.2 g",
+      saturatedFat: "0.05 g",
+      sodium: "2 mg",
+      vitaminsMinerals: "Vitamin K, Vitamin C, Potassium, Antioxidants",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["sweet potato", "shakarkand"],
+      calories: "86 kcal",
+      protein: "1.6 g",
+      carbohydrates: "20.1 g",
+      totalSugars: "4.2 g (Natural vegetable sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "3.0 g",
+      fat: "0.1 g",
+      saturatedFat: "0.02 g",
+      sodium: "55 mg",
+      vitaminsMinerals: "Vitamin A / Beta-Carotene, Vitamin C, Vitamin B6, Potassium",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["carrot", "gajar"],
+      calories: "41 kcal",
+      protein: "0.9 g",
+      carbohydrates: "9.6 g",
+      totalSugars: "4.7 g (Natural vegetable sugar)",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "2.8 g",
+      fat: "0.2 g",
+      saturatedFat: "0.04 g",
+      sodium: "69 mg",
+      vitaminsMinerals: "Vitamin A / Beta-Carotene, Vitamin K1, Potassium, Biotin",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+    {
+      keywords: ["egg", "anda"],
+      calories: "155 kcal",
+      protein: "12.6 g",
+      carbohydrates: "1.1 g",
+      totalSugars: "1.1 g",
+      addedSugars: "0 g (Zero Added Sugar)",
+      fiber: "0 g",
+      fat: "10.6 g",
+      saturatedFat: "3.3 g",
+      sodium: "124 mg",
+      vitaminsMinerals: "Choline, Vitamin D, Vitamin B12, Iron, Riboflavin, Selenium",
+      novaLevel: "Group 1 — Unprocessed or minimally processed food",
+    },
+  ];
+
+  function sanitizeSingleIngredientResult(parsed: any) {
+    if (!parsed || !parsed.isFood) return parsed;
+    const isSingle =
+      parsed.scanType === "SINGLE_INGREDIENT_FOOD" ||
+      (parsed.verificationStatus === "database_estimate" && parsed.scanType !== "BRANDED_PACKAGED_PRODUCT");
+
+    if (!isSingle) return parsed;
+
+    const lowerName = String(parsed.name || "").toLowerCase();
+    const matchedRef = WHOLE_FOOD_ICMR_REFS.find((entry) =>
+      entry.keywords.some((kw) => lowerName.includes(kw))
+    );
+
+    const out = { ...parsed };
+    out.verificationStatus = "database_estimate";
+    out.valuesBasis = out.valuesBasis || "estimate_per_100g";
+    out.servingSize = out.servingSize || "100 g (reference portion)";
+    out.unreadableFields = [];
+
+    if (!Array.isArray(out.ingredients) || out.ingredients.length === 0) {
+      out.ingredients = [out.name ? `${out.name} (100% Whole Natural Food)` : "Natural Whole Food"];
+    }
+
+    if (matchedRef) {
+      if (isMissingFoodMetric(out.calories)) out.calories = matchedRef.calories;
+      if (isMissingFoodMetric(out.protein)) out.protein = matchedRef.protein;
+      if (isMissingFoodMetric(out.carbohydrates)) out.carbohydrates = matchedRef.carbohydrates;
+      if (isMissingFoodMetric(out.totalSugars)) out.totalSugars = matchedRef.totalSugars;
+      if (isMissingFoodMetric(out.addedSugars)) out.addedSugars = matchedRef.addedSugars;
+      if (isMissingFoodMetric(out.fiber)) out.fiber = matchedRef.fiber;
+      if (isMissingFoodMetric(out.fat)) out.fat = matchedRef.fat;
+      if (isMissingFoodMetric(out.saturatedFat)) out.saturatedFat = matchedRef.saturatedFat;
+      if (isMissingFoodMetric(out.sodium)) out.sodium = matchedRef.sodium;
+      if (isMissingFoodMetric(out.vitaminsMinerals)) out.vitaminsMinerals = matchedRef.vitaminsMinerals;
+      if (isMissingFoodMetric(out.novaLevel)) out.novaLevel = matchedRef.novaLevel;
+    } else if (isMissingFoodMetric(out.addedSugars)) {
+      out.addedSugars = "0 g (Zero Added Sugar)";
+    }
+
+    if (!out.discrepancyNote) {
+      out.discrepancyNote = "Standard ICMR-NIN / USDA per-100g reference estimate for a whole food; actual nutrients vary slightly by fruit variety, size, and ripeness.";
+    }
+
+    return out;
   }
 
   function sanitizeCookedPlateResult(parsed: any) {
@@ -2422,7 +2722,7 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
         isSafeForBaby: true,
       };
     }
-    return parsed;
+    return sanitizeSingleIngredientResult(parsed);
   }
 
   // FoodLens Vision & Label Analysis
@@ -2563,6 +2863,74 @@ NOVA HEALTH & SCORE SEPARATION RULES (STRICT):
             if (cEnrich.errorCode === "RESOURCE_EXHAUSTED") {
               markSearchGroundingQuotaExhausted();
             }
+          }
+        }
+      }
+
+      // Enrichment pass for any SINGLE_INGREDIENT_FOOD where vision omitted nutrient numbers
+      const needsSingleIngredientNutrition =
+        parsed &&
+        parsed.isFood &&
+        (parsed.scanType === "SINGLE_INGREDIENT_FOOD" ||
+          (parsed.verificationStatus === "database_estimate" && parsed.scanType !== "BRANDED_PACKAGED_PRODUCT")) &&
+        (isMissingFoodMetric(parsed.calories) ||
+          isMissingFoodMetric(parsed.protein) ||
+          isMissingFoodMetric(parsed.carbohydrates) ||
+          isMissingFoodMetric(parsed.fat) ||
+          isMissingFoodMetric(parsed.sodium));
+
+      if (needsSingleIngredientNutrition && parsed.name) {
+        const lowerSingleName = String(parsed.name).toLowerCase();
+        const hasBuiltinRef = WHOLE_FOOD_ICMR_REFS.some((entry) =>
+          entry.keywords.some((kw) => lowerSingleName.includes(kw))
+        );
+        if (!hasBuiltinRef) {
+          try {
+            const refResp = await withTimeout(
+              ai.models.generateContent({
+                model: "gemini-3.5-flash-lite",
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: `Provide the standard ICMR-NIN / USDA per-100g reference nutritional composition for this plain whole food: "${parsed.name}". Fill ALL numeric fields: calories (kcal), protein (g), carbohydrates (g), totalSugars (g), addedSugars ("0 g (Zero Added Sugar)"), fiber (g), fat (g), saturatedFat (g), sodium (mg), vitaminsMinerals, servingSize ("100 g (reference portion)"), valuesBasis ("estimate_per_100g"), and ingredients ([${JSON.stringify(parsed.name)}]). Keep existing fields like name, pediatricTip, texture, blwStatus, novaGroup="Group 1", scoreNumber accurate.`,
+                      },
+                    ],
+                  },
+                ],
+                config: {
+                  responseMimeType: "application/json",
+                  responseSchema: FOOD_ANALYSIS_RESPONSE_SCHEMA,
+                },
+              }),
+              6500
+            );
+            if (refResp.text) {
+              const cleanRef = refResp.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+              const refParsed = JSON.parse(cleanRef);
+              if (refParsed && !isMissingFoodMetric(refParsed.calories)) {
+                parsed = {
+                  ...parsed,
+                  calories: refParsed.calories || parsed.calories,
+                  protein: refParsed.protein || parsed.protein,
+                  carbohydrates: refParsed.carbohydrates || parsed.carbohydrates,
+                  totalSugars: refParsed.totalSugars || parsed.totalSugars,
+                  addedSugars: refParsed.addedSugars || "0 g (Zero Added Sugar)",
+                  fiber: refParsed.fiber || parsed.fiber,
+                  fat: refParsed.fat || parsed.fat,
+                  saturatedFat: refParsed.saturatedFat || parsed.saturatedFat,
+                  sodium: refParsed.sodium || parsed.sodium,
+                  vitaminsMinerals: refParsed.vitaminsMinerals || parsed.vitaminsMinerals,
+                  servingSize: refParsed.servingSize || parsed.servingSize || "100 g (reference portion)",
+                  valuesBasis: "estimate_per_100g",
+                  verificationStatus: "database_estimate",
+                  unreadableFields: [],
+                };
+              }
+            }
+          } catch {
+            // Keep initial parsed object if fast enrichment fails
           }
         }
       }
@@ -3560,42 +3928,50 @@ Each JSON object MUST have these exact keys:
       let lastError: any = null;
       let usedGoogleSearch = false;
 
-      // 1. Try Google Search Grounding first (succeeds when Search Grounding quota / billing key is available)
-      try {
-        const groundedResult = await withTimeout(
-          ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: `Use Google Search to find ${targetCount} authentic, real-world, popular culinary recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}`,
-            config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and culinary chef. Always keep the user's entered ingredient(s) as the strict hero core ingredient and never add unrequested paneer, tofu, cheese, meat, or unrelated vegetables. Output ONLY a valid JSON array of ${targetCount} distinct recipes.`,
-              tools: [{ googleSearch: {} }],
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            },
-          }),
-          38000
-        );
+      // 1. Try Google Search Grounding first (only if not in cooldown)
+      if (canAttemptSearchGrounding() && canAttemptGemini4()) {
+        try {
+          const groundedResult = await withTimeout(
+            ai.models.generateContent({
+              model: "gemini-4-hydrogen",
+              contents: `Use Google Search to find ${targetCount} authentic, real-world, popular culinary recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}`,
+              config: {
+                systemInstruction:
+                  `You are an expert pediatric nutritionist and culinary chef. Always keep the user's entered ingredient(s) as the strict hero core ingredient and never add unrequested paneer, tofu, cheese, meat, or unrelated vegetables. Output ONLY a valid JSON array of ${targetCount} distinct recipes.`,
+                tools: [{ googleSearch: {} }],
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              },
+            }),
+            38000
+          );
 
-        const chunks = (groundedResult as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
-        if (Array.isArray(chunks)) {
-          const seen = new Set<string>();
-          for (const c of chunks) {
-            const uri = c?.web?.uri;
-            const title = c?.web?.title;
-            if (uri && title && !seen.has(uri)) {
-              seen.add(uri);
-              collectedSources.push({ title, uri });
+          const chunks = (groundedResult as any)?.candidates?.[0]?.groundingMetadata?.groundingChunks;
+          if (Array.isArray(chunks)) {
+            const seen = new Set<string>();
+            for (const c of chunks) {
+              const uri = c?.web?.uri;
+              const title = c?.web?.title;
+              if (uri && title && !seen.has(uri)) {
+                seen.add(uri);
+                collectedSources.push({ title, uri });
+              }
             }
           }
-        }
 
-        if (groundedResult.text && groundedResult.text.trim()) {
-          resultText = groundedResult.text.trim();
-          usedGoogleSearch = true;
+          if (groundedResult.text && groundedResult.text.trim()) {
+            resultText = groundedResult.text.trim();
+            usedGoogleSearch = true;
+          }
+        } catch (searchErr: any) {
+          lastError = searchErr;
+          const classifiedSearch = classifyGeminiUpstreamError(searchErr);
+          if (classifiedSearch.errorCode === "RESOURCE_EXHAUSTED") {
+            markSearchGroundingQuotaExhausted();
+          } else if (classifiedSearch.errorCode === "MODEL_NOT_FOUND" || classifiedSearch.errorCode === "API_KEY_INVALID") {
+            markModelCooldown("gemini-4-hydrogen", 10 * 60_000);
+          }
+          console.info(`Google Search Grounding unavailable (${classifiedSearch.errorCode}), using free web recipe APIs + standard Gemini.`);
         }
-      } catch (searchErr: any) {
-        lastError = searchErr;
-        console.warn("Google Search Grounding unavailable, switching to free web recipe APIs + standard Gemini:", searchErr?.message || searchErr);
       }
 
       // 2. Free-Tier Path (No paid Gemini Search Grounding plan needed):
@@ -3609,21 +3985,29 @@ Each JSON object MUST have these exact keys:
           : "";
 
         const standardPrompt = `Create ${targetCount} authentic, real-world, traditional Indian or global recipes strictly centered on the core ingredient(s) "${rawIngredients}" matching ALL of these exact criteria:\n${baseCriteriaBlock}${webRefSection}`;
+        const sysRecipeInstr = `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`;
         const freeTierModels: Array<{ model: string; config: any }> = [
           {
             model: "gemini-3.5-flash-lite",
             config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              systemInstruction: sysRecipeInstr,
               responseMimeType: "application/json",
               responseSchema: recipeSchema,
             },
           },
           {
+            model: "gemini-helium",
+            config: {
+              systemInstruction: sysRecipeInstr,
+              responseMimeType: "application/json",
+              responseSchema: recipeSchema,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          },
+          {
             model: "gemini-3.1-flash-lite",
             config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              systemInstruction: sysRecipeInstr,
               responseMimeType: "application/json",
               responseSchema: recipeSchema,
             },
@@ -3631,8 +4015,7 @@ Each JSON object MUST have these exact keys:
           {
             model: "gemini-4-hydrogen",
             config: {
-              systemInstruction:
-                `You are an expert pediatric nutritionist and Indian & global culinary chef. Provide ${targetCount} authentic real-world recipes strictly featuring "${rawIngredients}" as the core ingredient without adding unrequested paneer, tofu, cheese, or unrelated proteins/vegetables. Output exact household measurements and detailed steps.`,
+              systemInstruction: sysRecipeInstr,
               responseMimeType: "application/json",
               responseSchema: recipeSchema,
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -3641,6 +4024,7 @@ Each JSON object MUST have these exact keys:
         ];
 
         for (const candidate of freeTierModels) {
+          if (!canAttemptModel(candidate.model)) continue;
           try {
             const resp = await withTimeout(
               ai.models.generateContent({
@@ -3656,7 +4040,11 @@ Each JSON object MUST have these exact keys:
             }
           } catch (mErr: any) {
             lastError = mErr;
-            console.warn(`Free-tier recipe model ${candidate.model} failed:`, mErr?.message || mErr);
+            const classifiedModel = classifyGeminiUpstreamError(mErr);
+            if (classifiedModel.errorCode === "RESOURCE_EXHAUSTED" || classifiedModel.errorCode === "MODEL_NOT_FOUND") {
+              markModelCooldown(candidate.model, 120_000);
+            }
+            console.info(`Recipe model ${candidate.model} unavailable (${classifiedModel.errorCode}), trying next fallback.`);
           }
         }
       }
@@ -3878,17 +4266,27 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
         });
       }
 
-      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const routineAttempts: Array<{ model: string; useSearch: boolean }> = [
+        ...(canAttemptSearchGrounding() && canAttemptGemini4() ? [{ model: "gemini-4-hydrogen", useSearch: true }] : []),
+        { model: "gemini-3.5-flash-lite", useSearch: false },
+        { model: "gemini-helium", useSearch: false },
+        { model: "gemini-3.1-flash-lite", useSearch: false },
+        { model: "gemini-4-hydrogen", useSearch: false },
+      ];
       let routineText = "";
-      for (const model of candidateModels) {
+      for (const attempt of routineAttempts) {
+        if (!canAttemptModel(attempt.model)) continue;
         try {
           const response = await withTimeout(
             ai.models.generateContent({
-              model,
+              model: attempt.model,
               contents: promptText,
               config: {
-                tools: [{ googleSearch: {} }],
-              }
+                ...(attempt.model.startsWith("gemini-4") || attempt.model === "gemini-helium"
+                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                  : {}),
+                ...(attempt.useSearch ? { tools: [{ googleSearch: {} }] } : {}),
+              },
             }),
             5500
           );
@@ -3896,8 +4294,13 @@ Please construct a comprehensive, positive, and beautiful daily hour-by-hour sch
             routineText = response.text;
             break;
           }
-        } catch (mErr) {
-          // try next model or timeout
+        } catch (mErr: any) {
+          const classified = classifyGeminiUpstreamError(mErr);
+          if (attempt.useSearch && classified.errorCode === "RESOURCE_EXHAUSTED") {
+            markSearchGroundingQuotaExhausted();
+          } else if (classified.errorCode === "RESOURCE_EXHAUSTED" || classified.errorCode === "MODEL_NOT_FOUND") {
+            markModelCooldown(attempt.model, 120_000);
+          }
         }
       }
 
@@ -3948,18 +4351,28 @@ Always include a subtle reminder that for acute illnesses or high persistent fev
         });
       }
 
-      const candidateModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"];
+      const doctorChatAttempts: Array<{ model: string; useSearch: boolean }> = [
+        ...(canAttemptSearchGrounding() && canAttemptGemini4() ? [{ model: "gemini-4-hydrogen", useSearch: true }] : []),
+        { model: "gemini-3.5-flash-lite", useSearch: false },
+        { model: "gemini-helium", useSearch: false },
+        { model: "gemini-3.1-flash-lite", useSearch: false },
+        { model: "gemini-4-hydrogen", useSearch: false },
+      ];
       let replyText = "";
-      for (const model of candidateModels) {
+      for (const attempt of doctorChatAttempts) {
+        if (!canAttemptModel(attempt.model)) continue;
         try {
           const result = await withTimeout(
             ai.models.generateContent({
-              model,
+              model: attempt.model,
               contents: prompt,
               config: {
                 systemInstruction: `You are ${doc.name} (${doc.degrees}), a verified, friendly, comforting pediatric doctor at ${doc.hospital}, ${doc.location}. Ground all clinical facts in top-ranked pediatric medical authorities (IAP, ICMR, WHO, AAP) and never use unverified forums or guesswork. You address the parent warmly as ${pName} and their toddler as ${cName}.`,
-                tools: [{ googleSearch: {} }],
-              }
+                ...(attempt.model.startsWith("gemini-4") || attempt.model === "gemini-helium"
+                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                  : {}),
+                ...(attempt.useSearch ? { tools: [{ googleSearch: {} }] } : {}),
+              },
             }),
             5500
           );
@@ -3967,8 +4380,13 @@ Always include a subtle reminder that for acute illnesses or high persistent fev
             replyText = result.text;
             break;
           }
-        } catch (mErr) {
-          // try next model
+        } catch (mErr: any) {
+          const classified = classifyGeminiUpstreamError(mErr);
+          if (attempt.useSearch && classified.errorCode === "RESOURCE_EXHAUSTED") {
+            markSearchGroundingQuotaExhausted();
+          } else if (classified.errorCode === "RESOURCE_EXHAUSTED" || classified.errorCode === "MODEL_NOT_FOUND") {
+            markModelCooldown(attempt.model, 120_000);
+          }
         }
       }
 
@@ -4096,104 +4514,166 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
     }
   });
 
-  // Production Audio Transcription endpoint using gemini-3.5-transcribe
-  router.post("/transcribe-audio", createRateLimiter(25), async (req, res) => {
+  // Production Audio Transcription endpoint using gemini-3.5-transcribe (v1beta Interactions API)
+  router.post("/transcribe-audio", createRateLimiter(30), async (req, res) => {
     const { audioBase64, mimeType, language } = req.body;
     if (!audioBase64) {
       return res.status(400).json({ error: "No audio data provided" });
     }
 
     const langHint = language && language !== "en"
-      ? `The speaker may be speaking in language code "${language}" (Indian regional language) or English. Output the exact transcription in its native script or English as spoken.`
-      : "Transcribe this spoken pediatric or parenting query accurately in English.";
+      ? `The speaker may be speaking in language code "${language}" or English. Output the exact transcription in its native script or English as spoken.`
+      : "Transcribe this spoken pediatric or parenting audio accurately in English.";
 
     try {
-      const ai = getAI();
-      if (!ai) {
-        return res.status(503).json({ error: "Transcription service unavailable" });
+      const audioAi = getAudioAI();
+      if (!audioAi) {
+        return res.status(503).json({ error: "Transcription service unavailable (missing API key)." });
       }
 
       const cleanBase64 = String(audioBase64).replace(/^data:audio\/[^;]+;base64,/, "").trim();
-      const models = ["gemini-3.5-transcribe", "gemini-4-hydrogen", "gemini-3.1-flash-lite"];
-      let transcript = "";
+      if (!cleanBase64 || cleanBase64.length < 32) {
+        return res.status(400).json({ error: "Audio recording was too short or empty." });
+      }
 
-      for (const model of models) {
+      const rawMime = String(mimeType || "audio/webm").split(";")[0].trim().toLowerCase();
+      const safeMime = rawMime.startsWith("audio/") ? rawMime : "audio/webm";
+      const promptText = `${langHint} Return ONLY the raw transcribed spoken words without quotes, labels, timestamps, or commentary. If there is only silence or background noise with no speech, return an empty string.`;
+
+      let transcript = "";
+      let succeeded = false;
+      let lastErr: any = null;
+
+      // Primary: dedicated fast speech transcription model
+      try {
+        const interaction = await withTimeout(
+          audioAi.interactions.create({
+            model: "gemini-3.5-transcribe",
+            input: [
+              {
+                type: "audio",
+                data: cleanBase64,
+                mime_type: safeMime,
+              },
+              {
+                type: "text",
+                text: promptText,
+              },
+            ],
+            store: false,
+          }),
+          12000
+        );
+        succeeded = true;
+        transcript = (interaction.output_text || "").trim();
+      } catch (err: any) {
+        lastErr = err;
+        console.warn("gemini-3.5-transcribe error:", err?.status || err?.message);
+      }
+
+      // Secondary fallback: gemini-helium minimal thinking if primary failed
+      if (!succeeded) {
         try {
-          const response = await withTimeout(
-            ai.models.generateContent({
-              model,
-              contents: [
+          const interaction = await withTimeout(
+            audioAi.interactions.create({
+              model: "gemini-helium",
+              input: [
                 {
-                  inlineData: {
-                    mimeType: mimeType || "audio/webm",
-                    data: cleanBase64,
-                  },
+                  type: "audio",
+                  data: cleanBase64,
+                  mime_type: safeMime,
                 },
                 {
-                  text: `${langHint} Return ONLY the raw transcribed words without any quotes, labels, or extra commentary.`,
+                  type: "text",
+                  text: promptText,
                 },
               ],
+              generation_config: { thinking_level: "minimal" },
+              store: false,
             }),
-            8000
+            15000
           );
-          if (response.text && response.text.trim()) {
-            transcript = response.text.trim();
-            break;
-          }
-        } catch {
-          // try next model
+          succeeded = true;
+          transcript = (interaction.output_text || "").trim();
+        } catch (err: any) {
+          lastErr = err;
+          console.warn("gemini-helium transcription fallback error:", err?.status || err?.message);
         }
       }
 
-      return res.json({ transcript });
+      if (!succeeded && lastErr) {
+        const classified = classifyGeminiUpstreamError(lastErr);
+        return res.status(classified.statusCode).json({ error: classified.userMessage });
+      }
+
+      // Strip accidental quotation marks or zero-timestamp placeholders if a model returned one
+      const cleanedTranscript = transcript
+        .replace(/^["']+|["']+$/g, "")
+        .replace(/^00:00$/i, "")
+        .trim();
+
+      return res.json({ transcript: cleanedTranscript });
     } catch (err: any) {
       console.error("Audio transcription error:", err);
-      return res.status(500).json({ error: "Failed to transcribe audio" });
+      const classified = classifyGeminiUpstreamError(err);
+      return res.status(classified.statusCode).json({ error: classified.userMessage });
     }
   });
 
-  // Production Cloud Text-to-Speech (TTS) endpoint using gemini-3.8-flash-lite-tts
+  // Production Cloud Text-to-Speech (TTS) endpoint using gemini-3.8-flash-lite-tts (v1beta Interactions API)
   router.post("/tts", createRateLimiter(25), async (req, res) => {
-    const { text } = req.body;
+    const { text, language } = req.body;
     if (!text || !String(text).trim()) {
       return res.status(400).json({ error: "Text is required for TTS" });
     }
 
     try {
-      const ai = getAI();
-      if (!ai) {
+      const audioAi = getAudioAI();
+      if (!audioAi) {
         return res.status(503).json({ error: "TTS service unavailable" });
       }
 
       const cleanText = String(text).slice(0, 1200);
-      const response = await withTimeout(
-        ai.models.generateContent({
+      const langCode = typeof language === "string" && language !== "en" ? `${language}-IN` : "en-IN";
+      const interaction = await withTimeout(
+        audioAi.interactions.create({
           model: "gemini-3.8-flash-lite-tts",
-          contents: [{ parts: [{ text: cleanText }] }],
-          config: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: "Kore" },
-              },
+          input: [
+            {
+              type: "text",
+              text: cleanText,
+              annotations: [
+                {
+                  type: "speech_metadata",
+                  style: "Warm, calm, clear pediatric parenting guidance voice",
+                },
+              ],
             },
+          ],
+          response_format: { type: "audio" },
+          generation_config: {
+            speech_config: [
+              {
+                language: langCode,
+                voice: "Kore",
+              },
+            ],
           },
+          store: false,
         }),
-        9000
+        12000
       );
 
-      const inlinePart = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-      const base64Data = inlinePart?.data;
-      const mimeType = inlinePart?.mimeType || "audio/L16;rate=24000";
-
-      if (!base64Data) {
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
         return res.status(500).json({ error: "No audio returned from TTS model" });
       }
 
-      if (mimeType.includes("L16") || mimeType.includes("pcm")) {
+      const mimeType = audio.mime_type || "audio/wav";
+      if (mimeType.includes("L16") || mimeType.includes("pcm") || mimeType.includes("l16")) {
         const rateMatch = mimeType.match(/rate=(\d+)/);
         const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-        const wavBuffer = pcmToWavBuffer(base64Data, sampleRate);
+        const wavBuffer = pcmToWavBuffer(audio.data, sampleRate);
         return res.json({
           audioBase64: wavBuffer.toString("base64"),
           mimeType: "audio/wav",
@@ -4201,12 +4681,13 @@ Include a brief reminder that for acute illnesses or persistent high fevers, an 
       }
 
       return res.json({
-        audioBase64: base64Data,
+        audioBase64: audio.data,
         mimeType,
       });
     } catch (err: any) {
       console.error("Cloud TTS error:", err);
-      return res.status(500).json({ error: "Cloud TTS generation failed" });
+      const classified = classifyGeminiUpstreamError(err);
+      return res.status(classified.statusCode).json({ error: classified.userMessage });
     }
   });
 

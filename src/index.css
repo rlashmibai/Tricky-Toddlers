@@ -249,6 +249,11 @@
   animation: tt-marquee-ltr 14s linear infinite;
 }
 
+.tt-marquee-track:hover,
+.tt-marquee-track:focus-within {
+  animation-play-state: paused;
+}
+
 @media (min-width: 640px) {
   .tt-marquee-track {
     animation-duration: 19s;

@@ -1540,7 +1540,7 @@ export const VaccineTracker: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddModal(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1665,7 +1665,7 @@ export const VaccineTracker: React.FC = () => {
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowPrintModal(false);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md overflow-y-auto"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}

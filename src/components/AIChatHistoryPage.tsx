@@ -670,7 +670,7 @@ export const AIChatHistoryPage: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowClearConfirm(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}

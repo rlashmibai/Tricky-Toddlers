@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { playSound } from '../lib/sounds';
 
 export const FoodLensSection: React.FC = () => {
-  const foodLensAppUrl = "https://ais-pre-w3hncn5ot27atufhrg53ot-26432502266.asia-southeast1.run.app";
+  const foodLensAppUrl = "/?tab=foodlens";
 
   return (
     <motion.section 

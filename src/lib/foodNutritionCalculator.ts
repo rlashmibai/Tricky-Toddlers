@@ -72,8 +72,225 @@ function parseNum(str?: string): number {
 
 function isProvidedMetric(val?: string): boolean {
   if (!val) return false;
-  const t = val.trim();
-  return Boolean(t && t !== '-' && !/^n\/a$/i.test(t));
+  const t = String(val).trim();
+  if (!t || t === '-' || /^n\/a$/i.test(t)) return false;
+  const lower = t.toLowerCase();
+  return !(
+    lower.includes('uncertain') ||
+    lower.includes('not listed') ||
+    lower.includes('not specified') ||
+    lower.includes('unknown') ||
+    lower.includes('unreadable') ||
+    lower.includes('scan back') ||
+    lower.includes('check back') ||
+    lower.includes('check label') ||
+    lower.includes('not clearly visible')
+  );
+}
+
+interface WholeFoodClientRef {
+  keywords: string[];
+  calories: string;
+  protein: string;
+  carbohydrates: string;
+  totalSugars: string;
+  addedSugars: string;
+  fiber: string;
+  fat: string;
+  saturatedFat: string;
+  sodium: string;
+  vitaminsMinerals: string;
+}
+
+const WHOLE_FOOD_CLIENT_REFS: WholeFoodClientRef[] = [
+  {
+    keywords: ['papaya', 'papita'],
+    calories: '43 kcal',
+    protein: '0.5 g',
+    carbohydrates: '10.8 g',
+    totalSugars: '7.8 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '1.7 g',
+    fat: '0.3 g',
+    saturatedFat: '0.08 g',
+    sodium: '8 mg',
+    vitaminsMinerals: 'Vitamin C (60.9 mg), Vitamin A / Beta-Carotene, Folate, Potassium',
+  },
+  {
+    keywords: ['banana', 'kela'],
+    calories: '89 kcal',
+    protein: '1.1 g',
+    carbohydrates: '22.8 g',
+    totalSugars: '12.2 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '2.6 g',
+    fat: '0.3 g',
+    saturatedFat: '0.11 g',
+    sodium: '1 mg',
+    vitaminsMinerals: 'Potassium (358 mg), Vitamin B6, Vitamin C, Magnesium',
+  },
+  {
+    keywords: ['apple', 'seb'],
+    calories: '52 kcal',
+    protein: '0.3 g',
+    carbohydrates: '13.8 g',
+    totalSugars: '10.4 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '2.4 g',
+    fat: '0.2 g',
+    saturatedFat: '0.03 g',
+    sodium: '1 mg',
+    vitaminsMinerals: 'Vitamin C, Potassium, Quercetin & Pectin Soluble Fiber',
+  },
+  {
+    keywords: ['mango', 'aam'],
+    calories: '60 kcal',
+    protein: '0.8 g',
+    carbohydrates: '15.0 g',
+    totalSugars: '13.7 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '1.6 g',
+    fat: '0.4 g',
+    saturatedFat: '0.09 g',
+    sodium: '1 mg',
+    vitaminsMinerals: 'Vitamin C (36.4 mg), Vitamin A / Beta-Carotene, Folate',
+  },
+  {
+    keywords: ['avocado'],
+    calories: '160 kcal',
+    protein: '2.0 g',
+    carbohydrates: '8.5 g',
+    totalSugars: '0.7 g (Natural)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '6.7 g',
+    fat: '14.7 g',
+    saturatedFat: '2.1 g',
+    sodium: '7 mg',
+    vitaminsMinerals: 'Folate, Vitamin E, Vitamin K, Potassium, Monounsaturated Fats',
+  },
+  {
+    keywords: ['orange', 'santra', 'mandarin', 'tangerine'],
+    calories: '47 kcal',
+    protein: '0.9 g',
+    carbohydrates: '11.8 g',
+    totalSugars: '9.4 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '2.4 g',
+    fat: '0.1 g',
+    saturatedFat: '0.02 g',
+    sodium: '0 mg',
+    vitaminsMinerals: 'Vitamin C (53.2 mg), Folate, Thiamine, Potassium',
+  },
+  {
+    keywords: ['watermelon', 'tarbooz'],
+    calories: '30 kcal',
+    protein: '0.6 g',
+    carbohydrates: '7.6 g',
+    totalSugars: '6.2 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '0.4 g',
+    fat: '0.2 g',
+    saturatedFat: '0.02 g',
+    sodium: '1 mg',
+    vitaminsMinerals: 'Vitamin C, Vitamin A / Lycopene, Potassium (91% Water)',
+  },
+  {
+    keywords: ['guava', 'amrood'],
+    calories: '68 kcal',
+    protein: '2.6 g',
+    carbohydrates: '14.3 g',
+    totalSugars: '8.9 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '5.4 g',
+    fat: '1.0 g',
+    saturatedFat: '0.27 g',
+    sodium: '2 mg',
+    vitaminsMinerals: 'Vitamin C (228 mg), Potassium, Folate, Dietary Fiber',
+  },
+  {
+    keywords: ['pomegranate', 'anar'],
+    calories: '83 kcal',
+    protein: '1.7 g',
+    carbohydrates: '18.7 g',
+    totalSugars: '13.7 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '4.0 g',
+    fat: '1.2 g',
+    saturatedFat: '0.12 g',
+    sodium: '3 mg',
+    vitaminsMinerals: 'Vitamin C, Vitamin K, Folate, Potassium, Polyphenols',
+  },
+  {
+    keywords: ['pear', 'nashpati'],
+    calories: '57 kcal',
+    protein: '0.4 g',
+    carbohydrates: '15.2 g',
+    totalSugars: '9.8 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '3.1 g',
+    fat: '0.1 g',
+    saturatedFat: '0.02 g',
+    sodium: '1 mg',
+    vitaminsMinerals: 'Vitamin C, Vitamin K, Potassium, Copper',
+  },
+  {
+    keywords: ['grape', 'angoor'],
+    calories: '69 kcal',
+    protein: '0.7 g',
+    carbohydrates: '18.1 g',
+    totalSugars: '15.5 g (Natural fruit sugar)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '0.9 g',
+    fat: '0.2 g',
+    saturatedFat: '0.05 g',
+    sodium: '2 mg',
+    vitaminsMinerals: 'Vitamin K, Vitamin C, Potassium',
+  },
+  {
+    keywords: ['sweet potato', 'shakarkandi'],
+    calories: '86 kcal',
+    protein: '1.6 g',
+    carbohydrates: '20.1 g',
+    totalSugars: '4.2 g (Natural)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '3.0 g',
+    fat: '0.1 g',
+    saturatedFat: '0.02 g',
+    sodium: '55 mg',
+    vitaminsMinerals: 'Vitamin A / Beta-Carotene, Vitamin C, Potassium, Vitamin B6',
+  },
+  {
+    keywords: ['carrot', 'gajar'],
+    calories: '41 kcal',
+    protein: '0.9 g',
+    carbohydrates: '9.6 g',
+    totalSugars: '4.7 g (Natural)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '2.8 g',
+    fat: '0.2 g',
+    saturatedFat: '0.04 g',
+    sodium: '69 mg',
+    vitaminsMinerals: 'Vitamin A / Beta-Carotene, Vitamin K1, Potassium',
+  },
+  {
+    keywords: ['egg', 'anda'],
+    calories: '155 kcal',
+    protein: '12.6 g',
+    carbohydrates: '1.1 g',
+    totalSugars: '1.1 g (Natural)',
+    addedSugars: '0 g (Zero Added Sugar)',
+    fiber: '0 g',
+    fat: '10.6 g',
+    saturatedFat: '3.3 g',
+    sodium: '124 mg',
+    vitaminsMinerals: 'Choline, Vitamin B12, Vitamin D, Iron, Riboflavin, Selenium',
+  },
+];
+
+function findWholeFoodClientRef(nameLower: string): WholeFoodClientRef | undefined {
+  return WHOLE_FOOD_CLIENT_REFS.find((entry) =>
+    entry.keywords.some((kw) => nameLower.includes(kw))
+  );
 }
 
 /**
@@ -118,23 +335,63 @@ export function getCompleteFoodAnalysis(food: {
 }): CompleteFoodAnalysis {
   const name = (food.name || '').toLowerCase();
   const ingJoined = (food.ingredients || []).join(' ').toLowerCase();
+  const isSingleIngredientFood =
+    food.scanType === 'SINGLE_INGREDIENT_FOOD' ||
+    (food.verificationStatus === 'database_estimate' &&
+      food.scanType !== 'BRANDED_PACKAGED_PRODUCT' &&
+      food.scanType !== 'NUTRITION_FACTS_LABEL' &&
+      food.scanType !== 'INGREDIENT_LABEL');
   const isVerifiedOrOCR =
-    food.verificationStatus === 'label_ocr' ||
-    food.verificationStatus === 'web_verified' ||
-    food.verificationStatus === 'barcode_matched' ||
-    food.verificationStatus === 'database_estimate' ||
-    food.verificationStatus === 'unverified' ||
-    food.scanType === 'BRANDED_PACKAGED_PRODUCT';
+    !isSingleIngredientFood &&
+    (food.verificationStatus === 'label_ocr' ||
+      food.verificationStatus === 'web_verified' ||
+      food.verificationStatus === 'barcode_matched' ||
+      food.verificationStatus === 'database_estimate' ||
+      food.verificationStatus === 'unverified' ||
+      food.scanType === 'BRANDED_PACKAGED_PRODUCT');
 
-  const cals = parseNum(food.calories);
-  const prot = parseNum(food.protein);
-  const explicitFat = parseNum(food.fat);
-  const explicitCarbs = parseNum(food.carbohydrates);
-  const explicitFiber = parseNum(food.fiber);
-  const explicitAddedSugar = parseNum(food.addedSugars);
-  const explicitTotalSugar = parseNum(food.totalSugars);
+  const wholeFoodRef = isSingleIngredientFood ? findWholeFoodClientRef(name) : undefined;
 
-  const isFruitOrVeg = name.includes('apple') || name.includes('banana') || name.includes('puree') || name.includes('sweet potato') || name.includes('pumpkin') || name.includes('papaya') || name.includes('spinach') || name.includes('beetroot') || name.includes('water');
+  const rawCaloriesStr = isProvidedMetric(food.calories)
+    ? String(food.calories)
+    : wholeFoodRef?.calories;
+  const rawProteinStr = isProvidedMetric(food.protein)
+    ? String(food.protein)
+    : wholeFoodRef?.protein;
+  const rawCarbsStr = isProvidedMetric(food.carbohydrates)
+    ? String(food.carbohydrates)
+    : wholeFoodRef?.carbohydrates;
+  const rawTotalSugarsStr = isProvidedMetric(food.totalSugars)
+    ? String(food.totalSugars)
+    : wholeFoodRef?.totalSugars;
+  const rawAddedSugarsStr = isProvidedMetric(food.addedSugars)
+    ? String(food.addedSugars)
+    : wholeFoodRef?.addedSugars;
+  const rawFiberStr = isProvidedMetric(food.fiber)
+    ? String(food.fiber)
+    : wholeFoodRef?.fiber;
+  const rawFatStr = isProvidedMetric(food.fat)
+    ? String(food.fat)
+    : wholeFoodRef?.fat;
+  const rawSatFatStr = isProvidedMetric(food.saturatedFat)
+    ? String(food.saturatedFat)
+    : wholeFoodRef?.saturatedFat;
+  const rawSodiumStr = isProvidedMetric(food.sodium)
+    ? String(food.sodium)
+    : wholeFoodRef?.sodium;
+  const rawVitaminsStr = isProvidedMetric(food.vitaminsMinerals)
+    ? String(food.vitaminsMinerals)
+    : wholeFoodRef?.vitaminsMinerals;
+
+  const cals = parseNum(rawCaloriesStr);
+  const prot = parseNum(rawProteinStr);
+  const explicitFat = parseNum(rawFatStr);
+  const explicitCarbs = parseNum(rawCarbsStr);
+  const explicitFiber = parseNum(rawFiberStr);
+  const explicitAddedSugar = parseNum(rawAddedSugarsStr);
+  const explicitTotalSugar = parseNum(rawTotalSugarsStr);
+
+  const isFruitOrVeg = name.includes('apple') || name.includes('banana') || name.includes('puree') || name.includes('sweet potato') || name.includes('pumpkin') || name.includes('papaya') || name.includes('mango') || name.includes('orange') || name.includes('watermelon') || name.includes('guava') || name.includes('pomegranate') || name.includes('pear') || name.includes('grape') || name.includes('carrot') || name.includes('spinach') || name.includes('beetroot') || name.includes('water');
   const isMilletOrRagi = name.includes('ragi') || name.includes('millet') || name.includes('slurrp');
   const isKhichdiOrDal = name.includes('khichdi') || name.includes('dal') || name.includes('lentil') || name.includes('moong');
   const isDairyCurdPaneer = name.includes('curd') || name.includes('paneer') || name.includes('kheer') || name.includes('milk') || name.includes('formula');
@@ -142,40 +399,40 @@ export function getCompleteFoodAnalysis(food: {
   const hasGheeOrCoconut = ingJoined.includes('ghee') || ingJoined.includes('coconut') || ingJoined.includes('butter') || name.includes('ghee');
   const isPackagedSweetSnack = name.includes('cerelac') || name.includes('biscuit') || name.includes('cookie') || name.includes('bournvita') || name.includes('chocolate');
 
-  // Prefer actual printed/verified label metrics whenever present
-  const estCarbsDisplay = isProvidedMetric(food.carbohydrates)
-    ? String(food.carbohydrates)
+  // Prefer actual printed/verified label metrics or single-ingredient ICMR-NIN/USDA refs whenever present
+  const estCarbsDisplay = rawCarbsStr
+    ? rawCarbsStr
     : isVerifiedOrOCR
     ? 'Not listed / Uncertain'
-    : `${isFruitOrVeg ? 18.5 : isMilletOrRagi ? 28.0 : isKhichdiOrDal ? 24.5 : 22.0} g`;
+    : `${isFruitOrVeg ? 12.5 : isMilletOrRagi ? 28.0 : isKhichdiOrDal ? 24.5 : 22.0} g`;
 
-  const estFiberNum = isProvidedMetric(food.fiber)
+  const estFiberNum = rawFiberStr
     ? explicitFiber
     : isVerifiedOrOCR
     ? 0
-    : (isFruitOrVeg ? 3.4 : isMilletOrRagi ? 5.2 : isKhichdiOrDal ? 3.8 : 2.5);
+    : (isFruitOrVeg ? 2.2 : isMilletOrRagi ? 5.2 : isKhichdiOrDal ? 3.8 : 2.5);
 
-  const estFiberDisplay = isProvidedMetric(food.fiber)
-    ? String(food.fiber)
+  const estFiberDisplay = rawFiberStr
+    ? rawFiberStr
     : isVerifiedOrOCR
     ? 'Not listed / Uncertain'
     : `${estFiberNum} g`;
 
-  const hasAddedSugarText = isProvidedMetric(food.addedSugars);
-  const hasTotalSugarText = isProvidedMetric(food.totalSugars);
+  const hasAddedSugarText = Boolean(rawAddedSugarsStr);
+  const hasTotalSugarText = Boolean(rawTotalSugarsStr);
   const estAddedSugarNum = hasAddedSugarText
     ? explicitAddedSugar
-    : (hasTotalSugarText && !isFruitOrVeg ? explicitTotalSugar : 0);
+    : (hasTotalSugarText && !isFruitOrVeg && !isSingleIngredientFood ? explicitTotalSugar : 0);
 
   const estAddedSugarDisplay = hasAddedSugarText
-    ? String(food.addedSugars)
+    ? String(rawAddedSugarsStr)
     : hasTotalSugarText
-    ? `Total Sugars: ${food.totalSugars}`
+    ? (isSingleIngredientFood ? `Natural Sugars: ${rawTotalSugarsStr} (0 g Added)` : `Total Sugars: ${rawTotalSugarsStr}`)
     : isVerifiedOrOCR
     ? 'Not specified / Uncertain'
     : (isPackagedSweetSnack ? 'Contains added sugar' : '0 g (Zero Added Sugar)');
 
-  const estFatNum = explicitFat > 0
+  const estFatNum = rawFatStr
     ? explicitFat
     : isVerifiedOrOCR
     ? 0
@@ -190,42 +447,47 @@ export function getCompleteFoodAnalysis(food: {
     : isMilletOrRagi
     ? 2.2
     : isFruitOrVeg
-    ? 0.4
+    ? 0.3
     : 2.5;
 
-  const estFatDisplay = isProvidedMetric(food.fat)
-    ? (isProvidedMetric(food.saturatedFat) ? `${food.fat} (Sat: ${food.saturatedFat})` : String(food.fat))
+  const estFatDisplay = rawFatStr
+    ? (rawSatFatStr ? `${rawFatStr} (Sat: ${rawSatFatStr})` : String(rawFatStr))
     : isVerifiedOrOCR
     ? 'Not listed / Uncertain'
     : `${estFatNum} g`;
 
   // Normalize sodium to mg accurately whether input is "0.04 g" or "160 mg"
   let estSodiumMg = 0;
-  let sodiumDisplay = food.sodium || '';
-  if (isProvidedMetric(food.sodium)) {
-    const lowerSod = String(food.sodium).toLowerCase();
-    const numSod = parseNum(food.sodium);
+  let sodiumDisplay = rawSodiumStr || '';
+  if (rawSodiumStr) {
+    const lowerSod = String(rawSodiumStr).toLowerCase();
+    const numSod = parseNum(rawSodiumStr);
     if (lowerSod.includes('mg')) {
       estSodiumMg = numSod;
       sodiumDisplay = `${numSod} mg`;
     } else if (lowerSod.includes('g')) {
       estSodiumMg = Math.round(numSod * 1000);
-      sodiumDisplay = `${food.sodium} (~${estSodiumMg} mg)`;
+      sodiumDisplay = `${rawSodiumStr} (~${estSodiumMg} mg)`;
     } else {
       estSodiumMg = numSod;
-      sodiumDisplay = String(food.sodium);
+      sodiumDisplay = String(rawSodiumStr);
     }
   } else if (!isVerifiedOrOCR) {
-    estSodiumMg = isKhichdiOrDal ? 22 : 12;
+    estSodiumMg = isFruitOrVeg ? 4 : isKhichdiOrDal ? 22 : 12;
     sodiumDisplay = `${estSodiumMg} mg`;
   } else {
     sodiumDisplay = 'Not listed / Uncertain';
   }
 
   // 1. INGREDIENTS & ALLERGENS CLASSIFICATION
+  const validProvidedIngs = Array.isArray(food.ingredients)
+    ? food.ingredients.filter((i) => isProvidedMetric(i))
+    : [];
   const rawIngs =
-    food.ingredients && food.ingredients.length > 0
-      ? food.ingredients
+    validProvidedIngs.length > 0
+      ? validProvidedIngs
+      : isSingleIngredientFood
+      ? [food.name ? `${food.name} (100% Whole Natural Food)` : 'Natural Whole Food']
       : isVerifiedOrOCR
       ? ['Ingredients list not clearly visible on scanned side']
       : name.includes('khichdi')
@@ -346,7 +608,7 @@ export function getCompleteFoodAnalysis(food: {
   });
 
   // Pillar 4: Saturated Fat & Energy Balance
-  const satFatNum = parseNum(food.saturatedFat);
+  const satFatNum = parseNum(rawSatFatStr);
   let fatDeduction = 0;
   let fatReason = 'Fat & saturated fat profile is proportionate for growing children.';
   if (satFatNum >= 6 || estFatNum >= 20) {
@@ -406,7 +668,11 @@ export function getCompleteFoodAnalysis(food: {
     ? food.safetyWarning || `Scored ${finalScore} / 10 due to age, choking texture, or profile allergen alerts.`
     : `Nutrition score ${finalScore} / 10 reflects printed/verified sugar, sodium, fat, and ingredient quality (evaluated independently from NOVA processing classification).`;
 
-  const basisLabel = food.valuesBasis ? food.valuesBasis.replace(/_/g, ' ') : food.servingSize || 'per serving / 100g';
+  const basisLabel = food.valuesBasis
+    ? food.valuesBasis.replace(/_/g, ' ')
+    : isSingleIngredientFood
+    ? 'estimate per 100g'
+    : food.servingSize || 'per serving / 100g';
 
   // 3. STANDARDIZED NUTRITIONAL SIGNALS
   const nutrients: DetailedNutrientItem[] = [
@@ -423,19 +689,19 @@ export function getCompleteFoodAnalysis(food: {
     {
       id: 'calories',
       label: 'Energy / Calories',
-      amount: isProvidedMetric(food.calories) ? String(food.calories) : isVerifiedOrOCR ? 'Not listed / Uncertain' : `${cals || 145} kcal`,
+      amount: rawCaloriesStr ? String(rawCaloriesStr) : isVerifiedOrOCR ? 'Not listed / Uncertain' : `${cals || (isFruitOrVeg ? 52 : 145)} kcal`,
       unit: basisLabel,
-      rdaPercent: food.servingSize ? `Serving: ${food.servingSize}` : basisLabel,
+      rdaPercent: food.servingSize ? `Serving: ${food.servingSize}` : isSingleIngredientFood ? 'Serving: 100 g ref' : basisLabel,
       status: 'safe',
-      badge: isVerifiedOrOCR ? 'Extracted / Verified' : 'Reference Value',
+      badge: isSingleIngredientFood ? 'ICMR-NIN / USDA Ref' : isVerifiedOrOCR ? 'Extracted / Verified' : 'Reference Value',
       note: `Energy reported ${basisLabel}.`,
     },
     {
       id: 'protein',
       label: 'Protein',
-      amount: isProvidedMetric(food.protein) ? String(food.protein) : isVerifiedOrOCR ? 'Not listed / Uncertain' : `${prot || 5.2} g`,
+      amount: rawProteinStr ? String(rawProteinStr) : isVerifiedOrOCR ? 'Not listed / Uncertain' : `${prot || (isFruitOrVeg ? 0.8 : 5.2)} g`,
       unit: 'grams',
-      rdaPercent: prot > 0 ? `${Math.round((prot / 13) * 100)}% Toddler RDA` : 'Check label',
+      rdaPercent: prot > 0 ? `${Math.max(1, Math.round((prot / 13) * 100))}% Toddler RDA` : isSingleIngredientFood ? 'ICMR-NIN Ref' : 'Check label',
       status: prot >= 4.0 ? 'excellent' : 'safe',
       badge: prot >= 4.0 ? 'Good Growth Protein' : 'Standard Protein',
       note: 'Essential amino acids supporting physical growth and tissue repair.',
@@ -458,7 +724,11 @@ export function getCompleteFoodAnalysis(food: {
       rdaPercent: estAddedSugarNum >= 5 ? 'Watch Daily Limit' : 'Low / Safe',
       status: estAddedSugarNum >= 5 ? 'warning' : 'excellent',
       badge: estAddedSugarNum >= 5 ? 'Limit Added Sugar' : 'Low Added Sugar ✓',
-      note: hasTotalSugarText && !hasAddedSugarText ? `Total sugars listed: ${food.totalSugars}. Check ingredient list for free sugars.` : 'Evaluates added sugar separately from naturally occurring fruit/milk sugars.',
+      note: hasTotalSugarText && !hasAddedSugarText
+        ? `Total sugars listed: ${rawTotalSugarsStr}. ${isSingleIngredientFood ? 'Natural whole-food sugars only (0 g added sugar).' : 'Check ingredient list for free sugars.'}`
+        : isSingleIngredientFood
+        ? 'Natural whole-food sugars only with zero added sugar.'
+        : 'Evaluates added sugar separately from naturally occurring fruit/milk sugars.',
     },
     {
       id: 'fiber',
@@ -493,7 +763,13 @@ export function getCompleteFoodAnalysis(food: {
     {
       id: 'vitamins_minerals',
       label: 'Vitamins & Minerals',
-      amount: isProvidedMetric(food.vitaminsMinerals) ? String(food.vitaminsMinerals) : isVerifiedOrOCR ? 'See package micronutrient panel' : 'Iron, Calcium, B12, Zinc',
+      amount: rawVitaminsStr
+        ? String(rawVitaminsStr)
+        : isSingleIngredientFood
+        ? 'Natural Fruit & Whole Food Micronutrients'
+        : isVerifiedOrOCR
+        ? 'See package micronutrient panel'
+        : 'Iron, Calcium, B12, Zinc',
       unit: 'Micronutrients',
       rdaPercent: 'Growth Support',
       status: 'excellent',
@@ -553,7 +829,7 @@ export function calculateScoreForFood(food: any): string {
 
 export function calculateFatForFood(food: any): string {
   if (!food) return '3.6 g';
-  if (food.fat) return food.fat;
+  if (isProvidedMetric(food.fat)) return food.fat;
   try {
     const analysis = getCompleteFoodAnalysis(food);
     const fatItem = analysis.nutrients.find(n => n.id === 'fats');
